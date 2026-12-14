@@ -1,0 +1,15 @@
+services:
+  agent:
+    build: .
+    image: ai-agent-terminal:latest
+    container_name: ai-agent-terminal
+    ports:
+      - "8020:8020"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./generated:/app/generated
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true

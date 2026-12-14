@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+data/
+generated/
+memory.json
+__pycache__/
+*.pyc
+*.bak*
+*.log
+.DS_Store
+Thumbs.db
+node_modules/

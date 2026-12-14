@@ -1,6 +1,9 @@
 # AI Agent Terminal
 
-**Self-hosted AI agent with 24 built-in tools. Bring your own key, keep your data.**
+**Self-hosted AI agent with 25 built-in tools. Bring your own key, keep your data.**
+
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Matros777/ai-agent-terminal)](https://github.com/Matros777/ai-agent-terminal/releases)
 
 A local-first alternative to cloud chat UIs: one Python process, a terminal-style web interface,
 and a ready toolset — web search, crypto analytics, SEO research, SVG/image generation, memory.
@@ -41,6 +44,33 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 
 Tools that need credentials say so honestly instead of failing silently: `exa_search` requires
 `EXA_API_KEY`, image generation uses your provider, BTC tools talk to a public observer worker.
+
+## Quick start (Docker)
+
+The easiest way — one command, everything included (Python, SVG renderer, ImageMagick):
+
+```bash
+git clone https://github.com/Matros777/ai-agent-terminal.git
+cd ai-agent-terminal
+cp .env.example .env          # put your provider key into LLM_API_KEY
+docker compose up -d --build  # http://localhost:8020
+```
+
+Or use the installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.sh | bash
+```
+
+Windows (PowerShell, Docker Desktop required):
+
+```powershell
+irm https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.ps1 | iex
+```
+
+After it starts, open the UI, click the **⚙ gear** in the top bar, and add any
+OpenAI-compatible provider: preset (ASI1, OpenRouter, Ollama, LM Studio, Groq, DeepSeek) or a
+custom base URL + key. Then fetch the model list, add models, and press **Use**.
 
 ## Quick start (from source)
 
@@ -102,6 +132,7 @@ See [`.env.example`](.env.example). Every key is optional except your provider k
 ```
 agent.py        agent loop, prompt, provider routing, retries and fallback
 real_tools.py   tool registry and implementations
+providers.py    user providers and models (Settings → Providers)
 server.py       HTTP server, API, static UI, auth guard
 auth.py         OTP + PIN login, sessions, rate limits
 chats.py        SQLite chat history with FTS search
@@ -110,16 +141,20 @@ index.html      UI
 login.html      login screen
 css/            styles
 assets/         icons and preview images
+Dockerfile      container image
+docker-compose.yml
+install.sh / install.ps1
 ```
 
 ## Roadmap
 
-- [ ] Docker image and `docker compose up` install
-- [ ] Installer scripts (`install.sh`, `install.ps1`)
+- [x] Docker image and `docker compose up` install
+- [x] Installer scripts (`install.sh`, `install.ps1`)
+- [x] Multi-provider picker with model discovery (Settings)
+- [x] English/Russian UI localization
 - [ ] Real SSE streaming (currently the UI renders a completed response progressively)
-- [ ] Multi-provider picker with model discovery
 - [ ] Provider capability flags (`tools`, `vision`, `json`) and per-model profiles
-- [ ] English/Russian UI localization
+- [ ] Tool catalog with live self-check status
 
 ## Русская версия
 
@@ -127,4 +162,4 @@ assets/         icons and preview images
 
 ## License
 
-See `LICENSE`.
+GNU AGPL-3.0 — see [LICENSE](LICENSE).
