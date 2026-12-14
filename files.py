@@ -160,6 +160,10 @@ def save_upload(name: str, data: bytes) -> dict:
                 break
     try:
         p.write_bytes(data)
+        try:
+            os.chmod(p, 0o664)
+        except Exception:
+            pass
     except Exception as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "file": _entry(p)}

@@ -41,6 +41,72 @@ BASE_DIR = Path(__file__).parent.resolve()
 WORKSPACE_DIR = BASE_DIR / "workspace"
 WORKSPACE_DIR.mkdir(exist_ok=True)
 MEMORY_FILE = BASE_DIR / "memory.json"
+SANDBOX_USER = os.environ.get("SANDBOX_USER", "sandbox")
+
+
+def _setting_flag(key: str, default: bool) -> bool:
+    try:
+        import settings as _st
+        return bool(_st.load().get(key, default))
+    except Exception:
+        return default
+
+
+def _workspace_only() -> bool:
+    return _setting_flag("workspace_only", True)
+
+
+def _isolate_shell_on() -> bool:
+    return _setting_flag("isolate_shell", True)
+
+
+def _guard_path(raw: str, base: Path = None):
+    """Путь с учётом настройки «Только рабочая папка». → (Path, None) или (None, 'ОШИБКА...')."""
+    raw = (raw or "").strip()
+    if _workspace_only():
+        if raw:
+            p = Path(raw).expanduser()
+            if not p.is_absolute():
+                s0 = raw.replace("\\", "/")
+                if s0.startswith("workspace/"):
+                    s0 = s0[len("workspace/"):]
+                p = WORKSPACE_DIR / s0
+            try:
+                root = WORKSPACE_DIR.resolve()
+                rp = p.resolve()
+                if rp != root and root not in rp.parents:
+                    return None, ("ОШИБКА: доступ запрещён настройкой «Только рабочая папка» — "
+                                  f"можно работать только внутри workspace ({root}). Путь: {raw}")
+            except Exception as e:
+                return None, f"ОШИБКА: недопустимый путь: {e}"
+            return p, None
+        return (base or WORKSPACE_DIR), None
+    b = base or BASE_DIR
+    p = Path(raw).expanduser() if raw else Path(b)
+    if not p.is_absolute():
+        p = b / p
+    return p, None
+
+
+def _sandbox_check():
+    """Доступен ли изолированный пользователь для shell. → (имя|'', причина)."""
+    if os.name != "posix":
+        return "", "только Linux/Docker"
+    try:
+        import pwd
+        ent = pwd.getpwnam(SANDBOX_USER)
+    except Exception:
+        return "", f"пользователь {SANDBOX_USER} не создан"
+    if os.geteuid() == ent.pw_uid:
+        return SANDBOX_USER, ""
+    try:
+        res = subprocess.run(["sudo", "-n", "-u", SANDBOX_USER, "true"],
+                             capture_output=True, text=True, timeout=10)
+        if res.returncode == 0:
+            return SANDBOX_USER, ""
+        return "", (res.stderr or "sudo недоступен").strip()[:200]
+    except Exception as e:
+        return "", str(e)
 
 
 # ----------------------------------------------------------------------------
@@ -79,11 +145,35 @@ def tool_shell(args: dict) -> str:
                 return ("ЗАБЛОКИРОВАНО (Approvals): команда выглядит опасной — "
                         "нужно подтверждение пользователя. Попроси подтвердить вручную "
                         "или отключи Approvals в Настройках → Общие.")
+    sandbox_user = ""
+    if _isolate_shell_on():
+        sandbox_user, why = _sandbox_check()
+        if not sandbox_user:
+            return ("ОШИБКА: включена настройка «Изоляция shell», но изолированный пользователь "
+                    f"недоступен в этом окружении ({why}). Запусти агента в Docker-образе AI Agent Terminal "
+                    "или отключи настройку в Настройках → Общие.")
     try:
-        r = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True, timeout=timeout,
-            cwd=str(WORKSPACE_DIR),
-        )
+        if sandbox_user:
+            import pwd as _pwd
+            _ent = _pwd.getpwnam(sandbox_user)
+            _safe_env = {
+                "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "HOME": _ent.pw_dir,
+                "USER": sandbox_user,
+                "LOGNAME": sandbox_user,
+                "LANG": "C.UTF-8",
+                "TERM": "xterm",
+            }
+            r = subprocess.run(
+                ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", cmd],
+                capture_output=True, text=True, timeout=timeout,
+                cwd=str(WORKSPACE_DIR), env=_safe_env,
+            )
+        else:
+            r = subprocess.run(
+                cmd, shell=True, capture_output=True, text=True, timeout=timeout,
+                cwd=str(WORKSPACE_DIR),
+            )
         out = (r.stdout or "").strip()
         err = (r.stderr or "").strip()
         result = ""
@@ -99,9 +189,9 @@ def tool_shell(args: dict) -> str:
 
 def tool_read_file(args: dict) -> str:
     """Прочитать текстовый файл."""
-    path = Path(args.get("path", "")).expanduser()
-    if not path.is_absolute():
-        path = BASE_DIR / path
+    path, perr = _guard_path(args.get("path", ""), BASE_DIR)
+    if perr:
+        return perr
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
         limit = int(args.get("limit", 4000))
@@ -116,9 +206,9 @@ def tool_read_file(args: dict) -> str:
 
 def tool_write_file(args: dict) -> str:
     """Записать текст в файл (создаёт каталоги автоматически)."""
-    path = Path(args.get("path", "")).expanduser()
-    if not path.is_absolute():
-        path = BASE_DIR / path
+    path, perr = _guard_path(args.get("path", ""), BASE_DIR)
+    if perr:
+        return perr
     content = args.get("content", "")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -130,9 +220,9 @@ def tool_write_file(args: dict) -> str:
 
 def tool_list_dir(args: dict) -> str:
     """Список файлов в каталоге."""
-    path = Path(args.get("path", ".")).expanduser()
-    if not path.is_absolute():
-        path = BASE_DIR / path
+    path, perr = _guard_path(args.get("path", ".") or ".", BASE_DIR)
+    if perr:
+        return perr
     try:
         entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
         if not entries:
@@ -152,9 +242,9 @@ def tool_list_dir(args: dict) -> str:
 def tool_search_text(args: dict) -> str:
     """Поиск текста в файлах каталога (рекурсивно)."""
     pattern = args.get("pattern", "")
-    root = Path(args.get("path", ".")).expanduser()
-    if not root.is_absolute():
-        root = BASE_DIR / root
+    root, perr = _guard_path(args.get("path", ".") or ".", BASE_DIR)
+    if perr:
+        return perr
     if not pattern:
         return "ОШИБКА: пустой шаблон"
     try:
@@ -1309,7 +1399,9 @@ def tool_edit_file(args: dict) -> str:
         return "ОШИБКА: нужен path"
     if old is None or new is None:
         return "ОШИБКА: нужны поля old и new"
-    p = _resolve_path(path)
+    p, perr = _guard_path(path, WORKSPACE_DIR)
+    if perr:
+        return perr
     if not p.exists():
         return f"ОШИБКА: файла нет: {p}"
     try:
@@ -1334,7 +1426,9 @@ def tool_edit_file(args: dict) -> str:
 def tool_glob(args: dict) -> str:
     """Список файлов по маске (например **/*.py)."""
     pattern = (args.get("pattern") or "**/*").strip()
-    root = _resolve_path((args.get("path") or ".").strip())
+    root, perr = _guard_path((args.get("path") or ".").strip(), WORKSPACE_DIR)
+    if perr:
+        return perr
     try:
         limit = int(args.get("limit") or 200)
     except Exception:
@@ -1370,12 +1464,17 @@ def _git(args_list, cwd=None):
 
 def tool_git_status(args: dict) -> str:
     """git status --short в репозитории (path — папка от workspace)."""
-    return _git(["status", "--short", "--branch"], _resolve_path((args.get("path") or ".").strip()))
+    repo, perr = _guard_path((args.get("path") or ".").strip(), WORKSPACE_DIR)
+    if perr:
+        return perr
+    return _git(["status", "--short", "--branch"], repo)
 
 
 def tool_git_diff(args: dict) -> str:
     """git diff в репозитории. path — папка репозитория, file — конкретный файл."""
-    repo = _resolve_path((args.get("path") or ".").strip())
+    repo, perr = _guard_path((args.get("path") or ".").strip(), WORKSPACE_DIR)
+    if perr:
+        return perr
     a = ["diff"]
     if args.get("staged"):
         a.append("--cached")
@@ -1389,7 +1488,9 @@ def tool_git_commit(args: dict) -> str:
     msg = (args.get("message") or "").strip()
     if not msg:
         return "ОШИБКА: нужен message"
-    repo = _resolve_path((args.get("path") or ".").strip())
+    repo, perr = _guard_path((args.get("path") or ".").strip(), WORKSPACE_DIR)
+    if perr:
+        return perr
     ident = []
     em = _git(["config", "user.email"], repo)
     if "[код 0]" not in em or not em.split("\n")[0].strip():

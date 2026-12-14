@@ -12,8 +12,8 @@ services:
       - aat-generated:/app/generated
       - aat-workspace:/app/workspace
     restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
+    # no-new-privileges намеренно не ставим: приложению нужен sudo только для
+    # переключения на непривилегированного пользователя sandbox (Shell isolation)
 
 volumes:
   aat-data:

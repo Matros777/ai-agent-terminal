@@ -4,14 +4,25 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        librsvg2-bin imagemagick ca-certificates git openssh-client curl jq \
+        librsvg2-bin imagemagick ca-certificates git openssh-client curl jq sudo \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd -m -u 1000 app
+    && useradd -m -u 1000 app \
+    && useradd -m -u 1001 -s /bin/sh sandbox \
+    && printf 'app ALL=(sandbox) NOPASSWD: ALL\n' > /etc/sudoers.d/agent-sandbox \
+    && chmod 440 /etc/sudoers.d/agent-sandbox
 
 WORKDIR /app
 COPY . .
 
-RUN mkdir -p /app/data /app/generated /app/workspace && chown -R app:app /app
+# workspace — единственный каталог, доступный sandbox-пользователю (shell)
+# data (база, настройки, ключи) и .env (через env_file, не копируется) sandbox не видит
+RUN mkdir -p /app/data /app/generated /app/workspace \
+    && chown -R app:app /app \
+    && chmod -R go-w /app \
+    && chmod 700 /app/data \
+    && chown -R app:sandbox /app/workspace \
+    && chmod -R g+rwX /app/workspace \
+    && find /app/workspace -type d -exec chmod g+s {} +
 
 USER app
 EXPOSE 8020

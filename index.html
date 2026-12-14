@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215q">
+<link rel="stylesheet" href="css/style.css?v=20261215r">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -279,6 +279,10 @@ const I18N = {
     "settings.on": "On",
     "settings.off": "Off",
     "settings.modeHint": "Code mode: read files first, patch with edit_file, run checks after edits (temperature 0.1). Guard blocks dangerous shell commands (rm -rf, git push --force, curl | sh, ssh, docker rm).",
+    "settings.security": "Security & access",
+    "settings.workspaceOnly": "Workspace only",
+    "settings.isolateShell": "Shell isolation",
+    "settings.securityHint": "Workspace only: file tools (read / write / list / search / edit / glob) work only inside the agent workspace folder. Shell isolation: shell commands run as a separate sandbox user that cannot read .env or the data folder (works in the Docker image; when running without Docker turn it off, otherwise shell is unavailable). Both are on by default — you decide.",
     "settings.promptTab": "Prompt",
     "settings.promptField": "System prompt",
     "settings.promptPh": "Leave empty to use the built-in prompt",
@@ -417,6 +421,10 @@ const I18N = {
     "settings.on": "Вкл",
     "settings.off": "Выкл",
     "settings.modeHint": "Режим «Код»: сначала читает файлы, правит через edit_file, после правок запускает проверки (temperature 0.1). Защита блокирует опасные shell-команды (rm -rf, git push --force, curl | sh, ssh, docker rm).",
+    "settings.security": "Безопасность и доступ",
+    "settings.workspaceOnly": "Только рабочая папка",
+    "settings.isolateShell": "Изоляция shell",
+    "settings.securityHint": "«Только рабочая папка» — файловые инструменты (чтение / запись / список / поиск / правка / glob) работают только внутри папки workspace. «Изоляция shell» — shell-команды выполняются от отдельного пользователя sandbox, у которого нет доступа к .env и папке data (работает в Docker-образе; при обычном запуске без Docker выключи, иначе shell будет недоступен). Обе включены по умолчанию — решаешь ты.",
     "settings.promptTab": "Промпт",
     "settings.promptField": "Системный промпт",
     "settings.promptPh": "Оставь пустым — будет встроенный промпт",
@@ -1998,6 +2006,17 @@ async function renderGeneral(){
     + '<option value="0"' + (cfg.approvals === false ? ' selected' : '') + '>' + t('settings.off') + '</option>'
     + '</select></div></div>'
     + '<div class="set-hint">' + t('settings.modeHint') + '</div>'
+    + '<div class="set-sub">' + t('settings.security') + '</div>'
+    + '<div class="set-grid">'
+    + '<div class="set-row"><label>' + t('settings.workspaceOnly') + '</label><select id="sgWorkspaceOnly">'
+    + '<option value="1"' + (cfg.workspace_only !== false ? ' selected' : '') + '>' + t('settings.on') + '</option>'
+    + '<option value="0"' + (cfg.workspace_only === false ? ' selected' : '') + '>' + t('settings.off') + '</option>'
+    + '</select></div>'
+    + '<div class="set-row"><label>' + t('settings.isolateShell') + '</label><select id="sgIsolateShell">'
+    + '<option value="1"' + (cfg.isolate_shell !== false ? ' selected' : '') + '>' + t('settings.on') + '</option>'
+    + '<option value="0"' + (cfg.isolate_shell === false ? ' selected' : '') + '>' + t('settings.off') + '</option>'
+    + '</select></div></div>'
+    + '<div class="set-hint">' + t('settings.securityHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
 }
@@ -2014,6 +2033,8 @@ async function saveGeneral(){
     image_api_key: ((document.getElementById('sgImgKey') || {}).value || '').trim(),
     mode: ((document.getElementById('sgMode') || {}).value || 'chat'),
     approvals: ((document.getElementById('sgApprovals') || {}).value || '1') === '1',
+    workspace_only: ((document.getElementById('sgWorkspaceOnly') || {}).value || '1') === '1',
+    isolate_shell: ((document.getElementById('sgIsolateShell') || {}).value || '1') === '1',
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim()
   };

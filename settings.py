@@ -20,6 +20,8 @@ DEFAULTS = {
     "tools_disabled": [],
     "mode": "chat",
     "approvals": True,
+    "workspace_only": True,
+    "isolate_shell": True,
     "exa_api_key": "",
     "image_api_key": "",
     "image_api_url": "",
@@ -70,6 +72,10 @@ def save(patch: dict) -> dict:
         cur["mode"] = "code" if str(patch.get("mode")) == "code" else "chat"
     if "approvals" in patch:
         cur["approvals"] = bool(patch.get("approvals"))
+    if "workspace_only" in patch:
+        cur["workspace_only"] = bool(patch.get("workspace_only"))
+    if "isolate_shell" in patch:
+        cur["isolate_shell"] = bool(patch.get("isolate_shell"))
     if "image_api_key" in patch:
         cur["image_api_key"] = str(patch.get("image_api_key") or "").strip()[:200]
     if "image_api_url" in patch:
