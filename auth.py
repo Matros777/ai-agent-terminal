@@ -53,6 +53,22 @@ AUTH_FROM = os.environ.get("AUTH_FROM") or "AI Agent <onboarding@resend.dev>"
 SITE_URL = os.environ.get("SITE_URL") or "https://aiagent.servebeer.com"
 
 
+def _setting(name: str) -> str:
+    try:
+        import settings as _st
+        return (_st.load().get(name) or "").strip()
+    except Exception:
+        return ""
+
+
+def cfg_email() -> str:
+    return (os.environ.get("AUTH_EMAIL") or _setting("auth_email") or "").strip().lower()
+
+
+def cfg_resend_key() -> str:
+    return (os.environ.get("RESEND_API_KEY") or _setting("resend_api_key") or "").strip()
+
+
 def _conn():
     c = sqlite3.connect(DB_PATH, timeout=10)
     c.row_factory = sqlite3.Row
@@ -108,8 +124,14 @@ def _setting(key, value=None):
         return value
 
 
+def enabled() -> bool:
+    """Вход включён, только если заданы почта владельца и ключ Resend (env или настройки)."""
+    return bool(cfg_email() and cfg_resend_key())
+
+
 def email_allowed(email: str) -> bool:
-    return bool(AUTH_EMAIL) and (email or "").strip().lower() == AUTH_EMAIL
+    target = cfg_email()
+    return bool(target) and (email or "").strip().lower() == target
 
 
 def pin_is_set() -> bool:
@@ -221,7 +243,8 @@ def _mail_html(code: str) -> str:
 
 
 def send_email(to: str, code: str) -> bool:
-    if not RESEND_API_KEY:
+    api_key = cfg_resend_key()
+    if not api_key:
         print("[auth] RESEND_API_KEY не задан")
         return False
     payload = json.dumps({
@@ -235,7 +258,7 @@ def send_email(to: str, code: str) -> bool:
         "https://api.resend.com/emails",
         data=payload,
         headers={
-            "Authorization": f"Bearer {RESEND_API_KEY}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "application/json",
             "User-Agent": "aiagent-auth/1.0 (+https://aiagent.servebeer.com)",

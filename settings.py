@@ -11,6 +11,9 @@ PATH = DATA / "settings.json"
 
 DEFAULTS = {
     "prompt_extra": "",
+    "system_prompt": "",
+    "auth_email": "",
+    "resend_api_key": "",
     "steps_limit": 10,
     "max_tokens": 0,     # 0 = по умолчанию провайдера
     "timeout": 180,
@@ -40,6 +43,12 @@ def load() -> dict:
 
 def save(patch: dict) -> dict:
     cur = load()
+    if "auth_email" in patch:
+        cur["auth_email"] = str(patch.get("auth_email") or "").strip()[:200]
+    if "resend_api_key" in patch:
+        cur["resend_api_key"] = str(patch.get("resend_api_key") or "").strip()[:200]
+    if "system_prompt" in patch:
+        cur["system_prompt"] = str(patch.get("system_prompt") or "")[:20000]
     if "prompt_extra" in patch:
         cur["prompt_extra"] = str(patch.get("prompt_extra") or "")[:4000]
     if "steps_limit" in patch:

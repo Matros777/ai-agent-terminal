@@ -281,6 +281,15 @@ Call exa_search before answering unless you're certain the answer can't have cha
 TOOL_HINT = None  # заполняется при первом вызове
 
 
+PROTOCOL_TAIL = (
+    "\n\n=== ФОРМАТ ОТВЕТА (ОБЯЗАТЕЛЬНО) ===\n"
+    "Отвечай ТОЛЬКО одним JSON-объектом, без текста до и после:\n"
+    '{"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент\n'
+    '{"final": "ответ"} — дать финальный ответ\n'
+    "Валидность JSON обязательна; НИКОГДА не используй {\"tool\": \"final\"}."
+)
+
+
 def _system_prompt() -> str:
     cfg = settings.load()
     disabled = set(cfg.get("tools_disabled") or [])
@@ -288,6 +297,8 @@ def _system_prompt() -> str:
         f'- {n}: {s["description"]} | args: {s["args"]}'
         for n, s in TOOLS.items() if n not in disabled
     )
+    user_prompt = (cfg.get("system_prompt") or "").strip()
+    base_prompt = (user_prompt + PROTOCOL_TAIL) if user_prompt else SYSTEM_PROMPT
     extra = (cfg.get("prompt_extra") or "").strip()
     mode_block = ""
     if cfg.get("mode") == "code":
@@ -301,7 +312,7 @@ def _system_prompt() -> str:
             "Не трогай файлы вне workspace без явной просьбы."
         )
     tail = ("\n\n=== ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ ПОЛЬЗОВАТЕЛЯ ===\n" + extra) if extra else ""
-    return SYSTEM_PROMPT + hint + mode_block + tail
+    return base_prompt + hint + mode_block + tail
 
 
 OVERLOAD_HTTP = {429, 500, 502, 503, 504}

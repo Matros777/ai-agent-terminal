@@ -338,6 +338,8 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json({"ok": False, "error": "bad origin"}, 403)
                     return False
 
+        if not auth.enabled():
+            return True
         if path in PUBLIC_PATHS:
             return True
         if self._session():
@@ -349,6 +351,8 @@ class Handler(SimpleHTTPRequestHandler):
         return False
 
     def _serve_login(self):
+        if not auth.enabled():
+            return self._redirect("/")
         if self._session():
             return self._redirect("/")
         p = BASE_DIR / "login.html"
@@ -593,10 +597,15 @@ class Handler(SimpleHTTPRequestHandler):
         if _path == "/auth/state":
             s = self._session()
             return self._json({
-                "authed": bool(s),
+                "authed": (not auth.enabled()) or bool(s),
                 "pin_set": auth.pin_is_set(),
                 "expires": (s or {}).get("expires"),
             })
+
+        if _path == "/api/prompt":
+            from agent import SYSTEM_PROMPT as _DEF
+            return self._json({"default": _DEF,
+                               "current": (settings.load().get("system_prompt") or "")})
 
         if _path == "/api/settings":
             return self._json(settings.load())

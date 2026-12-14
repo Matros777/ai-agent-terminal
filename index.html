@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215a">
+<link rel="stylesheet" href="css/style.css?v=20261215d">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -246,7 +246,22 @@ const I18N = {
     "settings.approvals": "Command guard",
     "settings.on": "On",
     "settings.off": "Off",
-    "settings.modeHint": "Code mode: read files first, patch with edit_file, run checks after edits (temperature 0.1). Guard blocks dangerous shell commands (rm -rf, git push --force, curl | sh, ssh, docker rm)."
+    "settings.modeHint": "Code mode: read files first, patch with edit_file, run checks after edits (temperature 0.1). Guard blocks dangerous shell commands (rm -rf, git push --force, curl | sh, ssh, docker rm).",
+    "settings.promptTab": "Prompt",
+    "settings.promptField": "System prompt",
+    "settings.promptPh": "Leave empty to use the built-in prompt",
+    "settings.promptHint": "Your text replaces the built-in system prompt. The JSON answer format and the tool list are added automatically — the agent keeps working.",
+    "settings.promptReset": "Reset",
+    "settings.promptShow": "Show built-in",
+    "settings.promptSaved": "Prompt saved — it replaces the built-in one",
+    "settings.promptCleared": "Prompt cleared — built-in is used again",
+    "settings.promptResetConfirm": "Clear your system prompt and use the built-in one?",
+    "settings.authTitle": "Login (optional)",
+    "settings.authEmail": "Owner email",
+    "settings.resendKey": "Resend API key",
+    "settings.authHint": "Login turns on only when both email and Resend key are set. Free key: resend.com → API Keys (3,000 emails per month). With a free Resend account the email must be the one the account is registered to. After saving you will be asked to log in by code. Clear both fields to turn login off.",
+    "guide.s5t": "5. Login — optional, on by your choice",
+    "guide.s5b": "Want the instance protected? Put your owner email and a free Resend key from {resend} in General. Important: with a free Resend account emails can only be sent to the address the Resend account was registered with — use exactly that address. After saving, the app asks for a one-time code sent to that email plus a PIN you set on first login. Clear both fields anytime to make the app open again (fine on localhost, not recommended on the public internet)."
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -350,7 +365,22 @@ const I18N = {
     "settings.approvals": "Защита команд",
     "settings.on": "Вкл",
     "settings.off": "Выкл",
-    "settings.modeHint": "Режим «Код»: сначала читает файлы, правит через edit_file, после правок запускает проверки (temperature 0.1). Защита блокирует опасные shell-команды (rm -rf, git push --force, curl | sh, ssh, docker rm)."
+    "settings.modeHint": "Режим «Код»: сначала читает файлы, правит через edit_file, после правок запускает проверки (temperature 0.1). Защита блокирует опасные shell-команды (rm -rf, git push --force, curl | sh, ssh, docker rm).",
+    "settings.promptTab": "Промпт",
+    "settings.promptField": "Системный промпт",
+    "settings.promptPh": "Оставь пустым — будет встроенный промпт",
+    "settings.promptHint": "Твой текст заменяет встроенный системный промпт. JSON-формат ответа и список инструментов добавляются автоматически — агент продолжит работать.",
+    "settings.promptReset": "Сбросить",
+    "settings.promptShow": "Показать встроенный",
+    "settings.promptSaved": "Промпт сохранён — он заменяет встроенный",
+    "settings.promptCleared": "Промпт очищен — снова встроенный",
+    "settings.promptResetConfirm": "Очистить свой промпт и вернуть встроенный?",
+    "settings.authTitle": "Вход (необязательно)",
+    "settings.authEmail": "Почта владельца",
+    "settings.resendKey": "Ключ Resend",
+    "settings.authHint": "Вход включается только когда заданы и почта, и ключ Resend. Бесплатный ключ: resend.com → API Keys (3000 писем в месяц). На бесплатном тарифе почта должна совпадать с адресом аккаунта Resend. После сохранения приложение попросит войти по коду. Очисти оба поля — вход снова выключится.",
+    "guide.s5t": "5. Вход — по желанию, включаешь сам",
+    "guide.s5b": "Нужна защита инстанса? Впиши в «Общие» почту владельца и бесплатный ключ Resend с {resend}. Важно: на бесплатном тарифе Resend письма уходят только на адрес, на который зарегистрирован аккаунт Resend — указывай именно его. После сохранения приложение попросит одноразовый код на эту почту плюс PIN, который ты задашь при первом входе. Очисти оба поля — приложение снова открыто (нормально для localhost, не рекомендуется для публичного интернета)."
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -1232,12 +1262,13 @@ function setStatus(text, kind){
 
 function setTab(name){
   setTabName = name;
-  ['providers','models','general','tools','guide'].forEach(function(k){
+  ['providers','models','general','prompt','tools','guide'].forEach(function(k){
     const el = document.getElementById('stTab' + k.charAt(0).toUpperCase() + k.slice(1));
     if(el) el.classList.toggle('active', name === k);
   });
   if(name === 'models') renderModels();
   else if(name === 'general') renderGeneral();
+  else if(name === 'prompt') renderPrompt();
   else if(name === 'tools') renderTools();
   else if(name === 'guide') renderGuide();
   else renderProviders();
@@ -1457,6 +1488,12 @@ async function renderGeneral(){
     + '<input id="sgImgKey" type="password" placeholder="' + t('settings.imgKeyPh') + '" value="' + escapeHtml(cfg.image_api_key || '') + '"></div>'
     + '</div>'
     + '<div class="set-hint">' + t('settings.imgHint') + '</div>'
+    + '<div class="set-sub">' + t('settings.authTitle') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.authEmail') + '</label>'
+    + '<input id="sgAuthEmail" placeholder="you@gmail.com" value="' + escapeHtml(cfg.auth_email || '') + '"></div>'
+    + '<div class="set-row"><label>' + t('settings.resendKey') + '</label>'
+    + '<input id="sgResend" type="password" placeholder="re_..." value="' + escapeHtml(cfg.resend_api_key || '') + '"></div>'
+    + '<div class="set-hint">' + t('settings.authHint') + '</div>'
     + '<div class="set-grid">'
     + '<div class="set-row"><label>' + t('settings.mode') + '</label><select id="sgMode">'
     + '<option value="chat"' + ((cfg.mode || 'chat') !== 'code' ? ' selected' : '') + '>' + t('settings.modeChat') + '</option>'
@@ -1482,7 +1519,9 @@ async function saveGeneral(){
     image_model: ((document.getElementById('sgImgModel') || {}).value || '').trim(),
     image_api_key: ((document.getElementById('sgImgKey') || {}).value || '').trim(),
     mode: ((document.getElementById('sgMode') || {}).value || 'chat'),
-    approvals: ((document.getElementById('sgApprovals') || {}).value || '1') === '1'
+    approvals: ((document.getElementById('sgApprovals') || {}).value || '1') === '1',
+    auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
+    resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim()
   };
   setStatus(t('settings.saving'));
   try{
@@ -1541,7 +1580,55 @@ function renderGuide(){
     + '<div class="guide-b">' + t('guide.s3b').replace('{ollama}', a('https://ollama.com', 'ollama.com')) + '</div></div>'
     + '<div class="guide-item"><div class="guide-h">' + t('guide.s4t') + '</div>'
     + '<div class="guide-b">' + t('guide.s4b') + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s5t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s5b').replace('{resend}', a('https://resend.com', 'resend.com')) + '</div></div>'
     + '</div>';
+}
+
+
+async function renderPrompt(){
+  const body = document.getElementById('setBody');
+  body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
+  let cur = '', def = '';
+  try { cur = (await (await fetch('/api/settings')).json()).system_prompt || ''; } catch(e){}
+  try { def = (await (await fetch('/api/prompt')).json()).default || ''; } catch(e){}
+  body.innerHTML = '<div class="set-form">'
+    + '<div class="set-hint">' + t('settings.promptHint') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.promptField') + '</label>'
+    + '<textarea id="spPrompt" rows="12" placeholder="' + t('settings.promptPh') + '"></textarea></div>'
+    + '<div class="set-actions">'
+    + '<button class="set-btn primary" onclick="savePrompt()">' + t('settings.save') + '</button>'
+    + '<button class="set-btn" onclick="resetPrompt()">' + t('settings.promptReset') + '</button>'
+    + '<button class="set-btn" onclick="toggleDefault()">' + t('settings.promptShow') + '</button>'
+    + '</div>'
+    + '<div class="set-status" id="setStatus"></div></div>'
+    + '<pre id="spDefault" class="sp-default" style="display:none"></pre>';
+  document.getElementById('spPrompt').value = cur;
+  document.getElementById('spDefault').textContent = def;
+}
+
+async function savePrompt(){
+  const val = (document.getElementById('spPrompt') || {}).value || '';
+  setStatus(t('settings.saving'));
+  try{
+    const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({system_prompt: val})});
+    if(r.ok) setStatus(val.trim() ? t('settings.promptSaved') : t('settings.promptCleared'), 'ok');
+    else setStatus('error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function resetPrompt(){
+  if(!confirm(t('settings.promptResetConfirm'))) return;
+  const el = document.getElementById('spPrompt');
+  if(el) el.value = '';
+  await savePrompt();
+}
+
+function toggleDefault(){
+  const el = document.getElementById('spDefault');
+  if(!el) return;
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
 }
 
 /* init language (EN by default) */
@@ -1561,6 +1648,7 @@ try{ applyI18n(); }catch(e){}
         <button class="mt active" id="stTabProviders" onclick="setTab('providers')" data-i18n="settings.providers">Providers</button>
         <button class="mt" id="stTabModels" onclick="setTab('models')" data-i18n="settings.models">Models</button>
         <button class="mt" id="stTabGeneral" onclick="setTab('general')" data-i18n="settings.general">General</button>
+        <button class="mt" id="stTabPrompt" onclick="setTab('prompt')" data-i18n="settings.promptTab">Prompt</button>
         <button class="mt" id="stTabTools" onclick="setTab('tools')" data-i18n="settings.tools">Tools</button>
         <button class="mt" id="stTabGuide" onclick="setTab('guide')" data-i18n="settings.guide">Guide</button>
       </div>
