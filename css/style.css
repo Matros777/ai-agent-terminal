@@ -397,7 +397,7 @@ body::before {
 .chat {
   flex: 1;
   overflow-y: auto;
-  padding: 26px 26px 10px;
+  padding: 26px 22px 10px;
   scroll-behavior: smooth;
   position: relative;
   z-index: 2;
@@ -408,7 +408,7 @@ body::before {
 .chat::-webkit-scrollbar-thumb:hover { background: var(--neon-pink); }
 
 .msg {
-  max-width: 78%;
+  max-width: 100%;
   margin-bottom: 16px;
   animation: pop 0.25s ease;
 }
@@ -451,9 +451,10 @@ body::before {
 }
 
 .bot .bubble {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-bottom-left-radius: 4px;
+  background: none;
+  border: 0;
+  padding: 0 5px;
+  border-radius: 0;
 }
 
 .bot .bubble.err-b {
@@ -567,6 +568,9 @@ body::before {
 
 /* === БЛОКИ КОДА (markdown) === */
 .msg .bubble pre {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
   background: #0d1117;
   border: 1px solid rgba(34, 211, 238, 0.25);
   border-left: 3px solid var(--neon-blue);
@@ -574,7 +578,6 @@ body::before {
   padding: 14px 16px;
   margin: 10px 0;
   overflow-x: auto;
-  max-width: 100%;
   white-space: pre;
 }
 
@@ -1413,4 +1416,79 @@ pre.code-live {
   .lang { margin-left: auto; }
   .lang button { padding: 5px 8px; font-size: 10px; }
   .topbar { gap: 6px; }
+}
+
+/* === DESKTOP: sidebar collapse + side decor === */
+@media (min-width: 861px) {
+  .burger { display: inline-flex; }
+  .sidebar { transition: margin-left 0.28s ease; }
+  body.side-collapsed .sidebar { margin-left: -280px; }
+  .chat,
+  .composer {
+    width: 100%; max-width: 1040px; margin-left: auto; margin-right: auto;
+  }
+  .decor {
+    position: fixed; top: 0; bottom: 0; width: min(150px, 12vw);
+    z-index: 1; pointer-events: none; display: none;
+    background-image:
+      radial-gradient(120% 55% at 50% 0%, rgba(34, 211, 238, 0.07), transparent 62%),
+      repeating-linear-gradient(0deg, rgba(34, 211, 238, 0.05) 0 1px, transparent 1px 60px);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.28));
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.28));
+  }
+  body.side-collapsed .decor { display: block; }
+  .decor-l { left: 0; border-right: 1px solid rgba(34, 211, 238, 0.10); }
+  .decor-r { right: 0; border-left: 1px solid rgba(34, 211, 238, 0.10); }
+  .decor-text {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    writing-mode: vertical-rl;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: 6px;
+    color: rgba(34, 211, 238, 0.38);
+    white-space: nowrap;
+  }
+  .decor-r .decor-text { color: rgba(236, 72, 153, 0.38); }
+}
+
+/* === SIDE DECOR: neural graph + embedding numbers === */
+@media (min-width: 861px) {
+  .decor-net {
+    position: absolute; inset: -80px 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='360'%3E%3Cg stroke='%2322d3ee' stroke-opacity='0.20' fill='none' stroke-width='1'%3E%3Crect x='45' y='34' width='60' height='52' rx='3'/%3E%3Crect x='57' y='46' width='36' height='28' rx='2'/%3E%3Cpath d='M52 34 V24 M64 34 V24 M76 34 V24 M88 34 V24 M100 34 V24'/%3E%3Cpath d='M52 86 V96 M64 86 V96 M76 86 V96 M88 86 V96 M100 86 V96'/%3E%3Cpath d='M45 44 H35 M45 54 H35 M45 64 H35 M45 74 H35'/%3E%3Cpath d='M105 44 H115 M105 54 H115 M105 64 H115 M105 74 H115'/%3E%3Cpath d='M35 44 H20 V20 H8'/%3E%3Cpath d='M35 64 H24 V120 H12'/%3E%3Cpath d='M115 54 H132 V90 H144'/%3E%3Cpath d='M115 74 H126 V140 H140'/%3E%3Cpath d='M76 96 V128 H60 V170'/%3E%3Crect x='30' y='214' width='90' height='24' rx='3'/%3E%3Cpath d='M38 224 H112' stroke-opacity='0.12'/%3E%3Cpath d='M44 214 V238 M56 214 V238 M68 214 V238 M80 214 V238 M92 214 V238 M104 214 V238' stroke-opacity='0.14'/%3E%3Crect x='52' y='276' width='46' height='16' rx='8'/%3E%3Cpath d='M60 284 H90' stroke-opacity='0.14'/%3E%3Ccircle cx='20' cy='120' r='2'/%3E%3Ccircle cx='132' cy='90' r='2'/%3E%3C/g%3E%3Cg fill='%2322d3ee' fill-opacity='0.30'%3E%3Ccircle cx='52' cy='24' r='1.4'/%3E%3Ccircle cx='76' cy='24' r='1.4'/%3E%3Ccircle cx='100' cy='24' r='1.4'/%3E%3Ccircle cx='52' cy='96' r='1.4'/%3E%3Ccircle cx='76' cy='96' r='1.4'/%3E%3Ccircle cx='100' cy='96' r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+    background-repeat: repeat-y;
+    background-position: center top;
+    background-size: 150px 360px;
+    opacity: 0.9;
+  }
+  .decor-r .decor-net {
+    transform: scaleX(-1);
+  }
+  .decor-r .decor-net {
+    filter: hue-rotate(150deg) saturate(1.2);
+  }
+  .decor-nums {
+    position: absolute; bottom: 34px; left: 50%;
+    transform: translateX(-50%);
+    writing-mode: vertical-rl;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px; letter-spacing: 1.5px;
+    color: rgba(34, 211, 238, 0.22);
+    white-space: nowrap;
+  }
+  .decor-r .decor-nums { color: rgba(236, 72, 153, 0.22); }
+}
+
+/* === SIDE DECOR: ports / interfaces labels === */
+@media (min-width: 861px) {
+  .decor-ports {
+    position: absolute; top: 26px; left: 50%;
+    transform: translateX(-50%);
+    writing-mode: vertical-rl;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 8.5px; letter-spacing: 3px;
+    color: rgba(34, 211, 238, 0.20);
+    white-space: nowrap;
+  }
+  .decor-r .decor-ports { color: rgba(236, 72, 153, 0.20); }
 }

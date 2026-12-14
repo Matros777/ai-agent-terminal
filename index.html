@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261214f">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -57,6 +57,10 @@
   </div>
 
   <div class="app" id="app">
+
+    <!-- декоративные «обложки» по бокам (видны, когда панель свёрнута) -->
+    <div class="decor decor-l" aria-hidden="true"><span class="decor-net"></span><span class="decor-ports">USB-C · RJ45 · HDMI · UART · I2C · SPI · GPIO</span><span class="decor-nums"></span><span class="decor-text">NEURAL LINK · 24 TOOLS</span></div>
+    <div class="decor decor-r" aria-hidden="true"><span class="decor-net"></span><span class="decor-ports">PCIe · NVMe · USB3 · JTAG · SWD · CAN</span><span class="decor-nums"></span><span class="decor-text">x402 · LOCAL FIRST</span></div>
 
     <!-- ===================== SIDEBAR ===================== -->
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar(false)"></div>
@@ -488,9 +492,9 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId){
  return m;
 }
 function typing(on){
- if(on){const t=document.createElement('div');t.className='msg bot';t.id='typing';
-  t.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><i></i><i></i><i></i></div>';
-  chat.appendChild(t);chat.scrollTop=chat.scrollHeight;}
+ if(on){const box=document.createElement('div');box.className='msg bot';box.id='typing';
+  box.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><i></i><i></i><i></i></div>';
+  chat.appendChild(box);chat.scrollTop=chat.scrollHeight;}
  else document.getElementById('typing')?.remove();
 }
 
@@ -815,6 +819,13 @@ function toggleSidebar(force){
   const sb = document.getElementById('sidebar');
   const ov = document.getElementById('sidebarOverlay');
   if(!sb) return;
+  // десктоп: панель сворачивается, остаётся чат по центру
+  if(window.matchMedia('(min-width: 861px)').matches){
+    const collapsed = (typeof force === 'boolean') ? !force : !document.body.classList.contains('side-collapsed');
+    document.body.classList.toggle('side-collapsed', collapsed);
+    try { localStorage.setItem('side_collapsed', collapsed ? '1' : '0'); } catch(e) {}
+    return;
+  }
   const open = (typeof force === 'boolean') ? force : !sb.classList.contains('open');
   sb.classList.toggle('open', open);
   if(ov) ov.classList.toggle('show', open);
@@ -988,6 +999,18 @@ document.addEventListener("visibilitychange", function(){ try{ loadModels(); }ca
  const m=await(await fetch('/api/memory')).json();
  document.getElementById('stFacts').textContent=(m.facts||[]).length;
 })();
+
+/* static embedding numbers in side decor (rendered once) */
+try{
+  document.querySelectorAll('.decor-nums').forEach(function(el){
+    var vals = [];
+    for (var i = 0; i < 10; i++) { vals.push((Math.random() * 2 - 1).toFixed(3)); }
+    el.textContent = vals.join('  ');
+  });
+}catch(e){}
+
+/* restore desktop sidebar state */
+try{ if(localStorage.getItem('side_collapsed') === '1' && window.matchMedia('(min-width: 861px)').matches) document.body.classList.add('side-collapsed'); }catch(e){}
 
 /* init language (EN by default) */
 try{ applyI18n(); }catch(e){}
