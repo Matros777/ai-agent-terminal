@@ -225,6 +225,7 @@ PUBLIC_PATHS = {
     "/auth/logout", "/auth/state", "/favicon.ico", "/robots.txt",
     "/assets/ai-agent-16x9.png",
     "/assets/og-cover.jpg",
+    "/assets/logo.png",
     "/manifest.webmanifest", "/assets/icon-192.png", "/assets/icon-512.png",
 }
 
