@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY . .
 
-RUN mkdir -p /app/data /app/generated && chown -R app:app /app
+RUN mkdir -p /app/data /app/generated /app/workspace && chown -R app:app /app
 
 USER app
 EXPOSE 8020

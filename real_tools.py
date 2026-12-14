@@ -36,6 +36,8 @@ def _getaddrinfo_ipv4(host, port, family=0, type=0, proto=0, flags=0):
 _socket.getaddrinfo = _getaddrinfo_ipv4
 
 BASE_DIR = Path(__file__).parent.resolve()
+WORKSPACE_DIR = BASE_DIR / "workspace"
+WORKSPACE_DIR.mkdir(exist_ok=True)
 MEMORY_FILE = BASE_DIR / "memory.json"
 
 
@@ -52,7 +54,7 @@ def tool_shell(args: dict) -> str:
     try:
         r = subprocess.run(
             cmd, shell=True, capture_output=True, text=True, timeout=timeout,
-            cwd=str(BASE_DIR),
+            cwd=str(WORKSPACE_DIR),
         )
         out = (r.stdout or "").strip()
         err = (r.stderr or "").strip()

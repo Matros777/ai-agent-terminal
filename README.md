@@ -30,6 +30,9 @@ your model provider key.
 
 The UI is English by default; the `EN | RU` switch in the top bar changes the interface language and is remembered per browser.
 
+
+The agent runs shell and file operations in `/app/workspace` (Docker volume `aat-workspace`), so it never touches application code.
+
 ## Tools
 
 | Category | Tools |

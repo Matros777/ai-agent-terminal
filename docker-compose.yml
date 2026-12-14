@@ -10,6 +10,7 @@ services:
     volumes:
       - aat-data:/app/data
       - aat-generated:/app/generated
+      - aat-workspace:/app/workspace
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -17,3 +18,4 @@ services:
 volumes:
   aat-data:
   aat-generated:
+  aat-workspace:
