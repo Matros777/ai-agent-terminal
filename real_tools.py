@@ -240,7 +240,31 @@ def tool_generate_image(args: dict) -> str:
     else:
         sizes = ["1024x1024"]
 
-    api_key = os.environ.get("LLM_API_KEY", "")
+    try:
+        import settings as _st
+        _scfg = _st.load()
+    except Exception:
+        _scfg = {}
+    api_url = (_scfg.get("image_api_url") or os.environ.get("IMAGE_API_URL") or IMAGE_API_URL).strip()
+    img_model = (_scfg.get("image_model") or os.environ.get("IMAGE_MODEL") or "asi1").strip()
+
+    api_key = (_scfg.get("image_api_key") or os.environ.get("IMAGE_API_KEY") or os.environ.get("LLM_API_KEY") or "").strip()
+    if not api_key:
+        # ключ ASI1 мог быть добавлен в Настройках → Провайдеры
+        try:
+            import providers as _pv
+            for _p in _pv.list_providers():
+                if "asi1.ai" in (_p.get("base_url") or ""):
+                    _full = _pv.get_provider(_p["id"]) or {}
+                    api_key = (_full.get("api_key") or "").strip()
+                    if api_key:
+                        break
+        except Exception:
+            pass
+    if not api_key:
+        return ("ОШИБКА: нет ключа для генерации изображений. Укажи ключ в "
+                "Настройки → Общие → «Ключ изображений» (подойдёт ASI1 или любой совместимый сервис), "
+                "либо добавь ASI1 в Провайдеры — тогда используется тот же ключ, что и для чата.")
     headers = {
         "Authorization": "Bearer " + api_key,
         "Content-Type": "application/json",
@@ -250,12 +274,12 @@ def tool_generate_image(args: dict) -> str:
 
     for size in sizes:
         payload = json.dumps({
-            "model": os.environ.get("IMAGE_MODEL", "asi1"),
+            "model": img_model,
             "prompt": prompt,
             "size": size,
         }).encode("utf-8")
         try:
-            req = urllib.request.Request(IMAGE_API_URL, data=payload, headers=headers, method="POST")
+            req = urllib.request.Request(api_url, data=payload, headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=150) as resp:
                 j = json.loads(resp.read().decode("utf-8", errors="replace"))
         except urllib.error.HTTPError as e:

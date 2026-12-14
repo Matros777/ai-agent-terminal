@@ -6,8 +6,8 @@
   --bg: #050505;
   --bg-card: #0a0a0a;
   --bg-card-hover: #121212;
-  --text-primary: #cdbba4;
-  --text-secondary: #9d8e7b;
+  --text-primary: #ffffff;
+  --text-secondary: #a0a0a0;
   --text-muted: #444444;
 
   --neon-pink: #ff00ff;
@@ -434,11 +434,8 @@ body::before {
 .msg .bubble {
   padding: 13px 16px;
   border-radius: var(--radius);
-  line-height: 1.6;
-  font-size: 16.5px;
-  color: #efdfc6;
-  font-weight: 500;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  line-height: 1.55;
+  font-size: 14.5px;
   white-space: pre-wrap;
   word-wrap: break-word;
 }
@@ -589,7 +586,7 @@ body::before {
   font-family: 'Share Tech Mono', monospace;
   font-size: 13px;
   line-height: 1.6;
-  color: #efdfc6;
+  color: #e6edf3;
   background: transparent;
   padding: 0;
   white-space: pre;
@@ -1032,11 +1029,11 @@ pre.code-live {
 .chat-item:hover { background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.35); }
 .chat-item.active { background: rgba(34, 211, 238, 0.14); border-color: var(--neon-blue); box-shadow: 0 0 14px rgba(34, 211, 238, 0.25); }
 .ci-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.ci-body b { font-size: 12px; color: #ecdbc3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ci-body span { font-size: 10px; color: #9d8e7b; font-family: 'Share Tech Mono', monospace; }
+.ci-body b { font-size: 12px; color: #e3f6ff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-body span { font-size: 10px; color: #6f8ba0; font-family: 'Share Tech Mono', monospace; }
 .ci-del {
   flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; cursor: pointer;
-  background: transparent; border: 1px solid transparent; color: #a3917c; font-size: 11px;
+  background: transparent; border: 1px solid transparent; color: #7c93a6; font-size: 11px;
   opacity: 0; transition: .15s;
 }
 .chat-item:hover .ci-del { opacity: 1; }
@@ -1583,3 +1580,11 @@ pre.code-live {
 @media (max-width: 860px) {
   .set-grid { grid-template-columns: 1fr; }
 }
+
+/* === SETTINGS: guide tab === */
+.guide { display: flex; flex-direction: column; gap: 12px; }
+.guide-item { padding: 12px 14px; border-radius: 10px; background: rgba(34, 211, 238, 0.04); border: 1px solid rgba(34, 211, 238, 0.14); }
+.guide-h { font-family: 'Share Tech Mono', monospace; font-size: 12.5px; color: #ecdbc3; margin-bottom: 6px; }
+.guide-b { font-size: 13.5px; line-height: 1.55; color: #cdbba4; }
+.guide-b a { color: #22d3ee; text-decoration: underline; text-underline-offset: 2px; }
+.guide-b a:hover { color: #7ff0ff; }

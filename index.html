@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261214u">
+<link rel="stylesheet" href="css/style.css?v=20261214w">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -224,7 +224,22 @@ const I18N = {
     "settings.toolsHint": "Uncheck a tool to hide it from the model and block its calls.",
     "settings.noTools": "No tools available",
     "settings.exaKey": "Exa API key (web search)",
-    "settings.exaHint": "Free key: exa.ai → Dashboard → API Keys. The free plan gives $10 of credits every month (about 1,400 searches)."
+    "settings.exaHint": "Free key: exa.ai → Dashboard → API Keys. The free plan gives $10 of credits every month (about 1,400 searches).",
+    "settings.guide": "Guide",
+    "guide.s1t": "1. ASI1 — the main key (chat + images)",
+    "guide.s1b": "Sign in at {asi1}, create an API key, then open Providers → preset ASI1 and save it (or put it in .env as LLM_API_KEY). The same key powers chat answers AND image generation — no separate key for images is needed. Without it the agent can chat locally but cannot draw pictures.",
+    "guide.s2t": "2. Exa — web search (optional, free tier)",
+    "guide.s2b": "Get a free key at {exa} → Dashboard → API Keys ($10 of credits every month, about 1,400 searches) and paste it in General → Exa API key.",
+    "guide.s3t": "3. Ollama — fully local and free (optional)",
+    "guide.s3b": "Install {ollama}, pull a model, then Providers → preset Ollama (base URL http://127.0.0.1:11434/v1, key: ollama). Note: image generation still requires an ASI1 key.",
+    "guide.s4t": "4. Pick a model and chat",
+    "guide.s4b": "Save the provider, press Fetch models, add the ones you need and press Use. Then just type in the chat.",
+    "settings.imgTitle": "Image generation",
+    "settings.imgUrl": "Image API URL",
+    "settings.imgModel": "Image model",
+    "settings.imgKey": "Image API key (optional)",
+    "settings.imgKeyPh": "leave empty to use the ASI1 key",
+    "settings.imgHint": "Works out of the box with ASI1: leave these empty and the agent uses your ASI1 key. Any OpenAI-compatible image endpoint also works — set URL, model and its own key."
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -306,7 +321,22 @@ const I18N = {
     "settings.toolsHint": "Сними галочку — инструмент скрыт от модели и его вызовы блокируются.",
     "settings.noTools": "Инструменты недоступны",
     "settings.exaKey": "Ключ Exa (веб-поиск)",
-    "settings.exaHint": "Бесплатный ключ: exa.ai → Dashboard → API Keys. Бесплатный тариф даёт $10 кредитов каждый месяц (≈1400 поисков)."
+    "settings.exaHint": "Бесплатный ключ: exa.ai → Dashboard → API Keys. Бесплатный тариф даёт $10 кредитов каждый месяц (≈1400 поисков).",
+    "settings.guide": "Гайд",
+    "guide.s1t": "1. ASI1 — главный ключ (чат + картинки)",
+    "guide.s1b": "Зайди на {asi1}, создай API-ключ и добавь его в Провайдеры → пресет ASI1 (или впиши в .env как LLM_API_KEY). Тот же ключ работает и для ответов в чате, и для генерации изображений — отдельный ключ для картинок не нужен. Без него агент сможет отвечать локальной моделью, но рисовать картинки не сможет.",
+    "guide.s2t": "2. Exa — веб-поиск (по желанию, бесплатно)",
+    "guide.s2b": "Бесплатный ключ: {exa} → Dashboard → API Keys ($10 кредитов каждый месяц, ≈1400 поисков). Вставь его в «Общие» → «Ключ Exa».",
+    "guide.s3t": "3. Ollama — полностью локально и бесплатно (по желанию)",
+    "guide.s3b": "Установи {ollama}, скачай модель, затем Провайдеры → пресет Ollama (base URL http://127.0.0.1:11434/v1, ключ: ollama). Картинки всё равно потребуют ключ ASI1.",
+    "guide.s4t": "4. Выбери модель и общайся",
+    "guide.s4b": "Сохрани провайдера, нажми «Загрузить модели», добавь нужные и нажми «Использовать». Дальше просто пиши в чат.",
+    "settings.imgTitle": "Генерация изображений",
+    "settings.imgUrl": "URL API изображений",
+    "settings.imgModel": "Модель изображений",
+    "settings.imgKey": "Ключ для изображений (необязательно)",
+    "settings.imgKeyPh": "пусто = использовать ключ ASI1",
+    "settings.imgHint": "С ASI1 работает сразу: оставь поля пустыми — агент возьмёт твой ключ ASI1. Подойдёт и любой OpenAI-совместимый сервис изображений: укажи URL, модель и отдельный ключ."
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -1182,13 +1212,14 @@ function setStatus(text, kind){
 
 function setTab(name){
   setTabName = name;
-  ['providers','models','general','tools'].forEach(function(k){
+  ['providers','models','general','tools','guide'].forEach(function(k){
     const el = document.getElementById('stTab' + k.charAt(0).toUpperCase() + k.slice(1));
     if(el) el.classList.toggle('active', name === k);
   });
   if(name === 'models') renderModels();
   else if(name === 'general') renderGeneral();
   else if(name === 'tools') renderTools();
+  else if(name === 'guide') renderGuide();
   else renderProviders();
 }
 
@@ -1396,6 +1427,16 @@ async function renderGeneral(){
     + '<div class="set-row"><label>' + t('settings.exaKey') + '</label>'
     + '<input id="sgExa" type="password" placeholder="exa-..." value="' + escapeHtml(cfg.exa_api_key || '') + '"></div>'
     + '<div class="set-hint">' + t('settings.exaHint') + '</div>'
+    + '<div class="set-sub">' + t('settings.imgTitle') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.imgUrl') + '</label>'
+    + '<input id="sgImgUrl" placeholder="https://api.asi1.ai/v1/image/generate" value="' + escapeHtml(cfg.image_api_url || '') + '"></div>'
+    + '<div class="set-grid">'
+    + '<div class="set-row"><label>' + t('settings.imgModel') + '</label>'
+    + '<input id="sgImgModel" placeholder="asi1" value="' + escapeHtml(cfg.image_model || '') + '"></div>'
+    + '<div class="set-row"><label>' + t('settings.imgKey') + '</label>'
+    + '<input id="sgImgKey" type="password" placeholder="' + t('settings.imgKeyPh') + '" value="' + escapeHtml(cfg.image_api_key || '') + '"></div>'
+    + '</div>'
+    + '<div class="set-hint">' + t('settings.imgHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
 }
@@ -1406,7 +1447,10 @@ async function saveGeneral(){
     steps_limit: parseInt((document.getElementById('sgSteps') || {}).value || '10', 10),
     timeout: parseInt((document.getElementById('sgTimeout') || {}).value || '180', 10),
     max_tokens: parseInt((document.getElementById('sgMaxTokens') || {}).value || '0', 10),
-    exa_api_key: ((document.getElementById('sgExa') || {}).value || '').trim()
+    exa_api_key: ((document.getElementById('sgExa') || {}).value || '').trim(),
+    image_api_url: ((document.getElementById('sgImgUrl') || {}).value || '').trim(),
+    image_model: ((document.getElementById('sgImgModel') || {}).value || '').trim(),
+    image_api_key: ((document.getElementById('sgImgKey') || {}).value || '').trim()
   };
   setStatus(t('settings.saving'));
   try{
@@ -1452,6 +1496,22 @@ async function saveTools(){
   }catch(e){ setStatus('' + e, 'err'); }
 }
 
+
+function renderGuide(){
+  const body = document.getElementById('setBody');
+  function a(href, text){ return '<a href="' + href + '" target="_blank" rel="noopener">' + text + '</a>'; }
+  body.innerHTML = '<div class="guide">'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s1t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s1b').replace('{asi1}', a('https://asi1.ai', 'asi1.ai')) + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s2t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s2b').replace('{exa}', a('https://exa.ai', 'exa.ai')) + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s3t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s3b').replace('{ollama}', a('https://ollama.com', 'ollama.com')) + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s4t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s4b') + '</div></div>'
+    + '</div>';
+}
+
 /* init language (EN by default) */
 try{ applyI18n(); }catch(e){}
 </script>
@@ -1470,6 +1530,7 @@ try{ applyI18n(); }catch(e){}
         <button class="mt" id="stTabModels" onclick="setTab('models')" data-i18n="settings.models">Models</button>
         <button class="mt" id="stTabGeneral" onclick="setTab('general')" data-i18n="settings.general">General</button>
         <button class="mt" id="stTabTools" onclick="setTab('tools')" data-i18n="settings.tools">Tools</button>
+        <button class="mt" id="stTabGuide" onclick="setTab('guide')" data-i18n="settings.guide">Guide</button>
       </div>
       <div class="modal-body" id="setBody"></div>
     </div>

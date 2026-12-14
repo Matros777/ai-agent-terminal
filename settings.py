@@ -16,6 +16,9 @@ DEFAULTS = {
     "timeout": 180,
     "tools_disabled": [],
     "exa_api_key": "",
+    "image_api_key": "",
+    "image_api_url": "",
+    "image_model": "",
 }
 
 
@@ -52,6 +55,12 @@ def save(patch: dict) -> dict:
             cur["timeout"] = max(10, min(600, int(patch["timeout"])))
         except Exception:
             pass
+    if "image_api_key" in patch:
+        cur["image_api_key"] = str(patch.get("image_api_key") or "").strip()[:200]
+    if "image_api_url" in patch:
+        cur["image_api_url"] = str(patch.get("image_api_url") or "").strip()[:300]
+    if "image_model" in patch:
+        cur["image_model"] = str(patch.get("image_model") or "").strip()[:100]
     if "exa_api_key" in patch:
         cur["exa_api_key"] = str(patch.get("exa_api_key") or "").strip()[:200]
     if "tools_disabled" in patch and isinstance(patch["tools_disabled"], list):
