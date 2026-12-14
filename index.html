@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215v">
+<link rel="stylesheet" href="css/style.css?v=20261215w">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -141,11 +141,18 @@
             <button class="model-pick" id="modelPick" type="button" title="Model" onclick="toggleModelMenu(event)">
               <span class="mp-name" id="mpName">ASI1</span><span class="mp-chev">▾</span>
             </button>
+            <button class="mic-btn" id="micBtn" type="button" title="Voice input" aria-label="Voice input"
+                    data-i18n-title="voice.mic" onclick="startVoice()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8.5" y1="21" x2="15.5" y2="21"/></svg></button>
             <button class="send" id="send" title="Send" aria-label="Send" data-i18n-title="btn.send"
                     onclick="submitOrStop()">➤</button>
           </div>
           <div class="model-menu" id="modelMenu" hidden></div>
           <div class="attach-menu" id="attachMenu" hidden></div>
+          <div class="voice-panel" id="voicePanel" hidden>
+            <span class="vp-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8.5" y1="21" x2="15.5" y2="21"/></svg></span>
+            <span class="vp-text" id="voiceText">Listening…</span>
+            <button type="button" class="vp-stop" id="voiceStop" title="Stop" data-i18n-title="voice.stop" onclick="stopVoice()">✕</button>
+          </div>
         </div>
         <div class="hint">SYSTEM LOCAL · <b>DATA NEVER LEAVES CONTAINER</b></div>
       </div>
@@ -208,6 +215,14 @@ const I18N = {
     "attach.uploading": "Uploading",
     "attach.tooBig": "File is too large (max 30 MB):",
     "msg.withAttach": "Analyze the attachment",
+    "voice.mic": "Voice input",
+    "voice.listening": "Listening…",
+    "voice.stop": "Stop",
+    "voice.denied": "Microphone access denied",
+    "voice.noMic": "Microphone not found",
+    "voice.nosupport": "Voice input is not supported in this browser",
+    "voice.https": "Voice input requires HTTPS",
+    "voice.error": "Voice error: ",
     "memory.loading": "Loading…",
     "memory.empty": "Memory is empty",
     "memory.noImages": "No images yet",
@@ -355,6 +370,14 @@ const I18N = {
     "attach.uploading": "Загрузка",
     "attach.tooBig": "Файл слишком большой (макс. 30 МБ):",
     "msg.withAttach": "Проанализируй вложение",
+    "voice.mic": "Голосовой ввод",
+    "voice.listening": "Говорите…",
+    "voice.stop": "Остановить",
+    "voice.denied": "Нет доступа к микрофону",
+    "voice.noMic": "Микрофон не найден",
+    "voice.nosupport": "Голосовой ввод не поддерживается в этом браузере",
+    "voice.https": "Голосовой ввод работает только по HTTPS",
+    "voice.error": "Ошибка голоса: ",
     "memory.loading": "Загрузка…",
     "memory.empty": "Память пуста",
     "memory.noImages": "Изображений нет",
@@ -835,6 +858,7 @@ function stats(){
 }
 async function ask(chip){input.value=chip.textContent;submit();}
 async function submit(){
+ if(voiceOn) stopVoice();
  const atts=pendingAttachments.slice();
  let text=input.value.trim();
  if(!text && atts.length) text=t('msg.withAttach');
@@ -1727,6 +1751,82 @@ function renderModelMenu(){
    + '<span class="mm-name">'+escapeHtml(m.name)+'</span>'
    + '<span class="mm-ctx">'+escapeHtml(m.ctx)+'</span></button>';
  }).join('');
+}
+
+/* === ГОЛОСОВОЙ ВВОД (Web Speech API / SpeechRecognition) === */
+let voiceRecog = null, voiceOn = false, voiceBase = '', voiceFinal = '';
+
+function setMicState(on){
+  const b = document.getElementById('micBtn');
+  if(b) b.classList.toggle('recording', !!on);
+}
+function updateVoiceText(txt){
+  const el = document.getElementById('voiceText');
+  if(!el) return;
+  el.textContent = txt ? ('“' + String(txt).slice(-42) + '”') : t('voice.listening');
+}
+function showVoicePanel(on){
+  const p = document.getElementById('voicePanel');
+  if(!p) return;
+  p.hidden = !on;
+  if(on) updateVoiceText('');
+}
+function stopVoice(){
+  if(voiceRecog){
+    try{ voiceRecog.onstart = null; voiceRecog.onresult = null; voiceRecog.onerror = null; voiceRecog.onend = null; }catch(e){}
+    try{ if(voiceRecog.abort) voiceRecog.abort(); else voiceRecog.stop(); }catch(e){}
+  }
+  voiceRecog = null;
+  voiceOn = false;
+  setMicState(false);
+  showVoicePanel(false);
+}
+function startVoice(){
+  if(voiceOn){ stopVoice(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ setAttachStatus(t('voice.nosupport'), true); return; }
+  if(window.isSecureContext === false){ setAttachStatus(t('voice.https'), true); return; }
+  let rec = null;
+  try{ rec = new SR(); }catch(e){ setAttachStatus(t('voice.nosupport'), true); return; }
+  voiceRecog = rec;
+  voiceBase = input.value || '';
+  voiceFinal = '';
+  rec.lang = (typeof LANG !== 'undefined' && LANG === 'ru') ? 'ru-RU' : 'en-US';
+  rec.interimResults = true;
+  rec.continuous = true;
+  rec.maxAlternatives = 1;
+  rec.onstart = function(){ voiceOn = true; setMicState(true); showVoicePanel(true); };
+  rec.onresult = function(ev){
+    let interim = '', fin = '';
+    try{
+      for(let i = ev.resultIndex || 0; i < ev.results.length; i++){
+        const res = ev.results[i];
+        const txt = (res && res[0] && res[0].transcript) ? res[0].transcript : '';
+        if(res.isFinal) fin += txt; else interim += txt;
+      }
+    }catch(e){}
+    if(fin && fin.trim()) voiceFinal = (voiceFinal ? voiceFinal + ' ' : '') + fin.trim();
+    const live = (voiceFinal + ' ' + interim).trim();
+    const prefix = voiceBase ? voiceBase.replace(/\s+$/, '') + ' ' : '';
+    const out = (prefix + live).replace(/[ \t]{2,}/g, ' ');
+    input.value = live ? out : voiceBase;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    updateVoiceText(live || '');
+  };
+  rec.onerror = function(ev){
+    const err = (ev && ev.error) || 'error';
+    if(err === 'not-allowed' || err === 'service-not-allowed'){
+      setAttachStatus(t('voice.denied'), true);
+    }else if(err === 'audio-capture'){
+      setAttachStatus(t('voice.noMic'), true);
+    }else if(err !== 'no-speech' && err !== 'aborted'){
+      setAttachStatus(t('voice.error') + err, true);
+    }
+    stopVoice();
+  };
+  rec.onend = function(){ stopVoice(); };
+  try{ rec.start(); }
+  catch(e){ setAttachStatus(t('voice.error') + e, true); stopVoice(); }
 }
 
 function toggleModelMenu(ev){
