@@ -7,7 +7,8 @@ chats.py — хранилище чатов агента (SQLite + FTS5).
   messages(id, chat_id, role, content, ts)
   messages_fts(content, chat_id UNINDEXED, ts UNINDEXED) — полнотекстовый индекс
 
-В контекст модели история НЕ грузится: агент ищет по ней инструментом chat_search.
+Контекст модели грузится из этой базы по настройкам context_scope / context_limit;
+старую историю агент ищет инструментом chat_history.
 """
 
 import re
@@ -115,6 +116,50 @@ def get_messages(chat_id: str, limit: int = 500) -> list:
             (chat_id, limit),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+_ATT_RE = re.compile(r"!?\[([^\]]*)\]\(/api/files/raw\?[^)]+\)")
+
+
+def _ctx_clean(text: str) -> str:
+    s = (text or "").strip()
+    return _ATT_RE.sub(lambda m: "[вложение: " + (m.group(1) or "файл") + "]", s)
+
+
+def context_messages(chat_id: str, scope: str = "all", limit: int = 2, exclude_id: int = 0) -> list:
+    """Сообщения истории для контекста модели.
+
+    scope: 'all' — последние из всей базы (все чаты), 'chat' — только из chat_id.
+    limit: 0 — пусто (контекст выключен), N > 0 — последние N, -1 — все сообщения.
+    exclude_id — id текущего сообщения пользователя (его в историю не включаем).
+    """
+    try:
+        limit = int(limit)
+    except Exception:
+        limit = 2
+    if limit == 0:
+        return []
+    with _conn() as c:
+        if scope == "chat":
+            q = "SELECT id, role, content FROM messages WHERE chat_id=? AND id<>? ORDER BY id DESC"
+            args = [chat_id, exclude_id or 0]
+        else:
+            q = "SELECT id, role, content FROM messages WHERE id<>? ORDER BY id DESC"
+            args = [exclude_id or 0]
+        if limit > 0:
+            q += " LIMIT ?"
+            args.append(limit)
+        rows = c.execute(q, args).fetchall()
+    out = []
+    for r in reversed(rows):
+        role = r["role"]
+        if role not in ("user", "assistant"):
+            continue
+        content = _ctx_clean(r["content"])
+        if not content:
+            continue
+        out.append({"role": role, "content": content})
+    return out
 
 
 def delete_chat(chat_id: str) -> int:

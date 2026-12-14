@@ -23,6 +23,8 @@ DEFAULTS = {
     "workspace_only": True,
     "isolate_shell": True,
     "full_access": False,
+    "context_scope": "all",   # all = вся история (все чаты), chat = только текущий чат
+    "context_limit": 2,       # 0 = выкл, N = последние N сообщений, -1 = полный контекст
     "exa_api_key": "",
     "image_api_key": "",
     "image_api_url": "",
@@ -79,6 +81,17 @@ def save(patch: dict) -> dict:
         cur["isolate_shell"] = bool(patch.get("isolate_shell"))
     if "full_access" in patch:
         cur["full_access"] = bool(patch.get("full_access"))
+    if "context_scope" in patch:
+        cur["context_scope"] = "chat" if str(patch.get("context_scope")) == "chat" else "all"
+    if "context_limit" in patch:
+        v = patch.get("context_limit")
+        if str(v) == "-1" or str(v).lower() == "full":
+            cur["context_limit"] = -1
+        else:
+            try:
+                cur["context_limit"] = max(0, min(1000000, int(v)))
+            except Exception:
+                pass
     if "image_api_key" in patch:
         cur["image_api_key"] = str(patch.get("image_api_key") or "").strip()[:200]
     if "image_api_url" in patch:

@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216a">
+<link rel="stylesheet" href="css/style.css?v=20261216b">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -308,6 +308,14 @@ const I18N = {
     "settings.fullAccess": "Full access",
     "settings.fullAccessHint": "Full access turns off both protections: the agent can read and change any files available to the process (inside Docker — the whole container; without Docker — your whole machine as your user) and shell runs as a normal user. Off by default — turn it on only if you trust the agent and need to fix something outside the workspace.",
     "settings.securityHint": "Workspace only: file tools (read / write / list / search / edit / glob) work only inside the agent workspace folder. Shell isolation: shell commands run as a separate sandbox user that cannot read .env or the data folder (works in the Docker image; when running without Docker turn it off, otherwise shell is unavailable). Both are on by default — you decide.",
+    "settings.context": "Dialog context",
+    "settings.ctxLimit": "How much history to load",
+    "settings.ctxOff": "Off — no history",
+    "settings.ctxFull": "Full context (all messages)",
+    "settings.ctxScope": "Context source",
+    "settings.ctxScopeAll": "All chats (shared history)",
+    "settings.ctxScopeChat": "Current chat only",
+    "settings.ctxHint": "Last N messages from the selected history are sent to the model as dialog context. 0 — no history at all (fast with weak local models like Ollama). 2 — default. Full — every message without compression: a model with a big window handles it, but it burns a lot of tokens — your choice. The chat_history tool still lets the agent search older messages.",
     "settings.promptTab": "Prompt",
     "settings.promptField": "System prompt",
     "settings.promptPh": "Leave empty to use the built-in prompt",
@@ -330,7 +338,9 @@ const I18N = {
     "guide.s8t": "8. Attachments, images & workspace files",
     "guide.s8b": "The <b>+</b> button (left of the model picker) opens a window: <b>Upload file</b>, <b>Upload image</b> and the agent working folder <b>workspace</b> — navigate folders, attach a file with 📎, delete with 🗑. You can also paste a screenshot from the clipboard (Ctrl+V) or drag-and-drop a file onto the input. Attached items appear as chips above the input; remove with ✕. On send: images go to the model as vision input (ASI1 and other vision models — the model sees the screenshot), text files are inserted into the message text, binary files are referenced by path. If the current model cannot see images, the agent tells you to pick a vision model. In <b>Settings → Memory → Files</b> you can browse the whole workspace: upload, delete, and double-click to open — folder opens, image opens in the viewer, text file opens in a reading window with download, binary downloads (on a phone a single tap works). Limit 30 MB per file.",
     "guide.s9t": "9. Chat & interface tips",
-    "guide.s9b": "Model picker lives in the input field (bottom left, next to +): tap it to open the list upward; long model names are shortened so mic and Send always fit. Every markdown code block has a transparent <b>⧉</b> button in the top-right corner — copies the code in one tap. Next to the sender name each message has copy and delete icons. The sidebar has chats, the tool list, Memory, Purge, Reboot; the robot logo is in the header, on the loading screen and in the favicon. On a phone the app installs as a PWA and launches with the original logo splash."
+    "guide.s9b": "Model picker lives in the input field (bottom left, next to +): tap it to open the list upward; long model names are shortened so mic and Send always fit. Every markdown code block has a transparent <b>⧉</b> button in the top-right corner — copies the code in one tap. Next to the sender name each message has copy and delete icons. The sidebar has chats, the tool list, Memory, Purge, Reboot; the robot logo is in the header, on the loading screen and in the favicon. On a phone the app installs as a PWA and launches with the original logo splash.",
+    "guide.s10t": "10. Dialog context — how much history the model sees",
+    "guide.s10b": "Settings → General → Dialog context. The model receives the last N messages of the history as dialog context (default 2). Off (0) — no history is loaded at all: fastest for weak local models (Ollama). 1…128 — last N messages. Full — all messages with no compression: a model with a huge window (e.g. DeepSeek 1M) handles it, but it burns a lot of tokens — the user decides. Source: All chats (shared history, default — a new chat picks up the tail of previous chats) or Current chat only. Older messages are always searchable by the agent with the chat_history tool."
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -470,6 +480,14 @@ const I18N = {
     "settings.fullAccess": "Полный доступ",
     "settings.fullAccessHint": "«Полный доступ» снимает обе защиты: агент может читать и менять любые файлы, доступные процессу (в Docker — весь контейнер; без Docker — вся машина пользователя), shell работает от обычного пользователя. По умолчанию выключено — включай только если доверяешь агенту и нужно править файлы вне рабочей папки.",
     "settings.securityHint": "«Только рабочая папка» — файловые инструменты (чтение / запись / список / поиск / правка / glob) работают только внутри папки workspace. «Изоляция shell» — shell-команды выполняются от отдельного пользователя sandbox, у которого нет доступа к .env и папке data (работает в Docker-образе; при обычном запуске без Docker выключи, иначе shell будет недоступен). Обе включены по умолчанию — решаешь ты.",
+    "settings.context": "Контекст диалога",
+    "settings.ctxLimit": "Сколько истории загружать",
+    "settings.ctxOff": "Выкл — без истории",
+    "settings.ctxFull": "Полный контекст (все сообщения)",
+    "settings.ctxScope": "Источник контекста",
+    "settings.ctxScopeAll": "Все чаты (общая история)",
+    "settings.ctxScopeChat": "Только текущий чат",
+    "settings.ctxHint": "В модель как контекст диалога уходят последние N сообщений из выбранного источника. 0 — история не грузится вообще (быстро для слабой локальной Ollama). 2 — по умолчанию. Полный — все сообщения без сжатия: модель с большим окном справится, но это съест много токенов — решаешь ты. Инструмент chat_history по-прежнему позволяет агенту искать старые сообщения.",
     "settings.promptTab": "Промпт",
     "settings.promptField": "Системный промпт",
     "settings.promptPh": "Оставь пустым — будет встроенный промпт",
@@ -492,7 +510,9 @@ const I18N = {
     "guide.s8t": "8. Вложения, изображения и файлы рабочей папки",
     "guide.s8b": "Кнопка <b>+</b> (слева от выбора модели) открывает окно: <b>Загрузить файл</b>, <b>Загрузить изображение</b> и рабочая папка агента <b>workspace</b> — ходи по папкам, прикрепляй файл кнопкой 📎, удаляй 🗑. Также можно вставить скриншот из буфера (Ctrl+V) или перетащить файл прямо в поле ввода. Вложения видны чипами над полем, убрать — ✕. При отправке: изображения уходят модели как зрение (ASI1 и другие vision-модели — модель видит скриншот), текстовые файлы вставляются в текст сообщения, бинарные — передаются путём. Если текущая модель не видит картинки, агент скажет выбрать модель со зрением. В <b>Настройки → Память → Файлы</b> видна вся рабочая папка: загрузка, удаление и двойной клик — папка открывается, картинка — в просмотрщике, текстовый файл — в окне чтения со скачиванием, бинарный — скачивается (на телефоне работает одиночный тап). Лимит 30 МБ на файл.",
     "guide.s9t": "9. Полезное в чате и интерфейсе",
-    "guide.s9b": "Выбор модели — в самом поле ввода (внизу слева, рядом с +): меню открывается вверх; длинные названия моделей укорачиваются, чтобы микрофон и «Отправить» всегда помещались. У каждого блока кода в markdown — прозрачная кнопка <b>⧉</b> в правом верхнем углу: копирует код одним нажатием. У сообщений рядом с именем отправителя — копировать и удалить. В сайдбаре: чаты, арсенал инструментов, Память, Очистить, Перезапуск; логотип-робот стоит в шапке, на экране загрузки и в фавиконе. На телефоне приложение ставится как PWA: запускается с оригинальным логотипом на экране загрузки."
+    "guide.s9b": "Выбор модели — в самом поле ввода (внизу слева, рядом с +): меню открывается вверх; длинные названия моделей укорачиваются, чтобы микрофон и «Отправить» всегда помещались. У каждого блока кода в markdown — прозрачная кнопка <b>⧉</b> в правом верхнем углу: копирует код одним нажатием. У сообщений рядом с именем отправителя — копировать и удалить. В сайдбаре: чаты, арсенал инструментов, Память, Очистить, Перезапуск; логотип-робот стоит в шапке, на экране загрузки и в фавиконе. На телефоне приложение ставится как PWA: запускается с оригинальным логотипом на экране загрузки.",
+    "guide.s10t": "10. Контекст диалога — сколько истории видит модель",
+    "guide.s10b": "Настройки → Общие → Контекст диалога. В модель как контекст уходят последние N сообщений истории (по умолчанию 2). Выкл (0) — история не грузится вообще: быстрее всего для слабой локальной Ollama. 1…128 — последние N сообщений. Полный — все сообщения без сжатия: модель с огромным окном (например DeepSeek 1M) справится, но это спалит много токенов — решает пользователь. Источник: «Все чаты» (общая история, по умолчанию — новый чат подхватывает хвост прошлых чатов) или «Только текущий чат». Старые сообщения агент всегда может найти инструментом chat_history."
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -2180,6 +2200,9 @@ async function renderGeneral(){
   body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
   let cfg = {};
   try { cfg = await (await fetch('/api/settings')).json(); } catch(e){}
+  const ctxLim = (cfg.context_limit === undefined || cfg.context_limit === null) ? 2 : cfg.context_limit;
+  const ctxOpts = [[0, t('settings.ctxOff')], [1, '1'], [2, '2'], [4, '4'], [8, '8'], [16, '16'], [32, '32'], [64, '64'], [128, '128'], [-1, t('settings.ctxFull')]]
+    .map(function(o){ return '<option value="' + o[0] + '"' + (Number(ctxLim) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
   body.innerHTML = '<div class="set-form">'
     + '<div class="set-row"><label>' + t('settings.promptExtra') + '</label>'
     + '<textarea id="sgPrompt" rows="4" placeholder="' + t('settings.promptExtraPh') + '"></textarea></div>'
@@ -2236,6 +2259,14 @@ async function renderGeneral(){
     + '</select></div></div>'
     + '<div class="set-hint">' + t('settings.securityHint') + '</div>'
     + '<div class="set-hint">' + t('settings.fullAccessHint') + '</div>'
+    + '<div class="set-sub">' + t('settings.context') + '</div>'
+    + '<div class="set-grid">'
+    + '<div class="set-row"><label>' + t('settings.ctxLimit') + '</label><select id="sgCtxLimit">' + ctxOpts + '</select></div>'
+    + '<div class="set-row"><label>' + t('settings.ctxScope') + '</label><select id="sgCtxScope">'
+    + '<option value="all"' + ((cfg.context_scope || 'all') !== 'chat' ? ' selected' : '') + '>' + t('settings.ctxScopeAll') + '</option>'
+    + '<option value="chat"' + (cfg.context_scope === 'chat' ? ' selected' : '') + '>' + t('settings.ctxScopeChat') + '</option>'
+    + '</select></div></div>'
+    + '<div class="set-hint">' + t('settings.ctxHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
   syncFullAccessUI();
@@ -2267,6 +2298,8 @@ async function saveGeneral(){
     workspace_only: ((document.getElementById('sgWorkspaceOnly') || {}).value || '1') === '1',
     isolate_shell: ((document.getElementById('sgIsolateShell') || {}).value || '1') === '1',
     full_access: ((document.getElementById('sgFullAccess') || {}).value || '0') === '1',
+    context_limit: parseInt((document.getElementById('sgCtxLimit') || {}).value || '2', 10),
+    context_scope: ((document.getElementById('sgCtxScope') || {}).value || 'all'),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim()
   };
@@ -2337,6 +2370,8 @@ function renderGuide(){
     + '<div class="guide-b">' + t('guide.s8b') + '</div></div>'
     + '<div class="guide-item"><div class="guide-h">' + t('guide.s9t') + '</div>'
     + '<div class="guide-b">' + t('guide.s9b') + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s10t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s10b') + '</div></div>'
     + '</div>';
 }
 

@@ -129,6 +129,18 @@ def _safe_image_name(name: str) -> str:
     return name
 
 
+def _context_history(chat_id: str, exclude_id: int):
+    """История для контекста модели по настройкам context_scope / context_limit."""
+    try:
+        cfg = settings.load()
+        scope = cfg.get("context_scope") or "all"
+        limit = cfg.get("context_limit", 2)
+        return chat_store.context_messages(chat_id, scope=scope, limit=limit, exclude_id=exclude_id or 0)
+    except Exception as e:
+        print("[ctx] error:", e, file=sys.stderr)
+        return []
+
+
 def _attachments_markdown(files_list):
     """Markdown-ссылки на вложения для сохранённого сообщения пользователя."""
     parts = []
@@ -615,7 +627,8 @@ class Handler(SimpleHTTPRequestHandler):
                 stored = msg + _attachments_markdown(att.get("files"))
                 user_mid = chat_store.add_message(chat_id, "user", stored)
                 sse({"type": "start", "chat_id": chat_id, "user_mid": user_mid})
-                result = run_agent_stream(msg, sse, attachments=att)
+                history = _context_history(chat_id, user_mid)
+                result = run_agent_stream(msg, sse, attachments=att, history=history)
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
                 asst_mid = chat_store.add_message(chat_id, "assistant", final)
@@ -637,7 +650,8 @@ class Handler(SimpleHTTPRequestHandler):
                 chat_id = chat_store.new_chat()["id"]
             try:
                 user_mid = chat_store.add_message(chat_id, "user", msg + _attachments_markdown(att.get("files")))
-                result = run_agent(msg, attachments=att)
+                history = _context_history(chat_id, user_mid)
+                result = run_agent(msg, attachments=att, history=history)
                 result["final"] = _autosave_svg(result.get("final") or "")
                 asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "")
                 result["chat_id"] = chat_id

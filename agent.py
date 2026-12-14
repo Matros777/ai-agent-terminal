@@ -17,7 +17,7 @@ import time
 import urllib.request
 import urllib.error
 
-from real_tools import TOOLS, run_tool, append_chat_log, load_chat_log
+from real_tools import TOOLS, run_tool, append_chat_log
 from planner import plan_and_execute
 import providers
 import settings
@@ -483,14 +483,14 @@ def _build_user_content(user_message: str, attachments=None):
     return text, text, False
 
 
-def run_agent_stream(user_message: str, emit, log=print, attachments=None) -> dict:
+def run_agent_stream(user_message: str, emit, log=print, attachments=None, history=None) -> dict:
     """Как run_agent, но с событиями: step / text / final."""
     if not (ASI1_API_KEY or FARM_API_KEY):
         result = plan_and_execute(user_message, log)
         emit({"type": "final", "text": result.get("final") or ""})
         return result
     try:
-        result = _run_llm_cycle(user_message, log, emit=emit, attachments=attachments)
+        result = _run_llm_cycle(user_message, log, emit=emit, attachments=attachments, history=history)
     except Exception as e:
         log(f"  ⚠ stream LLM error: {e}")
         result = plan_and_execute(user_message, log)
@@ -608,13 +608,33 @@ def _needs_tool(text: str) -> bool:
     return bool(_TOOL_TOPIC_RE.search(text or ""))
 
 
-def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None) -> dict:
+def _normalize_history(history) -> list:
+    """История из БД → сообщения user/assistant для API (без ведущих assistant, склейка подряд)."""
+    out = []
+    for m in (history or []):
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        content = (m.get("content") or "").strip()
+        if not content:
+            continue
+        if not out and role != "user":
+            continue
+        if out and out[-1]["role"] == role:
+            out[-1]["content"] += "\n\n" + content
+        else:
+            out.append({"role": role, "content": content})
+    return out
+
+
+def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, history=None) -> dict:
     user_content, user_text, has_images = _build_user_content(user_message, attachments)
+    hist = _normalize_history(history)
     messages = [
         {"role": "system", "content": _system_prompt()},
-        *[{"role": m["role"], "content": m["content"]}
-          for m in load_chat_log()[-6:]
-          if "/generated/" not in (m.get("content") or "")][-2:],
+        *hist,
         {"role": "user", "content": user_content},
     ]
     steps, final = [], None
@@ -757,7 +777,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None) ->
     return {"steps": steps, "final": result_final}
 
 
-def run_agent(user_message: str, log=print, attachments=None) -> dict:
+def run_agent(user_message: str, log=print, attachments=None, history=None) -> dict:
     """
     Главная функция агента.
     Если LLM доступна — полноценный ReAct-цикл.
@@ -767,7 +787,7 @@ def run_agent(user_message: str, log=print, attachments=None) -> dict:
     if ASI1_API_KEY or FARM_API_KEY:
         log(f"  🧠 Мозг: LLM-цикл ReAct [{get_model()}]")
         try:
-            result = _run_llm_cycle(user_message, log, attachments=attachments)
+            result = _run_llm_cycle(user_message, log, attachments=attachments, history=history)
             brain = "llm"
         except Exception as e:
             # Любая непредвиденная ошибка LLM — не роняем сервер, отдаём fallback
