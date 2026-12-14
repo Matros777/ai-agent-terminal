@@ -253,13 +253,19 @@ def tool_generate_image(args: dict) -> str:
         return "ОШИБКА: пустой prompt"
 
     low = prompt.lower()
-    svg_markers = ("svg", "vector", "icon", "logo", "иконк", "логотип", "вектор",
-                   "фавикон", "схем", "лого ")
-    if any(m in low for m in svg_markers):
+    # отрицания не считаем задачей SVG: «no logos», «without text», «без логотипа»
+    neg = re.sub(r"\b(no|without|без|не)\s+(logos?|icons?|vectors?|svg|text|letters?)\b", " ", low)
+    svg_task = (
+        bool(re.search(r"(^|\s)svg(\s|$|[,./])", neg))
+        or any(w in neg for w in ("иконк", "логотип", "вектор", "фавикон", "схем"))
+        or bool(re.search(r"\b(flat|vector|minimal)\s+logo\b", neg))
+    )
+    if svg_task:
         return (
-            "ОШИБКА: это задача на SVG — растровая генерация здесь запрещена. "
+            "ОШИБКА: это задача на SVG — растровая генерация здесь не используется. "
             "Напиши SVG-код сам и вызови svg_create "
-            '{"code": "<svg ...>...</svg>", "name": "имя"}.'
+            '{"code": "<svg ...>...</svg>", "name": "имя"} '
+            "(если svg_create выключен — включи его в Настройках → Инструменты)."
         )
 
     ratio = (args.get("aspect_ratio") or "1:1").strip().replace(" ", "")
