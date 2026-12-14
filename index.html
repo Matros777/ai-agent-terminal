@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216g">
+<link rel="stylesheet" href="css/style.css?v=20261216h">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -343,6 +343,35 @@ const I18N = {
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
     "settings.serverHint": "Restarts the server process: fresh code and settings, caches cleared. The page reconnects automatically in a few seconds. Do not use if the code has errors.",
+    "settings.mcp": "MCP",
+    "mcp.title": "Connected MCP servers",
+    "mcp.hint": "Model Context Protocol servers: every tool of a connected server becomes a separate model tool mcp_<server>_<tool> (it is NOT added to the built-in tools table). MCP servers are third-party code: with Shell isolation they run as the sandbox user (no access to .env and data), and their env keys are passed only to that process.",
+    "mcp.add": "+ Add MCP server",
+    "mcp.name": "Name",
+    "mcp.transport": "Transport",
+    "mcp.transportStdio": "stdio (command)",
+    "mcp.transportHttp": "HTTP (URL)",
+    "mcp.command": "Command",
+    "mcp.commandPh": "python3 or npx",
+    "mcp.args": "Arguments (one per line)",
+    "mcp.url": "URL",
+    "mcp.headers": "Headers (Name: value, one per line)",
+    "mcp.env": "Environment (KEY=VALUE, one per line)",
+    "mcp.save": "Save",
+    "mcp.test": "Check",
+    "mcp.edit": "Edit",
+    "mcp.delete": "Delete",
+    "mcp.enabled": "Enabled",
+    "mcp.disabled": "Disabled",
+    "mcp.toolsFound": "Tools found: {n}",
+    "mcp.noServers": "No MCP servers connected yet.",
+    "mcp.testing": "Connecting…",
+    "mcp.saved": "MCP server saved",
+    "mcp.deleted": "MCP server deleted",
+    "mcp.needName": "name is required",
+    "mcp.needCommand": "command is required for stdio",
+    "mcp.needUrl": "URL (http/https) is required for HTTP",
+    "mcp.testFail": "Connection failed: ",
     "settings.promptTab": "Prompt",
     "settings.promptField": "System prompt",
     "settings.promptPh": "Leave empty to use the built-in prompt",
@@ -527,6 +556,35 @@ const I18N = {
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
     "settings.serverHint": "Перезапуск процесса сервера: свежий код и настройки, кэши очищаются. Страница сама переподключится через несколько секунд. Не жми, если в коде есть ошибки.",
+    "settings.mcp": "MCP",
+    "mcp.title": "Подключённые MCP-серверы",
+    "mcp.hint": "MCP-серверы (Model Context Protocol): каждый инструмент подключённого сервера становится отдельным инструментом модели mcp_<сервер>_<тул> (в таблицу встроенных инструментов не добавляется). MCP-сервер — сторонний код: при «Изоляции shell» он запускается от пользователя sandbox (без доступа к .env и data), а ключи из полей env передаются только этому процессу.",
+    "mcp.add": "+ Добавить MCP-сервер",
+    "mcp.name": "Название",
+    "mcp.transport": "Транспорт",
+    "mcp.transportStdio": "stdio (команда)",
+    "mcp.transportHttp": "HTTP (URL)",
+    "mcp.command": "Команда",
+    "mcp.commandPh": "python3 или npx",
+    "mcp.args": "Аргументы (по одному в строке)",
+    "mcp.url": "URL",
+    "mcp.headers": "Заголовки (Name: value, по одному в строке)",
+    "mcp.env": "Окружение (KEY=VALUE, по одному в строке)",
+    "mcp.save": "Сохранить",
+    "mcp.test": "Проверить",
+    "mcp.edit": "Изменить",
+    "mcp.delete": "Удалить",
+    "mcp.enabled": "Включён",
+    "mcp.disabled": "Выключен",
+    "mcp.toolsFound": "Найдено инструментов: {n}",
+    "mcp.noServers": "MCP-серверы пока не подключены.",
+    "mcp.testing": "Подключаюсь…",
+    "mcp.saved": "MCP-сервер сохранён",
+    "mcp.deleted": "MCP-сервер удалён",
+    "mcp.needName": "нужно название",
+    "mcp.needCommand": "для stdio нужна команда",
+    "mcp.needUrl": "для HTTP нужен URL http(s)://",
+    "mcp.testFail": "Ошибка подключения: ",
     "settings.promptTab": "Промпт",
     "settings.promptField": "Системный промпт",
     "settings.promptPh": "Оставь пустым — будет встроенный промпт",
@@ -2110,7 +2168,7 @@ function setStatus(text, kind){
 
 function setTab(name){
   setTabName = name;
-  ['providers','models','general','prompt','tools','guide'].forEach(function(k){
+  ['providers','models','general','prompt','tools','guide','mcp'].forEach(function(k){
     const el = document.getElementById('stTab' + k.charAt(0).toUpperCase() + k.slice(1));
     if(el) el.classList.toggle('active', name === k);
   });
@@ -2119,6 +2177,7 @@ function setTab(name){
   else if(name === 'prompt') renderPrompt();
   else if(name === 'tools') renderTools();
   else if(name === 'guide') renderGuide();
+  else if(name === 'mcp') renderMcp();
   else renderProviders();
 }
 
@@ -2490,6 +2549,172 @@ function renderGuide(){
 }
 
 
+/* === MCP SERVERS === */
+let mcpServersCache = [];
+let mcpEditId = null;
+function mcpLines(txt){ return String(txt || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean); }
+function mcpMap(txt, sep){
+  const o = {};
+  mcpLines(txt).forEach(function(line){
+    const i = line.indexOf(sep);
+    if(i > 0) o[line.slice(0, i).trim()] = line.slice(i + sep.length).trim();
+  });
+  return o;
+}
+function mcpSyncTransport(){
+  const tr = (document.getElementById('mcTransport') || {}).value || 'stdio';
+  const s = document.getElementById('mcStdio');
+  const h = document.getElementById('mcHttp');
+  if(s) s.style.display = (tr === 'http') ? 'none' : '';
+  if(h) h.style.display = (tr === 'http') ? '' : 'none';
+}
+function mcpDraft(){
+  const tr = (document.getElementById('mcTransport') || {}).value || 'stdio';
+  const d = {
+    name: ((document.getElementById('mcName') || {}).value || '').trim(),
+    transport: tr,
+    command: ((document.getElementById('mcCommand') || {}).value || '').trim(),
+    args: mcpLines((document.getElementById('mcArgs') || {}).value || ''),
+    url: ((document.getElementById('mcUrl') || {}).value || '').trim(),
+    env: mcpMap((document.getElementById('mcEnv') || {}).value || '', '='),
+    headers: mcpMap((document.getElementById('mcHeaders') || {}).value || '', ':')
+  };
+  if(mcpEditId) d.id = mcpEditId;
+  return d;
+}
+function mcpToolsHtml(tools){
+  if(!tools || !tools.length) return '';
+  return '<div class="mcp-tools">' + tools.map(function(x){
+    return '<div class="mcp-tool"><code>' + escapeHtml(x.prefixed || x.name || '') + '</code><span>' + escapeHtml((x.description || '').slice(0, 150)) + '</span></div>';
+  }).join('') + '</div>';
+}
+async function renderMcp(){
+  const body = document.getElementById('setBody');
+  if(!body) return;
+  body.innerHTML = '<div class="mem-empty">' + escapeHtml(t('memory.loading')) + '</div>';
+  mcpEditId = null;
+  let d = { servers: [] };
+  try { d = await (await fetch('/api/mcp')).json(); } catch(e){}
+  mcpServersCache = d.servers || [];
+  const cards = mcpServersCache.map(function(s){
+    const tools = (s.tools || []).map(function(x){ return { prefixed: x.name, description: x.description }; });
+    return '<div class="set-item mcp-item">'
+      + '<div class="set-item-main"><b>' + escapeHtml(s.name || s.id) + '</b>'
+      + '<span class="set-dim">' + escapeHtml(String(s.transport || 'stdio').toUpperCase()) + ' · '
+      + (s.enabled ? t('mcp.enabled') : t('mcp.disabled')) + ' · ' + escapeHtml(t('mcp.toolsFound', {n: tools.length}))
+      + (s.error ? ' · ⚠ ' + escapeHtml(String(s.error).slice(0, 120)) : '') + '</span>'
+      + (tools.length ? mcpToolsHtml(tools) : '')
+      + '</div><div class="set-item-acts">'
+      + '<button type="button" class="set-btn" onclick="mcpTestExisting(\'' + escapeHtml(jsStr(s.id)) + '\')">' + escapeHtml(t('mcp.test')) + '</button>'
+      + '<button type="button" class="set-btn" onclick="mcpEdit(\'' + escapeHtml(jsStr(s.id)) + '\')">' + escapeHtml(t('mcp.edit')) + '</button>'
+      + '<button type="button" class="set-btn" onclick="mcpToggle(\'' + escapeHtml(jsStr(s.id)) + '\',' + (s.enabled ? 'false' : 'true') + ')">' + escapeHtml(s.enabled ? t('settings.off') : t('settings.on')) + '</button>'
+      + '<button type="button" class="set-btn danger" onclick="mcpDelete(\'' + escapeHtml(jsStr(s.id)) + '\')">' + escapeHtml(t('mcp.delete')) + '</button>'
+      + '</div></div>';
+  }).join('');
+  body.innerHTML = '<div class="set-form">'
+    + '<div class="set-hint">' + escapeHtml(t('mcp.hint')) + '</div>'
+    + '<div class="set-sub">' + escapeHtml(t('mcp.title')) + '</div>'
+    + (cards || '<div class="mem-empty">' + escapeHtml(t('mcp.noServers')) + '</div>')
+    + '<div class="set-sub">' + escapeHtml(t('mcp.add')) + '</div>'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.name')) + '</label><input id="mcName" placeholder="pionex"></div>'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.transport')) + '</label><select id="mcTransport" onchange="mcpSyncTransport()">'
+    + '<option value="stdio">' + escapeHtml(t('mcp.transportStdio')) + '</option>'
+    + '<option value="http">' + escapeHtml(t('mcp.transportHttp')) + '</option></select></div>'
+    + '<div id="mcStdio">'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.command')) + '</label><input id="mcCommand" placeholder="' + escapeHtml(t('mcp.commandPh')) + '"></div>'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.args')) + '</label><textarea id="mcArgs" rows="3"></textarea></div>'
+    + '</div>'
+    + '<div id="mcHttp" style="display:none">'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.url')) + '</label><input id="mcUrl" placeholder="https://example.com/mcp"></div>'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.headers')) + '</label><textarea id="mcHeaders" rows="2" placeholder="Authorization: Bearer ..."></textarea></div>'
+    + '</div>'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.env')) + '</label><textarea id="mcEnv" rows="2" placeholder="API_KEY=..."></textarea></div>'
+    + '<div class="set-actions">'
+    + '<button type="button" class="set-btn primary" onclick="mcpSave()">' + escapeHtml(t('mcp.save')) + '</button>'
+    + '<button type="button" class="set-btn" onclick="mcpTestDraft()">' + escapeHtml(t('mcp.test')) + '</button>'
+    + '</div>'
+    + '<div class="set-status" id="setStatus"></div>'
+    + '<div id="mcTestOut"></div>'
+    + '</div>';
+  mcpSyncTransport();
+}
+function mcpEdit(id){
+  const s = mcpServersCache.find(function(x){ return x.id === id; });
+  if(!s) return;
+  mcpEditId = id;
+  document.getElementById('mcName').value = s.name || '';
+  document.getElementById('mcTransport').value = s.transport || 'stdio';
+  document.getElementById('mcCommand').value = s.command || '';
+  document.getElementById('mcArgs').value = (s.args || []).join('\n');
+  document.getElementById('mcUrl').value = s.url || '';
+  document.getElementById('mcEnv').value = Object.keys(s.env || {}).map(function(k){ return k + '=' + s.env[k]; }).join('\n');
+  document.getElementById('mcHeaders').value = Object.keys(s.headers || {}).map(function(k){ return k + ': ' + s.headers[k]; }).join('\n');
+  mcpSyncTransport();
+  const f = document.getElementById('mcName');
+  if(f){ try { f.scrollIntoView({block: 'center'}); } catch(e){} f.focus(); }
+}
+async function mcpSave(){
+  const d = mcpDraft();
+  if(!d.name){ setStatus(t('mcp.needName'), 'err'); return; }
+  if(d.transport === 'stdio' && !d.command){ setStatus(t('mcp.needCommand'), 'err'); return; }
+  if(d.transport === 'http' && !/^https?:\/\//i.test(d.url)){ setStatus(t('mcp.needUrl'), 'err'); return; }
+  setStatus(t('settings.saving'));
+  try{
+    const r = await fetch('/api/mcp/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(d)});
+    const res = await r.json();
+    if(!res.ok){ setStatus(res.error || 'error', 'err'); return; }
+    await renderMcp();
+    setStatus(t('mcp.saved'), 'ok');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+async function mcpTestDraft(){
+  const d = mcpDraft();
+  const out = document.getElementById('mcTestOut');
+  if(out) out.innerHTML = '<div class="mem-empty">' + escapeHtml(t('mcp.testing')) + '</div>';
+  setStatus(t('mcp.testing'));
+  try{
+    const r = await fetch('/api/mcp/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(d)});
+    const res = await r.json();
+    if(res.ok){
+      const tools = res.tools || [];
+      if(out) out.innerHTML = '<div class="set-hint">' + escapeHtml(t('mcp.toolsFound', {n: tools.length})) + '</div>' + mcpToolsHtml(tools);
+      setStatus(t('mcp.toolsFound', {n: tools.length}), 'ok');
+    }else{
+      if(out) out.innerHTML = '';
+      setStatus(t('mcp.testFail') + ' ' + (res.error || ''), 'err');
+    }
+  }catch(e){ setStatus(t('mcp.testFail') + ' ' + e, 'err'); }
+}
+async function mcpTestExisting(id){
+  const s = mcpServersCache.find(function(x){ return x.id === id; });
+  if(!s) return;
+  setStatus(t('mcp.testing'));
+  try{
+    const payload = { id: s.id, name: s.name, transport: s.transport, command: s.command, args: s.args, url: s.url, env: s.env, headers: s.headers };
+    const r = await fetch('/api/mcp/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const res = await r.json();
+    if(res.ok){
+      const tools = res.tools || [];
+      const out = document.getElementById('mcTestOut');
+      if(out) out.innerHTML = '<div class="set-hint">' + escapeHtml((s.name || s.id) + ': ' + t('mcp.toolsFound', {n: tools.length})) + '</div>' + mcpToolsHtml(tools);
+      setStatus(t('mcp.toolsFound', {n: tools.length}), 'ok');
+    } else setStatus(t('mcp.testFail') + ' ' + (res.error || ''), 'err');
+  }catch(e){ setStatus(t('mcp.testFail') + ' ' + e, 'err'); }
+}
+async function mcpToggle(id, enabled){
+  try{
+    await fetch('/api/mcp/toggle', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id, enabled: enabled})});
+    await renderMcp();
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+async function mcpDelete(id){
+  try{
+    await fetch('/api/mcp/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
+    await renderMcp();
+    setStatus(t('mcp.deleted'), 'ok');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
 async function renderPrompt(){
   const body = document.getElementById('setBody');
   body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
@@ -2555,6 +2780,7 @@ try{ applyI18n(); }catch(e){}
         <button class="mt" id="stTabPrompt" onclick="setTab('prompt')" data-i18n="settings.promptTab">Prompt</button>
         <button class="mt" id="stTabTools" onclick="setTab('tools')" data-i18n="settings.tools">Tools</button>
         <button class="mt" id="stTabGuide" onclick="setTab('guide')" data-i18n="settings.guide">Guide</button>
+        <button class="mt" id="stTabMcp" onclick="setTab('mcp')" data-i18n="settings.mcp">MCP</button>
       </div>
       <div class="modal-body" id="setBody"></div>
     </div>

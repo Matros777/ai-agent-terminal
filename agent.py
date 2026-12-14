@@ -19,6 +19,7 @@ import urllib.error
 
 from real_tools import TOOLS, run_tool, append_chat_log
 from planner import plan_and_execute
+import mcp_client
 import providers
 import settings
 
@@ -289,8 +290,26 @@ def _system_prompt() -> str:
         "файлы оттуда доступны через read_file, list_dir, glob, shell. "
         "Если текущая модель не умеет смотреть изображения — честно скажи об этом и предложи выбрать модель с поддержкой зрения."
     )
+    mcp_block = ""
+    try:
+        mcp_tools = mcp_client.get_registry().get("tools") or []
+        mcp_lines = []
+        for mt in mcp_tools:
+            if mt.get("name") in disabled:
+                continue
+            mcp_lines.append(f"- {mt['name']}: {mt.get('description') or mt.get('tool')} | args: {mt.get('args') or '{}'}")
+        if mcp_lines:
+            mcp_block = (
+                "\n\n=== MCP-ИНСТРУМЕНТЫ (подключённые MCP-серверы) ===\n"
+                + "\n".join(mcp_lines[:80]) +
+                "\nПравило: MCP-инструменты вызываются так же: {\"tool\": \"mcp_<сервер>_<тул>\", \"args\": {...}}. "
+                "Вызывай их только когда задача требует (пользователь просит баланс, курс, действие через MCP и т.п.). "
+                "Не выдумывай имена MCP-инструментов — используй только из этого списка."
+            )
+    except Exception:
+        mcp_block = ""
     tail = ("\n\n=== ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ ПОЛЬЗОВАТЕЛЯ ===\n" + extra) if extra else ""
-    return base_prompt + hint + attach_block + mode_block + tail
+    return base_prompt + hint + attach_block + mcp_block + mode_block + tail
 
 
 OVERLOAD_HTTP = {429, 500, 502, 503, 504}
@@ -719,7 +738,23 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             break
 
         # неизвестный инструмент — просим исправиться, не ломая цикл
-        if tool not in TOOLS:
+        is_mcp = tool.startswith("mcp_")
+        if is_mcp:
+            mcp_names = []
+            try:
+                mcp_names = [t.get("name") for t in (mcp_client.get_registry().get("tools") or [])]
+                if tool not in mcp_names:
+                    mcp_names = [t.get("name") for t in (mcp_client.get_registry(refresh=True).get("tools") or [])]
+            except Exception:
+                mcp_names = []
+            if tool not in mcp_names:
+                avail = ", ".join(x for x in mcp_names if x) or "нет"
+                messages.append({"role": "assistant", "content": raw})
+                messages.append({"role": "user", "content":
+                    f"ОШИБКА: MCP-инструмента «{tool}» нет среди подключённых. Доступные MCP-инструменты: {avail}. "
+                    'Либо вызови один из них, либо дай финальный ответ {"final": "..."}.'})
+                continue
+        elif tool not in TOOLS:
             messages.append({"role": "assistant", "content": raw})
             messages.append({"role": "user", "content":
                 f"ОШИБКА: инструмента «{tool}» не существует. Доступны: {', '.join(TOOLS)}. "
@@ -739,6 +774,11 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
 
         if tool in set(settings.load().get("tools_disabled") or []):
             result = f"ОШИБКА: инструмент {tool} отключён в настройках"
+        elif is_mcp:
+            try:
+                result = mcp_client.call_tool_by_name(tool, args if isinstance(args, dict) else {})
+            except Exception as e:
+                result = f"ОШИБКА MCP: {e}"
         else:
             result = run_tool(tool, args)
         steps.append({"tool": tool, "args": args, "result": result})

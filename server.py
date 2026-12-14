@@ -29,6 +29,7 @@ from domino import DominoGame
 from agent import llm_chat_as
 import auth
 import files as file_store
+import mcp_client
 import providers
 import settings
 
@@ -487,6 +488,23 @@ class Handler(SimpleHTTPRequestHandler):
                     (data.get("id") or "").strip(), data.get("model") or ""))
             return self._json({"ok": False, "error": "unknown action"}, 404)
 
+        if self.path == "/api/mcp/save":
+            data = self._body()
+            res = mcp_client.save_server(data)
+            return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/mcp/delete":
+            data = self._body()
+            res = mcp_client.delete_server((data.get("id") or "").strip())
+            return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/mcp/toggle":
+            data = self._body()
+            res = mcp_client.toggle_server((data.get("id") or "").strip(), bool(data.get("enabled")))
+            return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/mcp/test":
+            data = self._body()
+            res = mcp_client.test_server(data)
+            return self._json(res, 200 if res.get("ok") else 400)
+
         if self.path == "/api/server/restart":
             self._json({"ok": True, "message": "restarting"})
             try:
@@ -740,6 +758,11 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(blob)
             return
+
+        if _path == "/api/mcp":
+            return self._json(mcp_client.list_servers())
+        if _path == "/api/mcp/tools":
+            return self._json(mcp_client.get_registry())
 
         if _path == "/api/files":
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
