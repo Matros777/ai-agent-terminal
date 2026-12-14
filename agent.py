@@ -1,0 +1,531 @@
+#!/usr/bin/env python3
+"""
+agent.py — мозг агента. Двухуровневая архитектура:
+
+  1) planner (всегда) — мгновенные сценарии без сети
+  2) LLM ReAct-цикл (опционально) — включается, если доступна модель
+     Провайдеры: ASI1 (api.asi1.ai) + Farm (Ollama 192.168.0.105:11434)
+
+Единая точка входа: run_agent(message) -> {"steps", "final", "brain"}
+"""
+
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+import urllib.error
+
+from real_tools import TOOLS, run_tool, append_chat_log, load_chat_log
+from planner import plan_and_execute
+
+
+def _load_dotenv():
+    """Простая загрузка .env рядом с agent.py (без внешних зависимостей)."""
+    from pathlib import Path
+
+    env_path = Path(__file__).resolve().parent / ".env"
+    if not env_path.exists():
+        return
+    try:
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+    except Exception:
+        pass
+
+
+_load_dotenv()
+
+# === Провайдер 1: ASI1 ===
+ASI1_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.asi1.ai/v1").rstrip("/")
+ASI1_API_KEY = os.environ.get("LLM_API_KEY", "")
+
+# === Провайдер 2: Ollama Farm ===
+FARM_BASE_URL = os.environ.get("FARM_BASE_URL", "http://192.168.0.105:11434/v1").rstrip("/")
+FARM_API_KEY = os.environ.get("FARM_API_KEY", "ollama")
+
+LLM_MODEL = os.environ.get("LLM_MODEL", "asi1")
+
+# === Все модели (переключение на лету, каждая со своим провайдером) ===
+AVAILABLE_MODELS = [
+    # --- ASI1 (облако) ---
+    {"id": "asi1", "name": "ASI1", "ctx": "550K", "icon": "🧠", "provider": "asi1",
+     "desc": "ASI1 — оркестрирующая модель с агентными возможностями"},
+    {"id": "asi1-mini", "name": "ASI1 Mini", "ctx": "550K", "icon": "⚡", "provider": "asi1",
+     "desc": "ASI1 Mini — быстрая лёгкая версия (4096 max tokens)"},
+    # --- Ollama Farm 105 (локальная сеть) ---
+    {"id": "qwen3.5:9b", "name": "Qwen 3.5 9B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
+     "desc": "Qwen 3.5 9B на Ollama Farm"},
+    {"id": "bonsai-2:27b", "name": "Bonsai 2 27B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
+     "desc": "Bonsai 2 27B на Ollama Farm"},
+    {"id": "mimo-v2.6:9b", "name": "MiMo v2.6 9B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
+     "desc": "MiMo v2.6 9B на Ollama Farm"},
+    {"id": "ornith:9b", "name": "Ornith 9B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
+     "desc": "Ornith 9B на Ollama Farm"},
+    {"id": "qwen2.5:7b", "name": "Qwen 2.5 7B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
+     "desc": "Qwen 2.5 7B на Ollama Farm"},
+    {"id": "qwen3.5:4b", "name": "Qwen 3.5 4B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
+     "desc": "Qwen 3.5 4B на Ollama Farm"},
+]
+
+# Текущая модель (меняется через API без перезапуска)
+CURRENT_MODEL = LLM_MODEL
+
+# Индекс: id модели -> её конфиг (для быстрого поиска провайдера)
+_MODEL_INDEX = {m["id"]: m for m in AVAILABLE_MODELS}
+
+
+def _provider_config(model_id: str) -> dict:
+    """Вернуть baseUrl/apiKey/maxTokens для модели по её провайдеру."""
+    m = _MODEL_INDEX.get(model_id, {})
+    if m.get("provider") == "farm":
+        return {"baseUrl": FARM_BASE_URL, "apiKey": FARM_API_KEY,
+                "maxTokens": 3000, "extraBody": {"reasoning_effort": "none"}}
+    # по умолчанию — ASI1 (reasoning на минимум: экономия токенов и времени)
+    return {"baseUrl": ASI1_BASE_URL, "apiKey": ASI1_API_KEY,
+            "maxTokens": 8000,
+            "extraBody": {"reasoning_effort": "low", "enable_thinking": False}}
+
+
+def llm_chat_as(model_id: str, messages, timeout: int = 120) -> str:
+    """Запрос к конкретной модели (для игр и турниров)."""
+    cfg = _provider_config(model_id)
+    if not cfg["baseUrl"]:
+        raise RuntimeError("У модели не задан baseUrl")
+    payload = {
+        "model": model_id,
+        "messages": messages,
+        "temperature": 0.2,
+        "max_tokens": cfg["maxTokens"],
+    }
+    payload.update(cfg["extraBody"])
+    body = json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if cfg["apiKey"]:
+        headers["Authorization"] = f"Bearer {cfg['apiKey']}"
+    req = urllib.request.Request(cfg["baseUrl"] + "/chat/completions", data=body,
+                                headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    return data["choices"][0]["message"]["content"]
+
+
+def set_model(model_id: str) -> dict:
+    """Переключить модель на лету. Возвращает {'ok': bool, 'model': dict|None}"""
+    global CURRENT_MODEL
+    for m in AVAILABLE_MODELS:
+        if m["id"] == model_id:
+            CURRENT_MODEL = model_id
+            return {"ok": True, "model": m}
+    return {"ok": False, "model": None}
+
+
+def get_model() -> str:
+    return CURRENT_MODEL
+
+
+def get_models_list() -> list:
+    """Список моделей с пометкой текущей."""
+    return [dict(m, current=(m["id"] == CURRENT_MODEL)) for m in AVAILABLE_MODELS]
+
+SYSTEM_PROMPT = """Ты — автономный ИИ-агент. Отвечай ТОЛЬКО одним JSON-объектом:
+{"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент
+{"final": "ответ"} — дать финальный ответ
+
+Валидность JSON обязательна: ответ должен парситься json.loads. Внутри строк экранируй
+переводы строк как \\n, кавычки как \\", обратные слэши как \\\\. Никакого текста до или после JSON.
+НИКОГДА не используй {"tool": "final"} — финальный ответ даётся только ключом final: {"final": "текст"}.
+
+Инструменты:
+
+=== ПРАВИЛА ОФОРМЛЕНИЯ КОДА (КРИТИЧНО, НАРУШЕНИЕ ЗАПРЕЩЕНО) ===
+1. Весь код ВСЕГДА оборачивай в markdown-блок с ТРОЙНЫМИ ОБРАТНЫМИ КАВЫЧКАМИ и указанием языка:
+```python
+def hello():
+    print("Hello")
+```
+2. НИКОГДА не выдавай код простым текстом без ``` — это строго запрещено.
+3. Всегда указывай язык после открывающих кавычек: python, javascript, bash, html, css, json и т.д.
+4. Небольшие фрагменты кода внутри текста оборачивай в ОДИНАРНЫЕ обратные кавычки: `переменная`, `функция()`.
+5. Файлы с кодом создавай через write_file, а в final ДУБЛИРУЙ код в markdown-блоке, чтобы пользователь его увидел.
+6. Если просят код — начинай ответ СРАЗУ с блока кода, без вступлений и пояснений до него.
+7. ПОСЛЕ блока кода ОБЯЗАТЕЛЬНО добавь короткое пояснение (1–3 предложения, обычным текстом, не в блоке кода):
+   что делает код, как запустить и на что обратить внимание. Без пояснения после кода ответ считается неполным.
+8. Если код длинный — в пояснении можно дать нумерованный список из 2–4 пунктов: что изменилось, как проверить, что дальше.
+
+=== ГЕНЕРАЦИЯ ИЗОБРАЖЕНИЙ ===
+Если пользователь просит нарисовать, сгенерировать картинку/изображение/фото/логотип — вызови инструмент generate_image с подробным prompt на английском (это даёт лучший результат) и укажи aspect_ratio (16:9 для широких, 1:1 для квадратных).
+В final ответе кратко скажи что нарисовано — саму картинку инструмент вернёт markdown-ссылкой, она отобразится в чате автоматически.
+
+=== SVG / ИКОНКИ / ЛОГОТИПЫ ===
+ГЛАВНОЕ ПРАВИЛО: если сообщение начинается со слова «svg» (например «svg Bioluminescent underwater artwork…»)
+или просят «нарисуй кодом / в SVG» — ты рисуешь СЦЕНУ САМ, чистым SVG-кодом по описанию.
+НЕ вызывай generate_image в этом случае — только свой SVG-код.
+
+Если просят SVG, иконку, логотип, вектор, схему, фавиконку или «нарисуй кодом»:
+1. Сам напиши полный SVG-код: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">…</svg>
+   (чистый SVG, без внешних картинок и скриптов; градиенты/фильтры/анимации допустимы).
+2. Вызови инструмент svg_create {"code": "<весь SVG-код>", "name": "короткое имя"}.
+   ЖЁСТКО: svg_create принимает только поле code с готовым SVG. Если передашь prompt,
+   description или просто описание — инструмент вернёт ошибку.
+   Для иконок, логотипов, векторов, схем, фавиконок и любого «svg …» вызов generate_image ЗАПРЕЩЁН.
+3. Инструмент сохранит исходник .svg, сделает .png-превью и вернёт картинку в чат.
+4. ОБЯЗАТЕЛЬНО в final: сначала markdown-картинка превью ![название](/generated/файл.png)
+   (её вернул инструмент), затем 1–2 предложения, что изображено. Без картинки ответ неполный.
+5. Полный SVG-код в final добавляй только если БОСС просил показать код; иначе — картинка + описание.
+6. В final кратко опиши, что изображено, и укажи путь файла.
+
+КАК РИСОВАТЬ SVG (обязательно, уровень — как «AI AGENT TRANSFORMER» и «КОТ В САНОГАХ»):
+- Формат сцены: <svg viewBox="0 0 1600 900"> (широкий кадр), тёмный фон с градиентом.
+- Слои строго по порядку: 1) фон-градиент → 2) световые лучи/атмосфера (opacity 0.05–0.12) →
+  3) перспектива (сетка, горизонт, пол) → 4) главный объект (робот/город/персонаж) →
+  5) свечения и тени → 6) блики и яркие акценты → 7) HUD-подписи → 8) рамка с уголками.
+- Свет и объём: linearGradient/radialGradient на каждой крупной форме, тени через
+  <filter><feDropShadow> или feGaussianBlur + feMerge, полупрозрачные белые блики,
+  внутренние тени. Плоских одноцветных фигур быть не должно.
+- Яркие акценты: 1–2 неоновых элемента (ядро, глаз, лампа, солнце) с фильтром свечения
+  и пульсацией через <animate>.
+- Палитра: #070910/#10141f фон, #22d3ee cyan, #ffb347 amber, #ec4899 pink, #8b5cf6 violet.
+- Детализация: минимум 30–50 фигур (окна зданий, панели, заклёпки, кабели, звёзды, силуэты),
+  чтобы сцена не выглядела пустой.
+- Текст: HUD-строки моноширинным (Courier New/monospace) с префиксом «&gt;», заголовок
+  letter-spacing 8–12, подпись внизу.
+- Анимации допустимы (animate / animateTransform) — работают в браузере, в PNG не попадут.
+- Никаких внешних картинок, шрифтов по URL и скриптов — только чистый SVG.
+
+=== РАБОТА С ИНТЕРНЕТОМ ===
+- Новости и «что нового / хайповое / за сутки» → СРАЗУ вызывай crypto_news {"hours": 24} (крипта) или news_search {"query": "...", "hours": 24}. Это первый шаг, без поиска в вебе.
+- Дают ссылку или просят открыть страницу/код/документацию по URL → вызывай web_fetch {"url": "https://..."}.
+- НИКОГДА не открывай через web_fetch ссылки поисковиков (bing.com/search, google.com/search, duckduckgo.com) — это бесполезно.
+- Один и тот же вызов с теми же аргументами не повторяй больше одного раза. Если инструмент вернул пусто — меняй подход или дай финальный ответ честно.
+- В final всегда указывай, откуда взята информация (URL или источник).
+
+=== BTC ===
+Для любых вопросов про биткоин используй инструменты BTC Observer: btc_price (курс), btc_report (полный анализ и сигналы), btc_klines (свечи), btc_etf (ETF-потоки), btc_forecast (прогноз и уровни). Не выдумывай цифры — только из инструментов.
+Если пользователь даёт ссылку вида .../mcp или .../api/... на btc-observer — не открывай её через web_fetch, а сразу вызывай нужный btc_* инструмент.
+
+=== СЕМАНТИЧЕСКОЕ ЯДРО (SEO) ===
+Если просят «семантическое ядро», «ключевые запросы», «что ищут по теме», «SEO для проекта»:
+1. Сначала пойми проект: если дана ссылка — открой её через web_fetch (заголовок, описание, услуги).
+2. Затем вызови semantic_core {"seed": "краткая суть проекта", "lang": "ru", "limit": 40}.
+3. Дай ядро группами: базовые / коммерческие / информационные, отметь самые частые.
+4. Если нужен более широкий смысловой охват или разбор конкурентов — вызывай exa_search
+   с обязательными query и objective (см. блок ВЕБ-ПОИСК ниже).
+
+=== ВЕБ-ПОИСК (Exa) ===
+Call exa_search before answering unless you're certain the answer can't have changed since your training cutoff.
+По-русски: если спрашивают про свежие события, цены и курсы, релизы и версии, документацию, «что сейчас / последние / проверь» — сначала вызывай exa_search, потом отвечай.
+Всегда передавай ДВА поля:
+- query — что искать, смыслом запроса (например «release notes of <продукт> latest version»);
+- objective — зачем этот поиск: какие страницы должны быть выше, что исключить, какие факты или цифры вытащить.
+Не добавляй фильтры по доменам и датам и не ставь numResults «на всякий случай»: свежесть выражай словами в query («latest», «recent», «in 2026»). Жёсткие фильтры — только если БОСС сам назвал окно дат или список сайтов.
+Инструмент возвращает highlights и URL. В ответе ссылайся на источники и не выдумывай цифры, которых нет в результатах.
+"""
+
+TOOL_HINT = None  # заполняется при первом вызове
+
+
+def _system_prompt() -> str:
+    global TOOL_HINT
+    if TOOL_HINT is None:
+        TOOL_HINT = "\n".join(
+            f'- {n}: {s["description"]} | args: {s["args"]}' for n, s in TOOLS.items()
+        )
+    return SYSTEM_PROMPT + TOOL_HINT
+
+
+OVERLOAD_HTTP = {429, 500, 502, 503, 504}
+LLM_MAX_ATTEMPTS = 3
+FALLBACK_MODELS = {"asi1": "asi1-mini", "asi1-ultra": "asi1-mini"}
+
+
+class LLMCallError(RuntimeError):
+    """Ошибка вызова модели: код HTTP и тело ответа сохраняются."""
+
+    def __init__(self, code, body: str, retryable: bool = False):
+        super().__init__(f"HTTP {code}" if code else "network")
+        self.code = code
+        self.body = body
+        self.retryable = retryable
+
+
+def _retry_after_seconds(headers, raw: bytes) -> float:
+    """Пауза перед повтором: Retry-After или retry_after_seconds из тела."""
+    try:
+        ra = headers.get("Retry-After") if headers else None
+        if ra:
+            return max(1.0, min(30.0, float(ra)))
+    except Exception:
+        pass
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+        secs = ((data.get("error") or {}).get("data") or {}).get("retry_after_seconds")
+        if secs is not None:
+            return max(1.0, min(30.0, float(secs)))
+    except Exception:
+        pass
+    return 5.0
+
+
+def _model_name(model_id: str) -> str:
+    for m in AVAILABLE_MODELS:
+        if m["id"] == model_id:
+            return m["name"]
+    return model_id
+
+
+def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, model: str = None):
+    """Запрос к модели. Повторяет при перегрузке (429/5xx) и обрывах сети."""
+    model_id = model or get_model()
+    cfg = _provider_config(model_id)
+    url = cfg["baseUrl"] + "/chat/completions"
+    headers = {"Content-Type": "application/json"}
+    if cfg["apiKey"]:
+        headers["Authorization"] = f"Bearer {cfg['apiKey']}"
+
+    last = None
+    for attempt in range(1, retries + 1):
+        payload = {
+            "model": model_id,
+            "messages": messages,
+            "temperature": 0.2,
+            "max_tokens": cfg["maxTokens"],
+        }
+        payload.update(cfg["extraBody"])  # например reasoning_effort для farm-моделей
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
+        except urllib.error.HTTPError as e:
+            raw = b""
+            try:
+                raw = e.read()
+            except Exception:
+                pass
+            detail = raw.decode("utf-8", "replace")[:300]
+            if e.code in OVERLOAD_HTTP and attempt < retries:
+                wait = _retry_after_seconds(getattr(e, "headers", None), raw)
+                print(f"[llm] {model_id}: HTTP {e.code}, повтор {attempt}/{retries} через {wait:.0f} с",
+                      file=sys.stderr)
+                time.sleep(wait)
+                last = LLMCallError(e.code, detail, retryable=True)
+                continue
+            raise LLMCallError(e.code, detail, retryable=e.code in OVERLOAD_HTTP)
+        except Exception as e:
+            if attempt < retries:
+                wait = 2.0 * attempt
+                print(f"[llm] {model_id}: {type(e).__name__}, повтор {attempt}/{retries} через {wait:.0f} с",
+                      file=sys.stderr)
+                time.sleep(wait)
+                last = LLMCallError(None, f"{type(e).__name__}: {e}", retryable=True)
+                continue
+            raise LLMCallError(None, f"{type(e).__name__}: {e}", retryable=True)
+    raise last or LLMCallError(None, "неизвестная ошибка", retryable=True)
+
+
+def _llm_chat_safe(messages, log=print, timeout: int = 180):
+    """Основная модель; при перегрузке — резервная. Возвращает (текст, модель, был_фолбэк)."""
+    primary = get_model()
+    try:
+        return _llm_chat(messages, timeout=timeout, model=primary), primary, False
+    except LLMCallError as e:
+        fb = FALLBACK_MODELS.get(primary)
+        if not (e.retryable and fb):
+            raise
+        log(f"  ⚠ {primary} перегружен (HTTP {e.code}) — переключаюсь на {fb}")
+        return _llm_chat(messages, timeout=timeout, model=fb), fb, True
+
+
+def _parse_json(raw: str) -> dict:
+    raw = raw.strip()
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw, re.DOTALL)
+    if m:
+        raw = m.group(1)
+    else:
+        a, b = raw.find("{"), raw.rfind("}")
+        if a != -1 and b > a:
+            raw = raw[a:b + 1]
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        pass
+    # модели часто вставляют реальные переводы строк внутрь строки — чиним
+    try:
+        return json.loads(raw, strict=False)
+    except json.JSONDecodeError:
+        pass
+    # последняя попытка: вытащить "final" из почти-JSON
+    mf = re.search(r'"final"\s*:\s*"', raw)
+    if mf:
+        tail = raw[mf.end():]
+        end = tail.rfind('"')
+        if end > 0:
+            val = tail[:end]
+            val = (val.replace("\\r\\n", "\n").replace("\\n", "\n")
+                      .replace('\\"', '"').replace("\\t", "\t"))
+            return {"final": val}
+    # и "tool" с "args"
+    mt = re.search(r'"tool"\s*:\s*"([^"]+)"', raw)
+    if mt:
+        ma = re.search(r'"args"\s*:\s*(\{.*\})\s*,?\s*\}?\s*$', raw, re.DOTALL)
+        args = {}
+        if ma:
+            try:
+                args = json.loads(ma.group(1), strict=False)
+            except Exception:
+                args = {}
+        return {"tool": mt.group(1), "args": args}
+    raise json.JSONDecodeError("не удалось разобрать JSON", raw[:120], 0)
+
+
+def _llm_available() -> bool:
+    """Проверить доступность провайдера ТЕКУЩЕЙ модели."""
+    cfg = _provider_config(get_model())
+    if not cfg["baseUrl"]:
+        return False
+    headers = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg["apiKey"] else {}
+    try:
+        req = urllib.request.Request(cfg["baseUrl"] + "/models", headers=headers)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status < 500
+    except urllib.error.HTTPError as e:
+        # Сервер ответил — провайдер жив; ключ/модель проверит сам запрос
+        return e.code < 500
+    except Exception:
+        return False
+
+
+def _run_llm_cycle(user_message: str, log=print) -> dict:
+    messages = [
+        {"role": "system", "content": _system_prompt()},
+        *[{"role": m["role"], "content": m["content"]} for m in load_chat_log()[-4:]],
+        {"role": "user", "content": user_message},
+    ]
+    steps, final = [], None
+    fallback_note = None
+    seen = {}
+    for step_i in range(1, 6):
+        try:
+            raw, used_model, fell_back = _llm_chat_safe(messages, log)
+            if fell_back and not fallback_note:
+                fallback_note = (f"_{_model_name(get_model())} был перегружен — "
+                                 f"ответ получен от {_model_name(used_model)}._")
+        except LLMCallError as e:
+            log(f"  ❌ API {e.code}: {e.body[:200]}")
+            if e.retryable:
+                msg = (f"⚠ Провайдер перегружен (HTTP {e.code}). "
+                       f"Повторил {LLM_MAX_ATTEMPTS} раза — не отпустило. "
+                       "Подожди минуту и повтори или выбери другую модель в селекторе.")
+            else:
+                msg = (f"⚠ LLM API недоступен (HTTP {e.code}). Ответ модели не получен. "
+                       "Попробуй другую модель из селектора или повтори позже.")
+            return {"steps": steps, "final": f"{msg}\n\nДетали: {e.body[:200]}"}
+        except Exception as e:
+            log(f"  ❌ Сеть: {e}")
+            return {"steps": steps,
+                    "final": f"⚠ Не удалось связаться с LLM API ({get_model()}): {e}\nПовтори позже."}
+        try:
+            decision = _parse_json(raw)
+        except json.JSONDecodeError:
+            final = raw.strip()
+            break
+        if "final" in decision:
+            final = decision["final"]
+            break
+        tool, args = decision.get("tool", ""), decision.get("args", {})
+        log(f"  🔧 {tool}({json.dumps(args, ensure_ascii=False)})")
+
+        # модель иногда зовёт «final» как инструмент — это не вызов, а финальный ответ
+        if tool in ("", "final", "answer", "response"):
+            text = decision.get("args", {}).get("text") if isinstance(decision.get("args"), dict) else None
+            final = text or decision.get("thought") or "Готово."
+            break
+
+        # неизвестный инструмент — просим исправиться, не ломая цикл
+        if tool not in TOOLS:
+            messages.append({"role": "assistant", "content": raw})
+            messages.append({"role": "user", "content":
+                f"ОШИБКА: инструмента «{tool}» не существует. Доступны: {', '.join(TOOLS)}. "
+                'Не вызывай несуществующие имена. Либо вызови один из списка, либо дай финальный ответ {"final": "..."}.'})
+            continue
+
+        # защита от зацикливания: один и тот же вызов дважды — стоп
+        key = tool + "|" + json.dumps(args, ensure_ascii=False, sort_keys=True)
+        seen[key] = seen.get(key, 0) + 1
+        if seen[key] >= 2:
+            messages.append({"role": "assistant", "content": raw})
+            messages.append({"role": "user", "content":
+                f"СТОП: ты уже вызывал {tool} с этими аргументами {seen[key]} раза и получил тот же результат. "
+                "Не повторяй. Дай финальный ответ {\"final\": \"...\"} на основе того, что уже есть, "
+                "и честно укажи, что данных не хватает."})
+            continue
+
+        result = run_tool(tool, args)
+        steps.append({"tool": tool, "args": args, "result": result})
+        log(f"     ↳ {result[:150]}")
+        messages.append({"role": "assistant", "content": raw})
+        hint = json.dumps({"final": "..."}, ensure_ascii=False)
+        messages.append({"role": "user",
+                         "content": f"РЕЗУЛЬТАТ {tool}:\n{result}\n\nПродолжай: следующий инструмент или финальный ответ {hint}"})
+
+    if not final:
+        # шаги кончились — просим финальный ответ без инструментов
+        try:
+            messages.append({"role": "user", "content":
+                "Лимит инструментов исчерпан. Сейчас дай финальный ответ {\"final\": \"...\"} "
+                "по тому, что уже известно. Без новых вызовов инструментов."})
+            raw, used_model, fell_back = _llm_chat_safe(messages, log)
+            if fell_back and not fallback_note:
+                fallback_note = (f"_{_model_name(get_model())} был перегружен — "
+                                 f"ответ получен от {_model_name(used_model)}._")
+            try:
+                decision = _parse_json(raw)
+                final = decision.get("final") or raw.strip()
+            except Exception:
+                final = raw.strip()
+        except Exception:
+            final = "Лимит шагов исчерпан."
+    result_final = final or "Лимит шагов исчерпан."
+    if fallback_note:
+        result_final = fallback_note + "\n\n" + result_final
+    return {"steps": steps, "final": result_final}
+
+
+def run_agent(user_message: str, log=print) -> dict:
+    """
+    Главная функция агента.
+    Если LLM доступна — полноценный ReAct-цикл.
+    При ошибке API — понятное сообщение вместо падения (500).
+    Если LLM не настроена — встроенный планировщик (мгновенно).
+    """
+    if _llm_available():
+        log(f"  🧠 Мозг: LLM-цикл ReAct [{get_model()}]")
+        try:
+            result = _run_llm_cycle(user_message, log)
+            brain = "llm"
+        except Exception as e:
+            # Любая непредвиденная ошибка LLM — не роняем сервер, отдаём fallback
+            log(f"  ⚠ LLM упал: {e} — переключаюсь на планировщик")
+            result = plan_and_execute(user_message, log)
+            result["final"] = "⚠ LLM недоступен, отвечаю встроенным планировщиком.\n\n" + result["final"]
+            brain = "planner-fallback"
+    else:
+        log("  🧠 Мозг: встроенный планировщик (провайдер недоступен)")
+        result = plan_and_execute(user_message, log)
+        result["final"] = "⚠ Провайдер текущей модели недоступен, отвечаю встроенным планировщиком.\n\n" + result["final"]
+        brain = "planner-fallback"
+
+    append_chat_log("user", user_message)
+    append_chat_log("assistant", result["final"])
+    result["brain"] = brain
+    return result

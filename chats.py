@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""
+chats.py — хранилище чатов агента (SQLite + FTS5).
+
+Таблицы:
+  chats(id, title, created_at, updated_at)
+  messages(id, chat_id, role, content, ts)
+  messages_fts(content, chat_id UNINDEXED, ts UNINDEXED) — полнотекстовый индекс
+
+В контекст модели история НЕ грузится: агент ищет по ней инструментом chat_search.
+"""
+
+import re
+import sqlite3
+import time
+import uuid
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = BASE_DIR / "data" / "chats.db"
+
+
+def _conn():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init():
+    with _conn() as c:
+        c.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS chats (
+                id TEXT PRIMARY KEY,
+                title TEXT,
+                created_at REAL,
+                updated_at REAL
+            );
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id TEXT,
+                role TEXT,
+                content TEXT,
+                ts REAL
+            );
+            CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
+            CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts
+                USING fts5(content, chat_id UNINDEXED, ts UNINDEXED);
+            """
+        )
+
+
+def _short_title(text: str, limit: int = 56) -> str:
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    return (t[:limit] + "…") if len(t) > limit else (t or "Новый чат")
+
+
+def new_chat(title: str = "") -> dict:
+    cid = uuid.uuid4().hex[:12]
+    now = time.time()
+    with _conn() as c:
+        c.execute(
+            "INSERT INTO chats(id, title, created_at, updated_at) VALUES (?,?,?,?)",
+            (cid, title or "Новый чат", now, now),
+        )
+    return {"id": cid, "title": title or "Новый чат", "created_at": now, "updated_at": now}
+
+
+def add_message(chat_id: str, role: str, content: str) -> int:
+    now = time.time()
+    with _conn() as c:
+        cur = c.execute(
+            "INSERT INTO messages(chat_id, role, content, ts) VALUES (?,?,?,?)",
+            (chat_id, role, content, now),
+        )
+        c.execute(
+            "INSERT INTO messages_fts(content, chat_id, ts) VALUES (?,?,?)",
+            (content, chat_id, now),
+        )
+        c.execute("UPDATE chats SET updated_at=? WHERE id=?", (now, chat_id))
+        if role == "user":
+            row = c.execute(
+                "SELECT title FROM chats WHERE id=?", (chat_id,)
+            ).fetchone()
+            if row and row["title"] in ("", "Новый чат"):
+                c.execute(
+                    "UPDATE chats SET title=? WHERE id=?",
+                    (_short_title(content), chat_id),
+                )
+        return int(cur.lastrowid)
+
+
+def list_chats(limit: int = 100) -> list:
+    with _conn() as c:
+        rows = c.execute(
+            """
+            SELECT ch.id, ch.title, ch.created_at, ch.updated_at,
+                   (SELECT COUNT(*) FROM messages m WHERE m.chat_id = ch.id) AS cnt,
+                   (SELECT content FROM messages m WHERE m.chat_id = ch.id
+                     ORDER BY m.id DESC LIMIT 1) AS last
+            FROM chats ch
+            ORDER BY ch.updated_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_messages(chat_id: str, limit: int = 500) -> list:
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT id, role, content, ts FROM messages WHERE chat_id=? ORDER BY id ASC LIMIT ?",
+            (chat_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_chat(chat_id: str) -> int:
+    with _conn() as c:
+        cur = c.execute("DELETE FROM messages WHERE chat_id=?", (chat_id,))
+        n = cur.rowcount
+        c.execute("DELETE FROM messages_fts WHERE chat_id=?", (chat_id,))
+        c.execute("DELETE FROM chats WHERE id=?", (chat_id,))
+    return n
+
+
+def delete_message(msg_id: int) -> bool:
+    with _conn() as c:
+        row = c.execute("SELECT chat_id, ts FROM messages WHERE id=?", (msg_id,)).fetchone()
+        if not row:
+            return False
+        c.execute("DELETE FROM messages WHERE id=?", (msg_id,))
+        c.execute("DELETE FROM messages_fts WHERE chat_id=? AND ts=?", (row["chat_id"], row["ts"]))
+    return True
+
+
+def rename_chat(chat_id: str, title: str) -> bool:
+    with _conn() as c:
+        cur = c.execute(
+            "UPDATE chats SET title=? WHERE id=?", (_short_title(title or "", 80), chat_id)
+        )
+    return cur.rowcount > 0
+
+
+def _fts_query(q: str) -> str:
+    """Аккуратный запрос для FTS5: экранируем спецсимволы, добавляем префикс."""
+    words = re.findall(r"[\w\-]{2,}", (q or "").lower())
+    if not words:
+        return ""
+    return " OR ".join(f'"{w}"*' for w in words[:8])
+
+
+def recent(limit: int = 8) -> list:
+    """Последние сообщения по всем чатам (для «что я делал раньше»)."""
+    limit = max(1, min(30, int(limit or 8)))
+    with _conn() as c:
+        rows = c.execute(
+            """
+            SELECT m.chat_id, m.ts, m.role, m.content, ch.title
+            FROM messages m LEFT JOIN chats ch ON ch.id = m.chat_id
+            ORDER BY m.ts DESC LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    out = []
+    for r in rows:
+        txt = re.sub(r"\s+", " ", r["content"] or "")
+        out.append(
+            {
+                "chat_id": r["chat_id"],
+                "title": r["title"] or "",
+                "role": r["role"],
+                "ts": r["ts"],
+                "snippet": txt[:220],
+            }
+        )
+    return out
+
+
+def search(query: str, limit: int = 5) -> list:
+    """Поиск по всей истории. FTS5, при неудаче — LIKE."""
+    limit = max(1, min(20, int(limit or 5)))
+    out = []
+    fts = _fts_query(query)
+
+    with _conn() as c:
+        if fts:
+            try:
+                rows = c.execute(
+                    """
+                    SELECT f.chat_id, f.ts, f.content,
+                           snippet(messages_fts, 0, '«', '»', '…', 24) AS snip
+                    FROM messages_fts f
+                    WHERE messages_fts MATCH ?
+                    ORDER BY f.ts DESC
+                    LIMIT ?
+                    """,
+                    (fts, limit),
+                ).fetchall()
+                for r in rows:
+                    chat = c.execute(
+                        "SELECT title FROM chats WHERE id=?", (r["chat_id"],)
+                    ).fetchone()
+                    role = c.execute(
+                        "SELECT role FROM messages WHERE chat_id=? AND ts=? LIMIT 1",
+                        (r["chat_id"], r["ts"]),
+                    ).fetchone()
+                    out.append(
+                        {
+                            "chat_id": r["chat_id"],
+                            "title": (chat["title"] if chat else ""),
+                            "role": (role["role"] if role else ""),
+                            "ts": r["ts"],
+                            "snippet": r["snip"],
+                        }
+                    )
+            except Exception:
+                out = []
+
+        if not out:
+            like = f"%{query.strip()}%"
+            rows = c.execute(
+                """
+                SELECT chat_id, ts, role, content FROM messages
+                WHERE content LIKE ? ORDER BY ts DESC LIMIT ?
+                """,
+                (like, limit),
+            ).fetchall()
+            for r in rows:
+                chat = c.execute(
+                    "SELECT title FROM chats WHERE id=?", (r["chat_id"],)
+                ).fetchone()
+                txt = re.sub(r"\s+", " ", r["content"])
+                i = txt.lower().find((query or "").lower()[:40])
+                frag = txt[max(0, i - 60): i + 120] if i >= 0 else txt[:160]
+                out.append(
+                    {
+                        "chat_id": r["chat_id"],
+                        "title": (chat["title"] if chat else ""),
+                        "role": r["role"],
+                        "ts": r["ts"],
+                        "snippet": frag,
+                    }
+                )
+    return out
+
+
+init()

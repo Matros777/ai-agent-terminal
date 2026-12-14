@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<title>AI AGENT | CYBERPUNK 2084</title>
+<meta name="description" content="Локальный ИИ-агент с реальными инструментами. Неоновый киберпанк-интерфейс.">
+<meta name="theme-color" content="#05070c">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<!-- Open Graph / соцсети -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI AGENT">
+<meta property="og:title" content="AI AGENT · NEURAL LINK ACTIVE">
+<meta property="og:description" content="Локальный автономный ИИ-агент: 20 инструментов, долговременная память, домино, BTC-анализ, генерация изображений.">
+<meta property="og:image" content="https://aiagent.servebeer.com/assets/ai-agent-16x9.png">
+<meta property="og:image:secure_url" content="https://aiagent.servebeer.com/assets/ai-agent-16x9.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="AI AGENT — NEURAL LINK ACTIVE">
+
+<!-- Twitter / X -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI AGENT · NEURAL LINK ACTIVE">
+<meta name="twitter:description" content="Локальный автономный ИИ-агент: 20 инструментов, память, домино, BTC-анализ.">
+<meta name="twitter:image" content="https://aiagent.servebeer.com/assets/ai-agent-16x9.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+
+  <!-- Цифровой шум на фоне -->
+  <div class="digital-noise"></div>
+  <div class="scanlines"></div>
+
+  <!-- Оверлей загрузки с глюч-эффектом -->
+  <div class="loader" id="loader">
+    <div class="loader-inner">
+      <div class="loader-glitch" data-text="SYSTEM BOOT">AI AGENT</div>
+      <div class="loader-progress-bar">
+        <div class="loader-progress-fill"></div>
+      </div>
+      <div class="loader-status" id="loaderStatus">INITIALIZING NEURAL CORE...</div>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+
+    <!-- ===================== SIDEBAR ===================== -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar(false)"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="logo">🤖</div>
+        <div>
+          <h1>AI <span style="color:var(--neon-pink); text-shadow:0 0 12px var(--neon-pink)">AGENT</span></h1>
+          <div class="st">NEURAL LINK ACTIVE</div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="v" id="stTools">—</div><div class="k">Инструментов</div></div>
+        <div class="stat"><div class="v" id="stFacts">—</div><div class="k">В памяти</div></div>
+        <div class="stat"><div class="v" id="stMsgs">0</div><div class="k">Сообщений</div></div>
+        <div class="stat"><div class="v" id="stSteps">0</div><div class="k">Операций</div></div>
+      </div>
+
+      <div class="sec">// Выбор модели</div>
+      <div class="model-select">
+        <select id="modelSelect" onchange="switchModel(this.value)"></select>
+        <div class="model-info" id="modelInfo">—</div>
+      </div>
+
+            <div class="sec">// Чаты</div>
+      <div class="chat-panel">
+        <button class="new-chat" onclick="newChat()">＋ Новый чат</button>
+        <div class="chat-list" id="chatList"></div>
+      </div>
+
+<button class="sec acc" id="toolsToggle" onclick="toggleTools()"><span>// Арсенал инструментов</span><span class="chev">▾</span></button>
+      <div class="tools" id="toolList"></div>
+
+      <div class="side-foot">
+        <button onclick="location.href='/domino.html'">🎲 Домино</button>
+        <button onclick="openMemory()">🧠 Память</button>
+        <button onclick="clearMem()">🧹 Purge</button>
+        <button onclick="location.reload()">🔄 Reboot</button>
+      </div>
+    </aside>
+
+    <!-- ===================== MAIN ===================== -->
+    <main class="main">
+
+      <div class="topbar">
+        <button class="burger" id="burger" aria-label="Меню" onclick="toggleSidebar()">☰</button>
+        <span class="path">~/<b>ai-agent</b></span>
+        <span style="flex:1"></span>
+        <span class="right">STATUS: <b>ONLINE</b> · ReAct ENGINE v2.0</span>
+      </div>
+
+      <div class="chat" id="chat">
+        <div class="welcome">
+          <h2>AI <span class="accent">AGENT</span> TERMINAL</h2>
+          <p>Локальный автономный агент · 11 инструментов · долговременная память · markdown-код</p>
+          <div class="divider"></div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="box">
+          <textarea id="input" rows="1" placeholder="Передайте задачу агенту... (поддерживается markdown-код)" autofocus></textarea>
+          <button class="send" id="send" title="Отправить" aria-label="Отправить"
+                  onclick="submitOrStop()">➤</button>
+        </div>
+        <div class="hint">SYSTEM LOCAL · <b>DATA NEVER LEAVES CONTAINER</b></div>
+      </div>
+
+    </main>
+  </div>
+
+<script>
+const chat=document.getElementById('chat'),input=document.getElementById('input'),send=document.getElementById('send');
+let msgCount=0,stepCount=0;
+const loaderStatusTexts=['INITIALIZING NEURAL CORE...','LOADING TOOL ARSENAL...','CONNECTING MEMORY BANKS...','CALIBRATING ReAct ENGINE...','SYSTEM READY'];
+let lsIdx=0;
+const lsTimer=setInterval(()=>{lsIdx=(lsIdx+1)%loaderStatusTexts.length;document.getElementById('loaderStatus').textContent=loaderStatusTexts[lsIdx];},450);
+
+window.addEventListener('load',()=>{
+  setTimeout(()=>{
+    document.getElementById('loader').classList.add('hidden');
+    document.getElementById('app').classList.add('visible');
+    clearInterval(lsTimer);
+  },2100);
+});
+
+async function loadToolsList(){
+  try{
+    const r = await (await fetch('/api/tools')).json();
+    const names = Object.keys(r);
+    const tl = document.getElementById('toolList');
+    if (tl) tl.innerHTML = names.map(function(n){
+      const IC = {shell:'⚡',read_file:'📖',write_file:'✍️',list_dir:'📂',search_text:'🔎',http_get:'🌐',web_fetch:'🌍',crypto_news:'📰',news_search:'🗞️',btc_price:'₿',btc_report:'📊',btc_klines:'📈',btc_etf:'🏦',btc_forecast:'🔮',remember:'🧠',recall:'💭',forget:'🗑️',datetime:'🕐',calculate:'🧮',generate_image:'🎨',chat_history:'🕘'};
+      const icon = IC[n] || '🔧';
+      const desc = (r[n] && r[n].description) ? r[n].description : '';
+      const short = n.replace(/_/g, ' ').replace(/^(btc|web) /, '').slice(0, 8);
+      return '<div class="tool" title="' + n + (desc ? ' — ' + desc : '') + '">' +
+               '<div class="ic">' + icon + '</div><b>' + short + '</b></div>';
+    }).join('');
+    const st = document.getElementById('stTools');
+    if (st) st.textContent = names.length;
+  }catch(e){ console.error('tools list failed', e); }
+}
+loadToolsList();
+try{document.documentElement.setAttribute("mk2","after-tools");}catch(e){}
+
+/* --- MARKDOWN РЕНДЕР (потоковый: код оформляется сразу при печати) --- */
+function escapeHtml(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderInline(t){
+  if(!t) return '';
+  // картинки — вырезаем в токены до экранирования
+  const images=[];
+  t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m,alt,src)=>{
+    images.push({alt, src});
+    return `\u0000IMG${images.length-1}\u0000`;
+  });
+  let s = escapeHtml(t);
+  s = s.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>');
+  s = s.replace(/\u0000IMG(\d+)\u0000/g,(m,idx)=>{
+    const img = images[+idx] || {alt:'', src:''};
+    const src = escapeHtml(img.src);
+    const alt = escapeHtml(img.alt);
+    return `<img src="${src}" alt="${alt}" class="gen-image" loading="lazy" ` +
+      `onerror="this.outerHTML='<a href=&quot;${src}&quot; target=&quot;_blank&quot; class=&quot;img-fallback&quot;>🖼️ Открыть изображение</a>'">`;
+  });
+  s = s.replace(/\n/g,'<br>');
+  return s;
+}
+
+function renderMarkdown(text, streaming){
+  if(!text) return '';
+  const src = String(text);
+  let html = '';
+  let pos = 0;
+
+  while (pos < src.length){
+    const open = src.indexOf('```', pos);
+
+    // обычный текст до начала блока кода
+    if (open === -1){
+      html += renderInline(src.slice(pos));
+      break;
+    }
+    if (open > pos){
+      html += renderInline(src.slice(pos, open));
+    }
+
+    // язык после ```
+    let langStart = open + 3;
+    let nl = src.indexOf('\n', langStart);
+    let lang = '';
+    if (nl === -1){
+      // стриминг: только открывающие ``` и, возможно, часть языка
+      const tail = src.slice(langStart);
+      if (!/\s/.test(tail)) { html += renderInline('```' + tail); break; }
+      lang = tail.trim().split(/\s+/)[0];
+      html += `<pre class="code-live"><code${lang ? ` class="language-${lang}"` : ''}></code></pre>`;
+      break;
+    }
+    lang = src.slice(langStart, nl).trim().split(/\s+/)[0] || '';
+    const codeStart = nl + 1;
+
+    const close = src.indexOf('```', codeStart);
+    if (close === -1){
+      // незакрытый блок — рендерим как код сразу, а не как текст
+      const code = src.slice(codeStart);
+      html += `<pre class="code-live"><code${lang ? ` class="language-${lang}"` : ''}>${escapeHtml(code)}</code></pre>`;
+      pos = src.length;
+      break;
+    }
+
+    const code = src.slice(codeStart, close).replace(/\n$/, '');
+    html += `<pre><code class="${lang ? 'language-' + lang : ''}">${escapeHtml(code)}</code></pre>`;
+    pos = close + 3;
+  }
+
+  return html;
+}
+
+/* --- СТРИМИНГОВАЯ ПЕЧАТЬ (автоподъём сообщения к верху чата) --- */
+let streamFollow = true;   // следить ли за печатью
+let activeStreamMsg = null;
+
+// Пользователь прокрутил вручную — не тянем экран за печатью
+chat.addEventListener('wheel', ()=>{ if(activeStreamMsg) streamFollow = false; }, {passive:true});
+chat.addEventListener('touchmove', ()=>{ if(activeStreamMsg) streamFollow = false; }, {passive:true});
+
+function streamText(msg,el,markdown,done){
+  return new Promise(resolve=>{
+    let i=0;
+    const speed=12;
+    let timer=null, finished=false;
+    activeStreamMsg = msg;
+    streamFollow = true;
+    function finish(finalRender){
+      if(finished) return;
+      finished=true;
+      if(timer) clearTimeout(timer);
+      if(finalRender){
+        el.innerHTML=renderMarkdown(markdown);
+        el.querySelectorAll('pre code').forEach(block=>hljs.highlightElement(block));
+      }else{
+        // остановлено вручную — оставляем уже напечатанный текст
+        el.innerHTML=renderMarkdown(markdown.slice(0,i));
+      }
+      activeStreamMsg=null;
+      streamState=null;
+      if(done)done();
+      resolve();
+    }
+    streamState = { stop: ()=>finish(false) };
+    function tick(){
+      if(finished) return;
+      i=Math.min(i+2,markdown.length);
+      el.innerHTML=renderMarkdown(markdown.slice(0,i))+'<span class="stream-caret"></span>';
+      // Держим НАЧАЛО сообщения у верха чата — экран едет вниз по мере роста текста
+      if(streamFollow){
+        const top = msg.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
+        chat.scrollTop = top - 4;
+      }
+      if(i<markdown.length){
+        timer=setTimeout(tick,speed);
+      }else{
+        finish(true);
+      }
+    }
+    tick();
+  });
+}
+
+
+/* --- КРАСИВЫЕ ЧИПЫ ИНСТРУМЕНТОВ --- */
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+const TOOL_META = {
+  shell:        {i:'⚡', n:'Терминал'},
+  read_file:    {i:'📖', n:'Чтение файла'},
+  write_file:   {i:'✍️', n:'Запись файла'},
+  list_dir:     {i:'📂', n:'Каталог'},
+  search_text:  {i:'🔎', n:'Поиск по файлам'},
+  http_get:     {i:'🌐', n:'HTTP'},
+  web_fetch:    {i:'🌍', n:'Открываю страницу'},
+  web_search:   {i:'🔍', n:'Ищу в сети'},
+  crypto_news:  {i:'📰', n:'Криптоновости'},
+  news_search:  {i:'🗞️', n:'Ищу новости'},
+  btc_price:    {i:'₿',  n:'Курс BTC'},
+  btc_report:   {i:'📊', n:'Анализ BTC'},
+  btc_klines:   {i:'📈', n:'Свечи BTC'},
+  btc_etf:      {i:'🏦', n:'ETF-потоки'},
+  btc_forecast: {i:'🔮', n:'Прогноз BTC'},
+  remember:     {i:'🧠', n:'Запоминаю'},
+  recall:       {i:'💭', n:'Вспоминаю'},
+  forget:       {i:'🗑️', n:'Забываю'},
+  datetime:     {i:'🕐', n:'Время'},
+  calculate:    {i:'🧮', n:'Вычисляю'},
+  generate_image:{i:'🎨', n:'Рисую картинку'}
+};
+
+function toolArg(s){
+  const a = s.args || {};
+  const v = a.query || a.url || a.path || a.command || a.prompt || a.expression || a.text || a.pattern || '';
+  if(!v) return '';
+  const str = String(v).replace(/\s+/g,' ').trim();
+  return str.length > 48 ? str.slice(0,48) + '…' : str;
+}
+
+function toolChip(s){
+  const meta = TOOL_META[s.tool] || {i:'🔧', n:s.tool};
+  const ok = !/^(ОШИБКА|error)/i.test(String(s.result || ''));
+  const arg = toolArg(s);
+  const el = document.createElement('div');
+  el.className = 'tool-chip ' + (ok ? 'ok' : 'bad');
+  el.innerHTML =
+    '<span class="tc-ic">' + meta.i + '</span>' +
+    '<span class="tc-body"><b>' + meta.n + '</b>' +
+    (arg ? '<i>' + escapeHtml(arg) + '</i>' : '') +
+    '<code>' + escapeHtml(s.tool) + '</code></span>' +
+    '<span class="tc-dot"></span>';
+  return el;
+}
+
+function makeDots(){
+  const d = document.createElement('div');
+  d.className = 'think-dots';
+  d.innerHTML = '<i></i><i></i><i></i>';
+  return d;
+}
+
+function bubble(cls,whoClass,who,text,anchorTop,msgId){
+ const m=document.createElement('div');m.className='msg '+cls;
+ if(msgId) m.dataset.mid=msgId;
+ m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
+   `<button title="Копировать" onclick="copyMsg(this)">⧉</button>`+
+   `<button class="del-btn" title="Удалить" onclick="deleteMsg(this)">🗑</button>`+
+   `</span></div><div class="bubble"></div>`;
+ m.querySelector('.bubble').textContent=text;
+ chat.appendChild(m);
+ if(anchorTop){
+  // Плавно подводим НАЧАЛО сообщения к верху чата — удобно читать с первой строки
+  m.scrollIntoView({behavior:'smooth',block:'start'});
+ }else{
+  chat.scrollTop=chat.scrollHeight;
+ }
+ return m;
+}
+function typing(on){
+ if(on){const t=document.createElement('div');t.className='msg bot';t.id='typing';
+  t.innerHTML='<div class="who bot-who">Агент</div><div class="bubble typing"><i></i><i></i><i></i></div>';
+  chat.appendChild(t);chat.scrollTop=chat.scrollHeight;}
+ else document.getElementById('typing')?.remove();
+}
+
+/* --- ОТПРАВКА / ОСТАНОВКА: одна кнопка --- */
+let currentController = null;
+let streamState = null;   // управление печатью: {stop()}
+let busy = false;
+function setBusy(on){
+  busy = !!on;
+  const b = document.getElementById('send');
+  if (!b) return;
+  b.classList.toggle('working', busy);
+  b.textContent = busy ? '■' : '➤';
+  b.title = busy ? 'Остановить запрос' : 'Отправить';
+  b.setAttribute('aria-label', b.title);
+  b.disabled = false;
+}
+function submitOrStop(){
+  if (busy) { stopRequest(); return; }
+  submit();
+}
+function stopRequest(){
+  // 1) если текст уже печатается — останавливаем печать, оставляя напечатанное
+  if (streamState){
+    try { streamState.stop(); } catch(e){}
+    streamState = null;
+  }
+  // 2) если ответ ещё не пришёл — рвём HTTP-запрос
+  if (currentController){
+    try { currentController.abort(); } catch(e){}
+  }
+  typing(false);
+  setBusy(false);
+  bubble('bot','bot-who','Система','⏹ Запрос остановлен.');
+  currentController = null;
+}
+function stats(){
+ document.getElementById('stMsgs').textContent=msgCount;
+ document.getElementById('stSteps').textContent=stepCount;
+}
+async function ask(chip){input.value=chip.textContent;submit();}
+async function submit(){
+ const text=input.value.trim();if(!text||busy)return;
+ input.value='';input.style.height='auto';
+ const um=bubble('user','user-who','Вы',text);msgCount++;typing(true);setBusy(true);
+ currentController = new AbortController();
+
+ try{
+  const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,chat_id:currentChatId}),signal:currentController.signal});
+  const d=await r.json();typing(false);
+  if(d.chat_id){ currentChatId = d.chat_id; }
+  if(d.message_ids && d.message_ids.user){ um.dataset.mid = d.message_ids.user; }
+  if(d.error){const m=bubble('bot','bot-who','Агент','⚠ SYSTEM ERROR: '+d.error);m.querySelector('.bubble').classList.add('err-b');}
+  else{
+   const m=bubble('bot','bot-who','Агент','',true);const b=m.querySelector('.bubble');
+   b.innerHTML='<div class="tool-flow"></div><div class="answer"></div>';
+   const flow=b.querySelector('.tool-flow');
+   const answer=b.querySelector('.answer');
+   const steps=d.steps||[];
+   stepCount+=steps.length;
+   for(const s of steps){
+     const dots=makeDots(); b.insertBefore(dots, flow.nextSibling);
+     await sleep(520); dots.remove();
+     flow.appendChild(toolChip(s));
+     chat.scrollTop=chat.scrollHeight;
+     await sleep(260);
+   }
+   if(steps.length){
+     const dots=makeDots(); b.insertBefore(dots, flow.nextSibling);
+     await sleep(480); dots.remove();
+   }
+   await streamText(m,answer,d.final||'',()=>{
+     // Финальный перерендер гарантирует картинки даже если стриминг их съел
+     answer.innerHTML=renderMarkdown(d.final||'');
+     answer.querySelectorAll('pre code').forEach(block=>hljs.highlightElement(block));
+     // Подводим начало сообщения к верху после вставки картинки
+     const top = m.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
+     chat.scrollTop = top - 4;
+   });
+   msgCount++;
+   if(d.message_ids && d.message_ids.assistant){ m.dataset.mid = d.message_ids.assistant; }
+   loadChats();
+  }
+ }catch(e){
+    typing(false);
+    if(e && e.name==='AbortError'){
+      // остановлено пользователем — stopRequest уже сказал «Запрос остановлен»
+    }else{
+      const m=bubble('bot','bot-who','Агент','⚠ CONNECTION LOST: '+e);
+      m.querySelector('.bubble').classList.add('err-b');
+    }
+ }
+ currentController=null;setBusy(false);
+ stats();input.focus();
+}
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,92)+'px';});
+
+/* --- МОБИЛЬНАЯ КЛАВИАТУРА: синхронно с visualViewport --- */
+(function(){
+  try{
+    const root = document.documentElement;
+    const vv = window.visualViewport;
+
+    function apply(){
+      if(!vv){
+        root.style.removeProperty('--app-h');
+        return;
+      }
+      const vh = Math.round(vv.height);
+      if(!vh) return;
+      // если layout сжимается сам (interactive-widget=resizes-content) — не вмешиваемся
+      const layoutFollows = Math.abs(window.innerHeight - vh) < 60;
+      if(layoutFollows){
+        root.style.removeProperty('--app-h');
+        root.classList.remove('kb-open');
+      }else{
+        root.style.setProperty('--app-h', vh + 'px');
+        root.classList.add('kb-open');
+      }
+      const chat = document.getElementById('chat');
+      if(chat && vv.height < window.innerHeight - 80) chat.scrollTop = chat.scrollHeight;
+    }
+
+    if(vv){
+      vv.addEventListener('resize', apply);   // срабатывает на каждый кадр анимации клавиатуры
+      vv.addEventListener('scroll', apply);
+    }
+    window.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', () => setTimeout(apply, 200));
+
+    const inp = document.getElementById('input');
+    if(inp){
+      inp.addEventListener('focus', () => { apply(); setTimeout(apply, 80); setTimeout(apply, 220); });
+      inp.addEventListener('blur', () => { apply(); setTimeout(apply, 120); });
+    }
+    apply();
+  }catch(e){}
+})();
+
+async function clearMem(){
+ if(!confirm('PURGE ALL MEMORY?'))return;
+ await fetch('/api/memory/clear',{method:'POST'});
+ const m=bubble('bot','bot-who','Система','🧹 MEMORY BANKS PURGED.');
+}
+/* --- ПАМЯТЬ: факты + изображения --- */
+let memCurrent = 'facts';
+async function openMemory(){
+  const modal = document.getElementById('memModal');
+  if(!modal) return;
+  if(!modal.dataset.wired){
+    modal.dataset.wired = '1';
+    modal.addEventListener('click', e => { if (e.target && e.target.id === 'memModal') closeMemory(); });
+  }
+  modal.classList.add('show');
+  await memTab(memCurrent || 'facts');
+}
+function closeMemory(){ document.getElementById('memModal').classList.remove('show'); }
+
+async function memTab(name){
+  memCurrent = name;
+  const body = document.getElementById('memBody');
+  document.getElementById('mtFacts').classList.toggle('active', name === 'facts');
+  document.getElementById('mtImages').classList.toggle('active', name === 'images');
+  body.innerHTML = '<div class="mem-empty">Загрузка…</div>';
+
+  if(name === 'facts'){
+    try{
+      const m = await (await fetch('/api/memory')).json();
+      const facts = (m.facts || []).slice().reverse();
+      if(!facts.length){ body.innerHTML = '<div class="mem-empty">Память пуста</div>'; return; }
+      body.innerHTML = '<div class="mem-facts">' + facts.map(f =>
+        `<div class="mem-fact"><span class="mem-time">${escapeHtml(f.time || '')}</span><span class="mem-text">${escapeHtml(f.text || '')}</span></div>`
+      ).join('') + '</div>';
+    }catch(e){ body.innerHTML = '<div class="mem-empty">Ошибка: ' + e + '</div>'; }
+    return;
+  }
+
+  try{
+    const d = await (await fetch('/api/images')).json();
+    const imgs = d.images || [];
+    memImages = imgs;
+    if(!imgs.length){ body.innerHTML = '<div class="mem-empty">Изображений нет</div>'; return; }
+    body.innerHTML = '<div class="mem-grid">' + imgs.map((i, idx) =>
+      `<div class="mem-img" onclick="openViewer(${idx})" title="${escapeHtml(i.name)} · ${Math.round(i.size/1024)} КБ">
+         <img src="${escapeHtml(i.url)}" alt="${escapeHtml(i.name)}" loading="lazy">
+         <span class="mem-cap">${escapeHtml(i.mtime)}</span>
+         <button class="mem-del" title="Удалить" aria-label="Удалить"
+                 onclick="event.stopPropagation();deleteImage(${idx})">🗑</button>
+       </div>`).join('') + '</div>';
+  }catch(e){ body.innerHTML = '<div class="mem-empty">Ошибка: ' + e + '</div>'; }
+}
+
+/* --- ПРОСМОТРЩИК ИЗОБРАЖЕНИЙ (lightbox) --- */
+let memImages = [];
+let lbIndex = 0;
+let lbWired = false;
+
+function openViewer(i){
+  if(!memImages.length) return;
+  lbIndex = (i >= 0 && i < memImages.length) ? i : 0;
+  const lb = document.getElementById('lightbox');
+  if(!lb) return;
+  lb.classList.add('show');
+  renderLightbox();
+  if(!lbWired){
+    lbWired = true;
+    document.addEventListener('keydown', function(e){
+      const box = document.getElementById('lightbox');
+      if(!box || !box.classList.contains('show')) return;
+      if(e.key === 'Escape') closeViewer();
+      if(e.key === 'ArrowLeft') prevImage();
+      if(e.key === 'ArrowRight') nextImage();
+    });
+  }
+}
+
+function closeViewer(){
+  const lb = document.getElementById('lightbox');
+  if(lb) lb.classList.remove('show');
+}
+
+function renderLightbox(){
+  const it = memImages[lbIndex];
+  if(!it) return;
+  const img = document.getElementById('lbImg');
+  const cap = document.getElementById('lbCaption');
+  img.src = it.url;
+  img.alt = it.name || 'image';
+  const parts = [`${lbIndex + 1} / ${memImages.length}`, it.name || ''];
+  if(it.size) parts.push(Math.round(it.size/1024) + ' КБ');
+  if(it.mtime) parts.push(it.mtime);
+  cap.textContent = parts.filter(Boolean).join(' · ');
+  // кнопки «Скачать/Удалить» — только для файлов из галереи
+  const fromGallery = (it.url || '').indexOf('/generated/') === 0;
+  document.querySelectorAll('.lb-bar .lb-act').forEach(function(b){
+    b.style.display = fromGallery ? '' : 'none';
+  });
+}
+
+function prevImage(){
+  if(!memImages.length) return;
+  lbIndex = (lbIndex - 1 + memImages.length) % memImages.length;
+  renderLightbox();
+}
+
+function nextImage(){
+  if(!memImages.length) return;
+  lbIndex = (lbIndex + 1) % memImages.length;
+  renderLightbox();
+}
+
+/* --- КЛИК ПО КАРТИНКЕ В ЧАТЕ → ТОТ ЖЕ ПРОСМОТРЩИК --- */
+function openChatImage(imgEl){
+  const box = document.getElementById('chat') || document;
+  const imgs = Array.from(box.querySelectorAll('.msg .bubble img')).filter(i => i.getAttribute('src'));
+  if(!imgs.length) return;
+  const idx = Math.max(0, imgs.indexOf(imgEl));
+  memImages = imgs.map(i => {
+    const src = i.getAttribute('src') || '';
+    const name = decodeURIComponent((src.split('/').pop() || 'image').split('?')[0]);
+    return { url: src, name: name, size: 0, mtime: '', chat: true };
+  });
+  openViewer(idx);
+}
+document.addEventListener('click', function(e){
+  const img = (e.target && e.target.closest) ? e.target.closest('.msg .bubble img') : null;
+  if(!img) return;
+  if(img.closest('a')) return;
+  e.preventDefault();
+  openChatImage(img);
+});
+
+/* --- СКАЧАТЬ / УДАЛИТЬ ИЗОБРАЖЕНИЕ --- */
+function downloadImage(i){
+  const it = memImages[i];
+  if(!it) return;
+  const a = document.createElement('a');
+  a.href = '/api/images/download?name=' + encodeURIComponent(it.name);
+  a.download = it.name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function deleteImage(i){
+  const it = memImages[i];
+  if(!it) return;
+  if(!confirm('Удалить «' + it.name + '»?')) return;
+  try{
+    const r = await fetch('/api/images/delete', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name: it.name})
+    });
+    const d = await r.json();
+    if(!d.ok){ alert('Не удалось удалить: ' + (d.error || 'ошибка')); return; }
+    const lb = document.getElementById('lightbox');
+    const wasOpen = !!(lb && lb.classList.contains('show'));
+    await memTab('images');
+    if(wasOpen){
+      if(memImages.length){
+        lbIndex = Math.min(lbIndex, memImages.length - 1);
+        renderLightbox();
+      }else{
+        closeViewer();
+      }
+    }
+  }catch(e){ alert('Ошибка: ' + e); }
+}
+
+function toggleTools(){
+  const t = document.getElementById('toolList');
+  const b = document.getElementById('toolsToggle');
+  if(!t) return;
+  t.classList.toggle('open');
+  if(b) b.classList.toggle('open');
+}
+
+function toggleSidebar(force){
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  if(!sb) return;
+  const open = (typeof force === 'boolean') ? force : !sb.classList.contains('open');
+  sb.classList.toggle('open', open);
+  if(ov) ov.classList.toggle('show', open);
+  document.body.classList.toggle('sidebar-open', open);
+}
+function closeSidebarMobile(){
+  if(window.matchMedia('(max-width: 860px)').matches) toggleSidebar(false);
+}
+
+/* --- ЧАТЫ: база, список, поиск --- */
+let currentChatId = null;
+
+function fmtChatDate(ts){
+  try{
+    const d = new Date(ts * 1000);
+    return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'}) + ' ' +
+           d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){ return ''; }
+}
+
+async function loadChats(){
+  const list = document.getElementById('chatList');
+  if(!list) return;
+  try{
+    const d = await (await fetch('/api/chats')).json();
+    const chats = d.chats || [];
+    if(!chats.length){ list.innerHTML = '<div class="chat-empty">Чатов пока нет</div>'; return; }
+    list.innerHTML = chats.map(c =>
+      '<div class="chat-item' + (c.id === currentChatId ? ' active' : '') + '" onclick="openChat(\'' + c.id + '\')">' +
+        '<div class="ci-body"><b>' + escapeHtml(c.title || 'Новый чат') + '</b>' +
+        '<span>' + fmtChatDate(c.updated_at) + ' · ' + (c.cnt || 0) + ' сообщ.</span></div>' +
+        '<button class="ci-del" title="Удалить чат" onclick="deleteChat(event,\'' + c.id + '\')">🗑</button>' +
+      '</div>').join('');
+  }catch(e){ list.innerHTML = '<div class="chat-empty">Ошибка: ' + e + '</div>'; }
+}
+
+async function newChat(){
+  currentChatId = null;
+  chat.innerHTML = '';
+  await loadChats();
+  closeSidebarMobile();
+  input.focus();
+}
+
+async function openChat(id){
+  currentChatId = id;
+  chat.innerHTML = '';
+  try{
+    const d = await (await fetch('/api/chats/messages?chat_id=' + encodeURIComponent(id))).json();
+    for(const m of (d.messages || [])){
+      const isUser = m.role === 'user';
+      const el = bubble(isUser ? 'user' : 'bot', isUser ? 'user-who' : 'bot-who',
+                        isUser ? 'Вы' : 'Агент', '', false, m.id);
+      el.querySelector('.bubble').innerHTML = renderMarkdown(m.content || '');
+      el.querySelectorAll('pre code').forEach(function(b){ try{ hljs.highlightElement(b); }catch(e){} });
+    }
+    chat.scrollTop = chat.scrollHeight;
+  }catch(e){}
+  loadChats();
+  closeSidebarMobile();
+}
+
+async function deleteChat(ev, id){
+  if(ev) ev.stopPropagation();
+  if(!confirm('Удалить этот чат и всю его историю?')) return;
+  await fetch('/api/chats/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({chat_id: id})});
+  if(currentChatId === id){ currentChatId = null; chat.innerHTML = ''; }
+  loadChats();
+}
+
+async function searchChats(q){
+  const box = document.getElementById('chatResults');
+  if(!box) return;
+  if(!q || q.trim().length < 2){ box.innerHTML = ''; return; }
+  try{
+    const d = await (await fetch('/api/chats/search?q=' + encodeURIComponent(q))).json();
+    const rows = d.results || [];
+    box.innerHTML = rows.length
+      ? rows.map(function(r){
+          return '<div class="chat-res" onclick="openChat(\'' + r.chat_id + '\')">' +
+            '<b>' + escapeHtml(r.title || 'чат') + '</b>' +
+            '<span>' + escapeHtml(r.snippet || '') + '</span></div>';
+        }).join('')
+      : '<div class="chat-empty">Ничего не найдено</div>';
+  }catch(e){ box.innerHTML = ''; }
+}
+
+function addDelBtn(el){
+  if(!el) return;
+  const acts = el.querySelector('.msg-actions');
+  if(!acts) return;
+  if(acts.querySelector('.del-btn')) return;
+  const b = document.createElement('button');
+  b.className = 'del-btn';
+  b.title = 'Удалить';
+  b.textContent = '🗑';
+  b.onclick = function(){ deleteMsg(b); };
+  acts.appendChild(b);
+}
+
+function copyMsg(btn){
+  const m = btn.closest('.msg');
+  const txt = m ? m.querySelector('.bubble').innerText : '';
+  const done = function(){ btn.textContent = '✓'; setTimeout(function(){ btn.textContent = '⧉'; }, 900); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(done);
+  }else{
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    ta.remove(); done();
+  }
+}
+
+async function deleteMsg(btn){
+  const m = btn.closest('.msg');
+  if(!m) return;
+  const mid = m.dataset.mid;
+  if(!mid) return;
+  if(!confirm('Удалить это сообщение?')) return;
+  await fetch('/api/messages/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({id: Number(mid)})});
+  m.remove();
+  loadChats();
+}
+
+/* --- МОДЕЛИ --- */
+async function loadModels(){
+ const dt = document.documentElement;
+ try{
+  dt.setAttribute('dm','1');
+  const res = await fetch('/api/models', {cache:'no-store'});
+  dt.setAttribute('dm','2:status'+res.status);
+  const r = await res.json();
+  dt.setAttribute('dm','3:count'+((r.models||[]).length));
+  const sel=document.getElementById('modelSelect');
+  if(!sel){ dt.setAttribute('dm','ERR:nosel'); return; }
+  sel.innerHTML=(r.models||[]).map(function(m){
+    return '<option value="'+m.id+'"'+(m.current?' selected':'')+'>'+m.icon+' '+m.name+' · '+m.ctx+'</option>';
+  }).join('');
+  dt.setAttribute('dm','4:opts'+sel.options.length);
+  updateModelInfo();
+  dt.setAttribute('dm','5:ok');
+ }catch(e){ dt.setAttribute('dm','ERR:'+e); }
+}
+function updateModelInfo(){
+ const sel=document.getElementById('modelSelect');
+ const opt=sel.options[sel.selectedIndex];
+ document.getElementById('modelInfo').textContent=opt?opt.textContent:'—';
+}
+async function switchModel(id){
+ try{
+  const r=await(await fetch('/api/model/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:id})})).json();
+  if(r.ok){
+   updateModelInfo();
+   bubble('bot','bot-who','Система','✅ '+r.message);
+  }else{
+   bubble('bot','bot-who','Система','⚠ '+r.error);
+  }
+ }catch(e){bubble('bot','bot-who','Система','⚠ Ошибка переключения: '+e);}
+}
+try{document.documentElement.setAttribute("mk3","before-boot");}catch(e){}
+function bootModels(){ try{ loadModels(); }catch(e){} setTimeout(function(){ try{ loadModels(); }catch(e){} }, 700); }
+if(document.readyState==="complete"){ bootModels(); try{loadChats();}catch(e){} } else { window.addEventListener("load", function(){ bootModels(); try{loadChats();}catch(e){} }); }
+document.addEventListener("visibilitychange", function(){ try{ loadModels(); }catch(e){} });
+
+(async()=>{
+ const r=await(await fetch('/api/tools')).json();
+ document.getElementById('stTools').textContent=Object.keys(r).length;
+ const m=await(await fetch('/api/memory')).json();
+ document.getElementById('stFacts').textContent=(m.facts||[]).length;
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <!-- ===================== MEMORY MODAL ===================== -->
+  <div class="modal" id="memModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>🧠 ПАМЯТЬ АГЕНТА</span>
+        <button onclick="closeMemory()">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="mt active" id="mtFacts" onclick="memTab('facts')">Факты</button>
+        <button class="mt" id="mtImages" onclick="memTab('images')">Изображения</button>
+      </div>
+      <div class="modal-body" id="memBody"></div>
+    </div>
+
+    <!-- Просмотрщик изображений -->
+    <div class="lightbox" id="lightbox" onclick="if(event.target===this)closeViewer()">
+      <button class="lb-close" onclick="closeViewer()">✕</button>
+      <button class="lb-nav lb-prev" onclick="prevImage()">‹</button>
+      <img class="lb-img" id="lbImg" src="" alt="">
+      <button class="lb-nav lb-next" onclick="nextImage()">›</button>
+      <div class="lb-bar">
+        <button class="lb-act" onclick="downloadImage(lbIndex)">⤓ Скачать</button>
+        <button class="lb-act danger" onclick="deleteImage(lbIndex)">🗑 Удалить</button>
+      </div>
+      <div class="lb-caption" id="lbCaption"></div>
+    </div>
+  </div>
+
+</body>
+</html>

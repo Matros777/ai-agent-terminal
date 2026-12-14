@@ -1,0 +1,22 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# runtime data
+data/
+memory.json
+generated/
+
+# python
+__pycache__/
+*.pyc
+
+# backups
+*.bak*
+*.bak-*
+*.bak.*
+
+# os
+.DS_Store
+Thumbs.db

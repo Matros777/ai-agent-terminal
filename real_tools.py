@@ -1,0 +1,1161 @@
+#!/usr/bin/env python3
+"""
+real_tools.py — реальные инструменты агента.
+
+Каждый инструмент выполняет настоящее действие в системе:
+shell, файлы, поиск, HTTP, память. Никаких заглушек.
+"""
+
+import subprocess
+import json
+import os
+import re
+import base64
+import urllib.request
+import urllib.error
+import urllib.parse
+from pathlib import Path
+from datetime import datetime
+from typing import Callable, Any
+
+BASE_DIR = Path(__file__).parent.resolve()
+MEMORY_FILE = BASE_DIR / "memory.json"
+
+
+# ----------------------------------------------------------------------------
+# Инструменты
+# ----------------------------------------------------------------------------
+
+def tool_shell(args: dict) -> str:
+    """Выполнить shell-команду и вернуть вывод."""
+    cmd = args.get("command", "").strip()
+    if not cmd:
+        return "ОШИБКА: пустая команда"
+    timeout = min(int(args.get("timeout", 30)), 120)
+    try:
+        r = subprocess.run(
+            cmd, shell=True, capture_output=True, text=True, timeout=timeout,
+            cwd=str(BASE_DIR),
+        )
+        out = (r.stdout or "").strip()
+        err = (r.stderr or "").strip()
+        result = ""
+        if out:
+            result += out + "\n"
+        if err:
+            result += "STDERR: " + err + "\n"
+        result += f"[код выхода: {r.returncode}]"
+        return result.strip()
+    except subprocess.TimeoutExpired:
+        return f"ОШИБКА: команда превысила таймаут {timeout}s"
+
+
+def tool_read_file(args: dict) -> str:
+    """Прочитать текстовый файл."""
+    path = Path(args.get("path", "")).expanduser()
+    if not path.is_absolute():
+        path = BASE_DIR / path
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        limit = int(args.get("limit", 4000))
+        if len(text) > limit:
+            return text[:limit] + f"\n... [обрезано, всего {len(text)} символов]"
+        return text or "(пустой файл)"
+    except FileNotFoundError:
+        return f"ОШИБКА: файл не найден: {path}"
+    except Exception as e:
+        return f"ОШИБКА: {e}"
+
+
+def tool_write_file(args: dict) -> str:
+    """Записать текст в файл (создаёт каталоги автоматически)."""
+    path = Path(args.get("path", "")).expanduser()
+    if not path.is_absolute():
+        path = BASE_DIR / path
+    content = args.get("content", "")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return f"OK: записано {len(content)} символов в {path}"
+    except Exception as e:
+        return f"ОШИБКА: {e}"
+
+
+def tool_list_dir(args: dict) -> str:
+    """Список файлов в каталоге."""
+    path = Path(args.get("path", ".")).expanduser()
+    if not path.is_absolute():
+        path = BASE_DIR / path
+    try:
+        entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+        if not entries:
+            return "(каталог пуст)"
+        lines = []
+        for e in entries:
+            if e.is_dir():
+                lines.append(f"  {e.name}/")
+            else:
+                size = e.stat().st_size
+                lines.append(f"  {e.name}  ({size} байт)")
+        return "\n".join(lines)
+    except FileNotFoundError:
+        return f"ОШИБКА: каталог не найден: {path}"
+
+
+def tool_search_text(args: dict) -> str:
+    """Поиск текста в файлах каталога (рекурсивно)."""
+    pattern = args.get("pattern", "")
+    root = Path(args.get("path", ".")).expanduser()
+    if not root.is_absolute():
+        root = BASE_DIR / root
+    if not pattern:
+        return "ОШИБКА: пустой шаблон"
+    try:
+        rx = re.compile(pattern)
+    except re.error as e:
+        return f"ОШИБКА regex: {e}"
+    hits = []
+    try:
+        for p in sorted(root.rglob("*")):
+            if not p.is_file() or p.stat().st_size > 2_000_000:
+                continue
+            try:
+                for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                    if rx.search(line):
+                        hits.append(f"{p}:{i}: {line.strip()[:160]}")
+                        if len(hits) >= 40:
+                            break
+            except Exception:
+                continue
+            if len(hits) >= 40:
+                break
+    except FileNotFoundError:
+        return f"ОШИБКА: каталог не найден: {root}"
+    return "\n".join(hits) if hits else "Ничего не найдено"
+
+
+def tool_http_get(args: dict) -> str:
+    """Выполнить HTTP GET-запрос, вернуть первые символы ответа."""
+    url = args.get("url", "")
+    if not url.startswith(("http://", "https://")):
+        return "ОШИБКА: URL должен начинаться с http:// или https://"
+    limit = int(args.get("limit", 2000))
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "AIAgent/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = resp.read().decode("utf-8", errors="replace")
+            return f"HTTP {resp.status}: {body[:limit]}" + ("..." if len(body) > limit else "")
+    except urllib.error.HTTPError as e:
+        return f"ОШИБКА HTTP {e.code}: {e.reason}"
+    except Exception as e:
+        return f"ОШИБКА: {e}"
+
+
+def tool_remember(args: dict) -> str:
+    """Сохранить факт в долговременную память (memory.json)."""
+    text = args.get("text", "").strip()
+    if not text:
+        return "ОШИБКА: пустой текст для запоминания"
+    mem = _load_memory()
+    mem["facts"].append({
+        "text": text,
+        "time": datetime.now().isoformat(timespec="seconds"),
+    })
+    _save_memory(mem)
+    return f"OK: запомнил — «{text}» (всего фактов: {len(mem['facts'])})"
+
+
+def tool_recall(args: dict) -> str:
+    """Вспомнить факты из памяти (с фильтром по слову)."""
+    mem = _load_memory()
+    facts = mem["facts"]
+    if not facts:
+        return "Память пуста"
+    query = args.get("query", "").strip().lower()
+    if query:
+        facts = [f for f in facts if query in f["text"].lower()]
+    if not facts:
+        return "Ничего не найдено в памяти"
+    return "\n".join(f"[{f['time']}] {f['text']}" for f in facts[-20:])
+
+
+def tool_forget(args: dict) -> str:
+    """Очистить память (полностью или по фильтру)."""
+    mem = _load_memory()
+    query = args.get("query", "").strip().lower()
+    if not query:
+        n = len(mem["facts"])
+        mem["facts"] = []
+        _save_memory(mem)
+        return f"OK: память очищена (удалено {n} фактов)"
+    before = len(mem["facts"])
+    mem["facts"] = [f for f in mem["facts"] if query not in f["text"].lower()]
+    removed = before - len(mem["facts"])
+    _save_memory(mem)
+    return f"OK: удалено {removed} фактов по фильтру «{query}»"
+
+
+IMAGE_API_URL = os.environ.get("IMAGE_API_URL", "https://api.asi1.ai/v1/image/generate")
+GENERATED_DIR = BASE_DIR / "generated"
+
+
+def tool_generate_image(args: dict) -> str:
+    """Сгенерировать изображение через ASI1 image API. Возвращает markdown с картинкой."""
+    prompt = (args.get("prompt") or "").strip()
+    if not prompt:
+        return "ОШИБКА: пустой prompt"
+
+    low = prompt.lower()
+    svg_markers = ("svg", "vector", "icon", "logo", "иконк", "логотип", "вектор",
+                   "фавикон", "схем", "лого ")
+    if any(m in low for m in svg_markers):
+        return (
+            "ОШИБКА: это задача на SVG — растровая генерация здесь запрещена. "
+            "Напиши SVG-код сам и вызови svg_create "
+            '{"code": "<svg ...>...</svg>", "name": "имя"}.'
+        )
+
+    ratio = (args.get("aspect_ratio") or "1:1").strip().replace(" ", "")
+    if ratio in ("16:9", "16x9", "169", "wide", "landscape"):
+        sizes = ["1792x1024", "1536x864", "1280x720", "1024x576"]
+    else:
+        sizes = ["1024x1024"]
+
+    api_key = os.environ.get("LLM_API_KEY", "")
+    headers = {
+        "Authorization": "Bearer " + api_key,
+        "Content-Type": "application/json",
+    }
+    alt = re.sub(r"[^\w ,.\-]", "", prompt)[:60] or "image"
+    errors = []
+
+    for size in sizes:
+        payload = json.dumps({
+            "model": os.environ.get("IMAGE_MODEL", "asi1"),
+            "prompt": prompt,
+            "size": size,
+        }).encode("utf-8")
+        try:
+            req = urllib.request.Request(IMAGE_API_URL, data=payload, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=150) as resp:
+                j = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except urllib.error.HTTPError as e:
+            try:
+                body = e.read().decode("utf-8", errors="replace")[:150]
+            except Exception:
+                body = str(e.reason)
+            errors.append(f"{size}: HTTP {e.code} {body}")
+            continue
+        except Exception as e:
+            errors.append(f"{size}: {e}")
+            continue
+
+        # Достаём картинку: прямой URL или base64
+        url = j.get("image_url") or j.get("url") or ""
+        b64 = ""
+        items = j.get("data") or j.get("images") or []
+        if isinstance(items, dict):
+            items = [items]
+        if isinstance(items, list) and items:
+            first = items[0] if isinstance(items[0], dict) else {}
+            url = url or first.get("url") or first.get("image_url") or ""
+            b64 = first.get("b64_json") or ""
+
+        if url:
+            return f"Изображение {ratio} (size={size}):\n\n![{alt}]({url})"
+
+        if b64:
+            try:
+                raw = base64.b64decode(b64)
+            except Exception as e:
+                errors.append(f"{size}: base64 сломан ({e})")
+                continue
+            GENERATED_DIR.mkdir(exist_ok=True)
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            path = GENERATED_DIR / f"img_{ts}.png"
+            path.write_bytes(raw)
+            # Абсолютный путь от корня сайта — браузер гарантированно загрузит /generated/...png
+            return f"Изображение {ratio} (size={size}):\n\n![{alt}](/generated/{path.name})"
+
+        errors.append(f"{size}: нет картинки в ответе")
+
+    fallback = BASE_DIR / "assets" / "ai-agent-16x9.png"
+    reason = "; ".join(errors[-2:]) if errors else "неизвестная ошибка"
+    if fallback.exists():
+        return (
+            "⚠ Провайдер изображений недоступен или исчерпан лимит.\n"
+            f"Причина: {reason}\n\n"
+            "Показываю фирменную картинку агента (fallback):\n\n"
+            "![AI AGENT — NEURAL LINK ACTIVE](/assets/ai-agent-16x9.png)"
+        )
+    return "Не удалось сгенерировать. Попытки:\n" + "\n".join(errors)
+
+
+def tool_datetime(args: dict) -> str:
+    """Текущие дата и время."""
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S (%A)")
+
+
+def tool_calculate(args: dict) -> str:
+    """Безопасно вычислить арифметическое выражение."""
+    expr = args.get("expression", "").strip()
+    if not expr:
+        return "ОШИБКА: пустое выражение"
+    if not re.fullmatch(r"[\d\s\+\-\*/\.\(\)%]+", expr):
+        return "ОШИБКА: допустимы только числа и + - * / . ( ) %"
+    try:
+        result = eval(expr, {"__builtins__": {}}, {})
+        return f"{expr} = {result}"
+    except Exception as e:
+        return f"ОШИБКА: {e}"
+
+
+# ----------------------------------------------------------------------------
+# Веб: поиск и чтение страниц
+# ----------------------------------------------------------------------------
+
+WEB_HEADERS = {
+    "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"),
+    "Accept": "text/html,application/xhtml+xml,application/xml,text/plain,*/*",
+    "Accept-Language": "ru,en;q=0.8",
+}
+
+
+def _html_to_text(html: str) -> str:
+    """Грубое, но надёжное превращение HTML в читаемый текст."""
+    import html as _h
+    h = re.sub(r"(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\1>", " ", html)
+    h = re.sub(r"(?is)<!--.*?-->", " ", h)
+    h = re.sub(r"(?is)<br\s*/?>|</p>|</div>|</li>|</tr>|</h[1-6]>", "\n", h)
+    h = re.sub(r"(?s)<[^>]+>", " ", h)
+    h = _h.unescape(h)
+    h = re.sub(r"[ \t\r\f\v]+", " ", h)
+    h = re.sub(r"\n\s*\n+", "\n", h)
+    return h.strip()
+
+
+def tool_web_fetch(args: dict) -> str:
+    """Загрузить страницу/файл по URL и вернуть читаемый текст (или исходник кода)."""
+    url = (args.get("url") or "").strip()
+    if not re.match(r"^https?://", url):
+        return "ОШИБКА: URL должен начинаться с http:// или https://"
+
+    try:
+        limit = int(args.get("limit") or 8000)
+    except Exception:
+        limit = 8000
+    limit = max(500, min(30000, limit))
+
+    # github blob -> raw (чтобы видеть код, а не HTML-обёртку)
+    m = re.match(r"https?://github\.com/([^/]+)/([^/]+)/blob/(.+)", url)
+    if m:
+        url = f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/{m.group(3)}"
+
+    # MCP-эндпоинт: открывать бессмысленно (только POST JSON-RPC)
+    if url.rstrip("/").endswith("/mcp"):
+        return ("Это MCP-эндпоинт (JSON-RPC, только POST) — web_fetch его открыть не может.\n"
+                "Для него есть нативные инструменты: btc_report, btc_price, btc_etf, "
+                "btc_klines, btc_forecast. Вызывай их.")
+
+    try:
+        req = urllib.request.Request(url, headers=WEB_HEADERS)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            ctype = resp.headers.get("Content-Type", "") or ""
+            charset = resp.headers.get_content_charset() or "utf-8"
+            raw = resp.read(limit * 8)
+    except urllib.error.HTTPError as e:
+        return f"ОШИБКА HTTP {e.code} при загрузке {url}"
+    except Exception as e:
+        return f"ОШИБКА загрузки {url}: {e}"
+
+    text = raw.decode(charset, errors="replace")
+    is_plain = any(k in ctype for k in ("json", "text/plain", "javascript", "xml", "markdown"))
+    body = text if is_plain else _html_to_text(text)
+
+    body = body.strip()
+    if not body:
+        return f"Пустая страница: {url}"
+
+    out = body[:limit]
+    if len(body) > limit:
+        out += f"\n\n[...обрезано: показано {limit} из {len(body)} символов]"
+    return f"URL: {url}\nContent-Type: {ctype.split(';')[0]}\n\n{out}"
+
+
+def _decode_bing(href: str) -> str:
+    """Bing прячет ссылки в редирект ck/a?u=a1<base64>."""
+    m = re.search(r"[?&]u=a1([^&]+)", href)
+    if not m:
+        return href
+    s = m.group(1)
+    s += "=" * (-len(s) % 4)
+    try:
+        return base64.urlsafe_b64decode(s).decode("utf-8", errors="replace")
+    except Exception:
+        return href
+
+
+def tool_web_search(args: dict) -> str:
+    """Поиск в интернете (Bing) — заголовки, ссылки, сниппеты."""
+    query = (args.get("query") or "").strip()
+    if not query:
+        return "ОШИБКА: пустой query"
+    try:
+        limit = int(args.get("limit") or 5)
+    except Exception:
+        limit = 5
+    limit = max(1, min(10, limit))
+
+    url = "https://www.bing.com/search?q=" + urllib.parse.quote(query) + "&setlang=en"
+    try:
+        req = urllib.request.Request(url, headers=WEB_HEADERS)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            page = resp.read().decode("utf-8", errors="replace")
+    except Exception as e:
+        return f"ОШИБКА поиска: {e}"
+
+    blocks = re.findall(r'(?is)<li class="b_algo".*?</li>', page)
+    items = []
+    for b in blocks:
+        am = re.search(r'(?is)<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', b)
+        if not am:
+            continue
+        title = _html_to_text(am.group(2))
+        href = _decode_bing(am.group(1).replace("&amp;", "&"))
+        pm = re.search(r'(?is)<p[^>]*>(.*?)</p>', b)
+        snippet = _html_to_text(pm.group(1)) if pm else ""
+        if not title or not href.startswith("http"):
+            continue
+        items.append(f"{len(items)+1}. {title}\n   {href}\n   {snippet}".rstrip())
+        if len(items) >= limit:
+            break
+
+    if not items:
+        return (f"Поиск не дал результатов.\n"
+                f"Можно открыть вручную: https://www.bing.com/search?q={urllib.parse.quote(query)}")
+    return f"Поиск (Bing): {query}\n\n" + "\n\n".join(items)
+
+
+# ----------------------------------------------------------------------------
+# BTC Observer (REST API)
+# ----------------------------------------------------------------------------
+
+BTC_API = os.environ.get("BTC_API_BASE", "https://btc-observer.ivanbenks7-e96.workers.dev").rstrip("/")
+
+
+def _btc_get(path: str) -> Any:
+    req = urllib.request.Request(BTC_API + path, headers=WEB_HEADERS)
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def _num(v, digits=2):
+    try:
+        return round(float(v), digits)
+    except Exception:
+        return v
+
+
+def tool_btc_price(args: dict) -> str:
+    """Текущая цена BTC и суточная динамика (Binance через BTC Observer)."""
+    d = _btc_get("/api/ticker")
+    lines = [
+        f"BTC/USDT: {_num(d.get('lastPrice'))}",
+        f"изменение: {_num(d.get('priceChange'))} ({_num(d.get('priceChangePercent'))}%)",
+        f"24ч: high {_num(d.get('highPrice'))} / low {_num(d.get('lowPrice'))}",
+        f"объём: {_num(d.get('volume'), 2)} BTC",
+    ]
+    return "\n".join(lines)
+
+
+def tool_btc_klines(args: dict) -> str:
+    """Свечи BTC: interval (1m,5m,15m,1h,4h,1d), limit (до 500)."""
+    interval = (args.get("interval") or "1h").strip()
+    try:
+        limit = int(args.get("limit") or 24)
+    except Exception:
+        limit = 24
+    limit = max(1, min(500, limit))
+    d = _btc_get(f"/api/klines?interval={urllib.parse.quote(interval)}&limit={limit}")
+
+    rows = d if isinstance(d, list) else (d.get("klines") or d.get("data") or d.get("candles") or [])
+    if not rows:
+        return f"Свечей нет. Ответ: {str(d)[:300]}"
+
+    def fmt_ts(ts):
+        try:
+            ts = int(ts)
+            if ts > 10**12:
+                ts /= 1000.0
+            return datetime.fromtimestamp(ts).strftime("%d.%m %H:%M")
+        except Exception:
+            return str(ts)
+
+    out = [f"BTC {interval} × {len(rows)}:"]
+    for r in rows[-min(len(rows), 40):]:
+        if isinstance(r, dict):
+            t = r.get("t") or r.get("time") or r.get("openTime")
+            o, h, l, c = r.get("o"), r.get("h"), r.get("l"), r.get("c")
+            if o is None:
+                o, h, l, c = r.get("open"), r.get("high"), r.get("low"), r.get("close")
+        elif isinstance(r, (list, tuple)) and len(r) >= 5:
+            t, o, h, l, c = r[0], r[1], r[2], r[3], r[4]
+        else:
+            continue
+        out.append(f"{fmt_ts(t)}: O {_num(o)} H {_num(h)} L {_num(l)} C {_num(c)}")
+    return "\n".join(out)
+
+
+def tool_btc_etf(args: dict) -> str:
+    """Потоки средств в BTC-ETF (спот): последние дни, итог за окно, оценка."""
+    d = _btc_get("/api/etf")
+    if not isinstance(d, dict):
+        return str(d)[:1500]
+
+    def dt(ts):
+        try:
+            return datetime.fromtimestamp(int(ts) / 1000).strftime("%d.%m %H:%M")
+        except Exception:
+            return ""
+
+    window = d.get("window") or {}
+    daily = d.get("daily") or []
+    summ = d.get("summary") or {}
+
+    lines = ["=== BTC ETF (спот, потоки в $M) ==="]
+    if window:
+        lines.append(f"Окно: {window.get('start', '?')} — {window.get('end', '?')} "
+                     f"({window.get('days', '?')} торговых дней)")
+    if summ:
+        lines.append(
+            f"Итог за окно: чисто {_num(summ.get('net'), 1)}M · "
+            f"притоки {_num(summ.get('inflows'), 1)}M · оттоки {_num(summ.get('outflows'), 1)}M · "
+            f"среднее {_num(summ.get('avgDaily'), 1)}M/день"
+        )
+        lines.append(f"Дни: зелёных {summ.get('greenDays', '?')}, красных {summ.get('redDays', '?')} · "
+                     f"IBIT {_num(summ.get('ibitNet'), 1)}M, FBTC {_num(summ.get('fbtcNet'), 1)}M")
+    if d.get("score") is not None:
+        lines.append(f"Оценка потока: {_num(d.get('score'), 1)} · {d.get('label', '')}")
+
+    if isinstance(daily, list) and daily:
+        lines.append("По дням (последние 7):")
+        for row in daily[-7:]:
+            if not isinstance(row, dict):
+                continue
+            lines.append(f"  {row.get('date', '?')}: {_num(row.get('total'), 1)}M "
+                         f"(IBIT {_num(row.get('ibit'), 1)}, FBTC {_num(row.get('fbtc'), 1)}) — {row.get('verdict', '')}")
+        last = daily[-1]
+        lines.append(f"Свежесть: последний день данных — {last.get('date')}; "
+                     f"обновлено {dt(d.get('updatedAt'))}; источник {d.get('source', '?')}")
+    else:
+        lines.append("Дневных данных нет.")
+
+    if d.get("disclaimer"):
+        lines.append(f"({d['disclaimer']})")
+    return "\n".join(lines)
+
+
+def tool_btc_report(args: dict) -> str:
+    """Полный отчёт: цена, индикаторы, 21 сигнал, композит, прогноз, уровни, ETF, longTerm."""
+    d = _btc_get("/api/market")
+    if not isinstance(d, dict):
+        return str(d)[:2000]
+
+    price = d.get("price")
+    ticker = d.get("ticker") or {}
+    ind = d.get("indicators") or {}
+    sig = d.get("signals") or []
+    comp = d.get("composite") or {}
+    pred = d.get("prediction") or {}
+    levels = d.get("levels") or {}
+    lt = d.get("longTerm") or {}
+
+    def label(sig_item):
+        return str((sig_item or {}).get("signal") or (sig_item or {}).get("label") or "").lower()
+
+    sig_list = sig if isinstance(sig, list) else list(sig.values())
+    bulls = sum(1 for s in sig_list if label(s) in ("buy", "long", "bullish"))
+    bears = sum(1 for s in sig_list if label(s) in ("sell", "short", "bearish"))
+
+    lines = ["=== BTC REPORT (btc-observer) ==="]
+    lines.append(f"Цена: {_num(price)}  · 24ч: {_num(ticker.get('change24h'))}% "
+                 f"(high {_num(ticker.get('high24h'))} / low {_num(ticker.get('low24h'))})")
+    if comp:
+        lines.append(f"Композит: {_num(comp.get('score'))} · {comp.get('label', '')} "
+                     f"(уверенность {_num(comp.get('confidence'))})")
+    if sig_list:
+        lines.append(f"Сигналы: {len(sig_list)} → бычьих {bulls}, медвежьих {bears}")
+    ind_parts = [f"{k}={_num(ind.get(k))}" for k in
+                 ("rsi14", "ema20", "ema50", "ema200", "macd", "macd_signal") if ind.get(k) is not None]
+    if ind_parts:
+        lines.append("Индикаторы: " + ", ".join(ind_parts))
+    if pred:
+        lines.append(f"Прогноз ({pred.get('horizon', '?')}): медиана {_num(pred.get('median'))}, "
+                     f"p10 {_num(pred.get('p10'))}, p90 {_num(pred.get('p90'))}, "
+                     f"вероятность роста {_num(pred.get('probUp'), 3)}")
+    if levels:
+        lines.append(f"Поддержка: {json.dumps(levels.get('support'), ensure_ascii=False)[:160]}")
+        lines.append(f"Сопротивление: {json.dumps(levels.get('resistance'), ensure_ascii=False)[:160]}")
+    if lt:
+        lines.append(f"Long-term: {_num(lt.get('score'))} · {lt.get('label', '')} "
+                     f"(уверенность {_num(lt.get('confidence'))})")
+    return "\n".join(lines)
+
+
+def tool_btc_forecast(args: dict) -> str:
+    """Прогноз (prediction), долгосрочная картина (longTerm) и уровни."""
+    d = _btc_get("/api/market")
+    if not isinstance(d, dict):
+        return str(d)[:1500]
+    parts = []
+    if d.get("prediction"):
+        parts.append("prediction: " + json.dumps(d["prediction"], ensure_ascii=False)[:600])
+    if d.get("longTerm"):
+        parts.append("longTerm: " + json.dumps(d["longTerm"], ensure_ascii=False)[:700])
+    if d.get("levels"):
+        parts.append("levels: " + json.dumps(d["levels"], ensure_ascii=False)[:700])
+    if d.get("composite"):
+        parts.append("composite: " + json.dumps(d["composite"], ensure_ascii=False)[:200])
+    return "\n\n".join(parts) or json.dumps(d, ensure_ascii=False)[:1500]
+
+
+def _parse_rss(xml: str, source: str = ""):
+    """Разобрать RSS/Atom в список новостей."""
+    import email.utils
+    items = []
+    for block in re.findall(r"(?is)<item>(.*?)</item>", xml):
+        tm = re.search(r"(?is)<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", block)
+        lm = re.search(r"(?is)<link>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</link>", block)
+        dm = re.search(r"(?is)<pubDate>(.*?)</pubDate>", block)
+        title = _html_to_text(tm.group(1)) if tm else ""
+        link = (lm.group(1) or "").strip() if lm else ""
+        when = 0
+        if dm:
+            try:
+                when = email.utils.parsedate_to_datetime(dm.group(1).strip()).timestamp()
+            except Exception:
+                when = 0
+        if title:
+            items.append({"title": title, "link": link, "ts": when, "source": source})
+    return items
+
+
+def _fmt_age(ts: float) -> str:
+    if not ts:
+        return ""
+    import time as _t
+    delta = max(0, int(_t.time() - ts))
+    if delta < 3600:
+        return f"{delta // 60} мин назад"
+    if delta < 86400:
+        return f"{delta // 3600} ч назад"
+    return f"{delta // 86400} дн назад"
+
+
+def tool_crypto_news(args: dict) -> str:
+    """Свежие новости крипты из RSS (Cointelegraph, Decrypt, Bitcoin.com)."""
+    try:
+        hours = int(args.get("hours") or 24)
+    except Exception:
+        hours = 24
+    try:
+        limit = int(args.get("limit") or 10)
+    except Exception:
+        limit = 10
+    hours = max(1, min(168, hours))
+    limit = max(1, min(30, limit))
+
+    feeds = [
+        ("https://cointelegraph.com/rss", "Cointelegraph"),
+        ("https://decrypt.co/feed", "Decrypt"),
+        ("https://news.bitcoin.com/feed/", "Bitcoin.com"),
+    ]
+    cutoff = __import__("time").time() - hours * 3600
+    items = []
+    for url, name in feeds:
+        try:
+            req = urllib.request.Request(url, headers=WEB_HEADERS)
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                xml = resp.read().decode("utf-8", errors="replace")
+            items.extend(_parse_rss(xml, name))
+        except Exception:
+            continue
+
+    fresh = [i for i in items if not i["ts"] or i["ts"] >= cutoff]
+    fresh.sort(key=lambda x: x["ts"], reverse=True)
+    fresh = fresh[:limit]
+    if not fresh:
+        return f"Свежих новостей за {hours} ч не нашлось (фиды могли не ответить)."
+
+    lines = [f"Криптоновости за {hours} ч (RSS):"]
+    for i, it in enumerate(fresh, 1):
+        age = _fmt_age(it["ts"])
+        lines.append(f"{i}. [{it['source']}{' · ' + age if age else ''}] {it['title']}\n   {it['link']}")
+    return "\n".join(lines)
+
+
+def tool_news_search(args: dict) -> str:
+    """Поиск новостей по запросу (Google News RSS) с фильтром по свежести."""
+    query = (args.get("query") or "").strip()
+    if not query:
+        return "ОШИБКА: пустой query"
+    try:
+        hours = int(args.get("hours") or 24)
+    except Exception:
+        hours = 24
+    try:
+        limit = int(args.get("limit") or 10)
+    except Exception:
+        limit = 10
+    hours = max(1, min(336, hours))
+    limit = max(1, min(20, limit))
+
+    import time as _t
+    q = urllib.parse.quote(query)
+    sources = [
+        f"https://news.google.com/rss/search?q={q}&hl=ru&gl=RU&ceid=RU:ru",
+        f"https://www.bing.com/news/search?q={q}&format=RSS",
+    ]
+    cutoff = _t.time() - hours * 3600
+    items = []
+    for url in sources:
+        try:
+            req = urllib.request.Request(url, headers=WEB_HEADERS)
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                xml = resp.read().decode("utf-8", errors="replace")
+            items.extend(_parse_rss(xml, "news"))
+        except Exception:
+            continue
+        if len(items) >= limit:
+            break
+
+    fresh = [i for i in items if not i["ts"] or i["ts"] >= cutoff]
+    fresh.sort(key=lambda x: x["ts"], reverse=True)
+    fresh = fresh[:limit]
+    if not fresh:
+        return f"Новостей по «{query}» за {hours} ч не найдено."
+
+    lines = [f"Новости: {query} (за {hours} ч):"]
+    for i, it in enumerate(fresh, 1):
+        age = _fmt_age(it["ts"])
+        lines.append(f"{i}. {it['title']}{' · ' + age if age else ''}\n   {it['link']}")
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------
+# История чатов (база)
+# ----------------------------------------------------------------------------
+
+import chats as chat_store
+
+
+def _fmt_ts(ts):
+    try:
+        return datetime.fromtimestamp(float(ts)).strftime("%d.%m %H:%M")
+    except Exception:
+        return ""
+
+
+def tool_chat_history(args: dict) -> str:
+    """Поиск по сохранённым чатам. Без query — последние сообщения (что делали раньше)."""
+    query = (args.get("query") or "").strip()
+    try:
+        limit = int(args.get("limit") or 5)
+    except Exception:
+        limit = 5
+
+    if query:
+        rows = chat_store.search(query, limit)
+        if not rows:
+            return f"По запросу «{query}» в истории чатов ничего не найдено."
+        lines = [f"История чатов — найдено {len(rows)} по «{query}»:"]
+    else:
+        rows = chat_store.recent(limit)
+        if not rows:
+            return "История чатов пуста."
+        lines = [f"Последние {len(rows)} сообщений из истории:"]
+
+    for r in rows:
+        who = "Я" if r.get("role") == "assistant" else "БОСС"
+        title = r.get("title") or "чат"
+        lines.append(f"[{_fmt_ts(r.get('ts'))}] {who} · «{title}»\n   {r.get('snippet', '')}")
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------
+# Семантическое ядро (Google/Yandex suggest) + Exa
+# ----------------------------------------------------------------------------
+
+def _suggest_google(q: str, lang: str = "ru", limit: int = 10) -> list:
+    url = ("https://suggestqueries.google.com/complete/search?client=firefox"
+           f"&hl={lang}&q=" + urllib.parse.quote(q))
+    try:
+        req = urllib.request.Request(url, headers=WEB_HEADERS)
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read().decode("utf-8", errors="replace"))
+        return [s for s in (data[1] if len(data) > 1 else [])][:limit]
+    except Exception:
+        return []
+
+
+def _suggest_yandex(q: str, limit: int = 10) -> list:
+    url = "https://suggest.yandex.ru/suggest-ff.cgi?part=" + urllib.parse.quote(q)
+    try:
+        req = urllib.request.Request(url, headers=WEB_HEADERS)
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read().decode("utf-8", errors="replace"))
+        return [s for s in (data[1] if len(data) > 1 else [])][:limit]
+    except Exception:
+        return []
+
+
+def tool_semantic_core(args: dict) -> str:
+    """
+    Собрать семантическое ядро по теме/проекту: реальные поисковые запросы
+    из подсказок Google и Яндекс (без ключей и без нагрузки на локальную модель).
+    """
+    seed = (args.get("seed") or "").strip()
+    if not seed:
+        return "ОШИБКА: нужен seed — тема или название проекта"
+    lang = (args.get("lang") or "ru").strip().lower()
+    try:
+        limit = int(args.get("limit") or 40)
+    except Exception:
+        limit = 40
+    limit = max(5, min(120, limit))
+
+    mods = args.get("modifiers")
+    if not isinstance(mods, list) or not mods:
+        mods = ["", "как", "что такое", "купить", "цена", "лучший", "обзор", "скачать",
+                "для", "отзывы", "альтернатива", "vs", "бесплатно", "онлайн"]
+
+    seed_words = [w for w in re.findall(r"[\w\-]{3,}", seed.lower())]
+    found = {}
+
+    def coverage(text: str) -> float:
+        if not seed_words:
+            return 1.0
+        hits = sum(1 for w in seed_words if w in text)
+        return hits / len(seed_words)
+
+    def add(items, group):
+        for s in items:
+            key = (s or "").strip().lower()
+            if not key or key in found:
+                continue
+            # требуем, чтобы запрос реально содержал слова темы (не меньше 60%)
+            if coverage(key) < 0.6:
+                continue
+            found[key] = group
+
+    for m in mods[:14]:
+        variants = [seed] if not m else [f"{m} {seed}", f"{seed} {m}"]
+        for q in variants:
+            add(_suggest_google(q, lang, 10), m or "seed")
+            add(_suggest_yandex(q, 10), m or "seed")
+
+    if not found:
+        return f"Подсказки пусты для «{seed}». Проверь формулировку."
+
+    items = list(found.items())[:limit]
+    lines = [f"Семантическое ядро по «{seed}» — {len(items)} запросов:"]
+    groups = {}
+    for q, g in items:
+        groups.setdefault(g, []).append(q)
+    for g, qs in groups.items():
+        title = "базовые" if g == "seed" else f"с «{g}»"
+        lines.append(f"\n[{title}]")
+        for q in qs:
+            lines.append("  • " + q)
+    return "\n".join(lines)
+
+
+def tool_exa_search(args: dict) -> str:
+    """
+    Семантический поиск Exa по канону build-with-exa:
+    запрос = query + type:"auto" + contents.highlights, плюс objective
+    (обязателен, когда поиск — шаг задачи или инструмент агента).
+    """
+    key = (os.environ.get("EXA_API_KEY") or "").strip()
+    if not key:
+        return ("Exa не настроен: нет EXA_API_KEY. Добавь строку EXA_API_KEY=... в .env "
+                "рядом с agent.py и перезапусти сервер.")
+    query = (args.get("query") or "").strip()
+    if not query:
+        return "ОШИБКА: пустой query"
+    objective = (args.get("objective") or "").strip()
+
+    body = {"query": query, "type": "auto", "contents": {"highlights": True}}
+    if objective:
+        body["objective"] = objective
+
+    req = urllib.request.Request(
+        "https://api.exa.ai/search",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-api-key": key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            data = json.loads(r.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as e:
+        return f"Exa HTTP {e.code}: {e.read().decode('utf-8', errors='replace')[:200]}"
+    except Exception as e:
+        return f"Exa ошибка: {e}"
+
+    rows = data.get("results") or []
+    if not rows:
+        return f"Exa: по «{query}» ничего не найдено."
+
+    lines = [f"Exa · поиск: {query}"]
+    for i, r in enumerate(rows, 1):
+        title = r.get("title") or "(без названия)"
+        url = r.get("url") or ""
+        pub = (r.get("publishedDate") or "")[:10]
+        head = f"{i}. {title}" + (f" ({pub})" if pub else "")
+        hl = r.get("highlights") or []
+        if isinstance(hl, str):
+            hl = [hl]
+        snippet = " ".join(x.strip() for x in hl if isinstance(x, str))[:400]
+        lines.append(f"{head}\n   {url}")
+        if snippet:
+            lines.append(f"   {snippet}")
+    return "\n".join(lines)
+
+
+def tool_svg_create(args: dict) -> str:
+    """
+    Сохранить SVG-изображение (код), сделать PNG-превью и показать в чате.
+    Используется, когда просят иконку/логотип/вектор и модель пишет SVG-код.
+    """
+    code = (args.get("code") or args.get("svg") or args.get("content") or args.get("source") or "").strip()
+    name = (args.get("name") or args.get("title") or "image").strip()
+    given_prompt = (args.get("prompt") or args.get("description") or args.get("query")
+                    or args.get("text") or "").strip()
+    if not code:
+        if given_prompt:
+            return (
+                "ОШИБКА: svg_create принимает ТОЛЬКО готовый SVG-код, а не описание. "
+                f"Ты передал описание: «{given_prompt[:140]}». "
+                "Сейчас напиши SVG-код сам (полный, от <svg до </svg>) и вызови "
+                'svg_create {"code": "<svg ...>...</svg>", "name": "имя"}. '
+                "generate_image для SVG, иконок, логотипов и векторов НЕ использовать."
+            )
+        return "ОШИБКА: нужен SVG-код в поле code"
+    low = code.lower()
+    if "<svg" not in low or "</svg>" not in low:
+        return ("ОШИБКА: в поле code нет SVG-разметки. Нужен полный код: <svg ...>...</svg>. "
+                "Напиши его сам, описание вместо кода не принимается.")
+
+    GENERATED_DIR.mkdir(exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    safe = re.sub(r"[^\w\-]", "_", name)[:40] or "svg"
+    svg_path = GENERATED_DIR / f"{safe}_{ts}.svg"
+    svg_path.write_text(code, encoding="utf-8")
+
+    png_path = svg_path.with_suffix(".png")
+    converted = False
+    # rsvg-convert рисует градиенты, тени и фильтры корректно (convert — нет)
+    try:
+        subprocess.run(
+            ["rsvg-convert", "-w", "1024", "-h", "1024", "-o", str(png_path), str(svg_path)],
+            check=True, timeout=90, capture_output=True,
+        )
+        converted = png_path.exists() and png_path.stat().st_size > 0
+    except Exception:
+        converted = False
+    if not converted:
+        try:
+            subprocess.run(
+                ["convert", str(svg_path), "-background", "none", str(png_path)],
+                check=True, timeout=90, capture_output=True,
+            )
+            converted = png_path.exists() and png_path.stat().st_size > 0
+        except Exception:
+            converted = False
+
+    alt = re.sub(r"[^\w ,.\-]", "", name)[:60] or "image"
+    if converted:
+        return (
+            "SVG сохранён в галерею.\n\n"
+            f"![{alt}](/generated/{png_path.name})\n\n"
+            f"Исходник: /generated/{svg_path.name}\n"
+            f"Превью: /generated/{png_path.name}"
+        )
+    return (
+        "SVG сохранён (превью не удалось).\n\n"
+        f"![{alt}](/generated/{svg_path.name})\n\n"
+        f"Исходник: /generated/{svg_path.name}"
+    )
+
+
+# ----------------------------------------------------------------------------
+# Реестр инструментов
+# ----------------------------------------------------------------------------
+
+TOOLS: dict[str, dict[str, Any]] = {
+    "shell": {
+        "fn": tool_shell,
+        "description": "Выполнить shell-команду",
+        "args": '{"command": "...", "timeout": 30}',
+    },
+    "read_file": {
+        "fn": tool_read_file,
+        "description": "Прочитать файл",
+        "args": '{"path": "...", "limit": 4000}',
+    },
+    "write_file": {
+        "fn": tool_write_file,
+        "description": "Записать файл",
+        "args": '{"path": "...", "content": "..."}',
+    },
+    "list_dir": {
+        "fn": tool_list_dir,
+        "description": "Список файлов каталога",
+        "args": '{"path": "."}',
+    },
+    "search_text": {
+        "fn": tool_search_text,
+        "description": "Найти текст/regex в файлах",
+        "args": '{"pattern": "...", "path": "."}',
+    },
+    "http_get": {
+        "fn": tool_http_get,
+        "description": "HTTP GET-запрос",
+        "args": '{"url": "...", "limit": 2000}',
+    },
+    "web_fetch": {
+        "fn": tool_web_fetch,
+        "description": "Открыть страницу или файл кода по URL и вернуть текст",
+        "args": '{"url": "https://...", "limit": 8000}',
+    },
+    "crypto_news": {
+        "fn": tool_crypto_news,
+        "description": "Свежие криптоновости из RSS (Cointelegraph, Decrypt, Bitcoin.com)",
+        "args": '{"hours": 24, "limit": 10}',
+    },
+    "news_search": {
+        "fn": tool_news_search,
+        "description": "Поиск новостей по запросу (Google News RSS), фильтр по часам",
+        "args": '{"query": "биткоин", "hours": 24, "limit": 10}',
+    },
+    "chat_history": {
+        "fn": tool_chat_history,
+        "description": "Поиск по сохранённым чатам: о чём говорили раньше (без query — последние сообщения)",
+        "args": '{"query": "о чём речь", "limit": 5}',
+    },
+    "semantic_core": {
+        "fn": tool_semantic_core,
+        "description": "Семантическое ядро: реальные запросы из подсказок Google/Яндекс по теме или проекту",
+        "args": '{"seed": "тема или проект", "lang": "ru", "limit": 40}',
+    },
+    "exa_search": {
+        "fn": tool_exa_search,
+        "description": ("Семантический веб-поиск (Exa): страницы по смыслу + цитаты. "
+                        "Вызывай до ответа, если факт мог измениться после обучения модели"),
+        "args": ('{"query": "что искать (смысл запроса)", "objective": "Goal for this search turn; '
+                 'say which documents should rank first, which should be excluded, and what '
+                 'specific facts or figures to pull from them."}'),
+    },
+    "svg_create": {
+        "fn": tool_svg_create,
+        "description": ("Сохранить готовый SVG-код как изображение и показать в чате. "
+                        "Принимает ТОЛЬКО код в поле code, описание/промпт не принимает"),
+        "args": '{"code": "<svg ...>...</svg>", "name": "иконка или логотип"}',
+    },
+    "btc_price": {
+        "fn": tool_btc_price,
+        "description": "Курс BTC/USDT и суточная динамика",
+        "args": '{}',
+    },
+    "btc_report": {
+        "fn": tool_btc_report,
+        "description": "Полный анализ BTC: цена, индикаторы, 21 сигнал, композит, прогноз, уровни",
+        "args": '{}',
+    },
+    "btc_klines": {
+        "fn": tool_btc_klines,
+        "description": "Свечи BTC (OHLC): interval 1m/5m/15m/1h/4h/1d, limit до 500",
+        "args": '{"interval": "1h", "limit": 24}',
+    },
+    "btc_etf": {
+        "fn": tool_btc_etf,
+        "description": "Потоки средств в BTC-ETF",
+        "args": '{}',
+    },
+    "btc_forecast": {
+        "fn": tool_btc_forecast,
+        "description": "Прогноз и долгосрочные уровни BTC",
+        "args": '{}',
+    },
+    "remember": {
+        "fn": tool_remember,
+        "description": "Сохранить факт в память",
+        "args": '{"text": "..."}',
+    },
+    "recall": {
+        "fn": tool_recall,
+        "description": "Вспомнить факты",
+        "args": '{"query": "слово"}',
+    },
+    "forget": {
+        "fn": tool_forget,
+        "description": "Забыть факты",
+        "args": '{"query": "слово или пусто"}',
+    },
+    "datetime": {
+        "fn": tool_datetime,
+        "description": "Текущие дата и время",
+        "args": '{}',
+    },
+    "calculate": {
+        "fn": tool_calculate,
+        "description": "Вычислить выражение",
+        "args": '{"expression": "2+2*2"}',
+    },
+    "generate_image": {
+        "fn": tool_generate_image,
+        "description": "Сгенерировать изображение по текстовому описанию (ASI1)",
+        "args": '{"prompt": "подробное описание картинки (английский лучше)", "aspect_ratio": "1:1 или 16:9"}',
+    },
+}
+
+
+def run_tool(name: str, args: dict) -> str:
+    """Выполнить инструмент по имени."""
+    if name not in TOOLS:
+        return f"ОШИБКА: неизвестный инструмент «{name}». Доступны: {', '.join(TOOLS)}"
+    try:
+        return str(TOOLS[name]["fn"](args or {}))
+    except Exception as e:
+        return f"ОШИБКА выполнения {name}: {e}"
+
+
+# ----------------------------------------------------------------------------
+# Память (JSON-файл)
+# ----------------------------------------------------------------------------
+
+def _load_memory() -> dict:
+    if MEMORY_FILE.exists():
+        try:
+            return json.loads(MEMORY_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"facts": [], "chat_log": []}
+
+
+def _save_memory(mem: dict) -> None:
+    MEMORY_FILE.write_text(json.dumps(mem, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def append_chat_log(role: str, content: str) -> None:
+    mem = _load_memory()
+    mem["chat_log"].append({"role": role, "content": content,
+                            "time": datetime.now().isoformat(timespec="seconds")})
+    mem["chat_log"] = mem["chat_log"][-200:]
+    _save_memory(mem)
+
+
+def load_chat_log() -> list:
+    return _load_memory()["chat_log"]
