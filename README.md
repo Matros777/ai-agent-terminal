@@ -152,7 +152,7 @@ install.sh / install.ps1
 - [x] Installer scripts (`install.sh`, `install.ps1`)
 - [x] Multi-provider picker with model discovery (Settings)
 - [x] English/Russian UI localization
-- [ ] Real SSE streaming (currently the UI renders a completed response progressively)
+- [x] Real SSE streaming (token stream, tool steps, stop button)
 - [ ] Provider capability flags (`tools`, `vision`, `json`) and per-model profiles
 - [ ] Tool catalog with live self-check status
 

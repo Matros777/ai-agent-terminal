@@ -18,13 +18,14 @@ from pathlib import Path
 from datetime import datetime
 import sys
 
-from agent import run_agent, get_models_list, set_model, get_model
+from agent import run_agent, run_agent_stream, get_models_list, set_model, get_model
 from real_tools import TOOLS, load_chat_log, _load_memory, _save_memory, GENERATED_DIR
 import chats as chat_store
 from domino import DominoGame
 from agent import llm_chat_as
 import auth
 import providers
+import settings
 
 SESSION_COOKIE = "ai_session"
 
@@ -395,6 +396,9 @@ class Handler(SimpleHTTPRequestHandler):
             auth.revoke(self._cookie(SESSION_COOKIE))
             return self._json_cookie({"ok": True}, clear=True)
 
+        if self.path == "/api/settings":
+            return self._json(settings.save(self._body()))
+
         if self.path.startswith("/api/providers/"):
             data = self._body()
             action = self.path.split("/api/providers/", 1)[1].strip("/")
@@ -508,6 +512,39 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"ok": False, "error": "Нужен id"}, 400)
             return self._json({"ok": chat_store.delete_message(mid)})
 
+        if self.path == "/api/agent/stream":
+            data = self._body()
+            msg = (data.get("message") or "").strip()
+            if not msg:
+                return self._json({"error": "empty message"}, 400)
+            chat_id = (data.get("chat_id") or "").strip()
+            if not chat_id:
+                chat_id = chat_store.new_chat()["id"]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+
+            def sse(obj):
+                try:
+                    self.wfile.write(("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+                    self.wfile.flush()
+                except Exception:
+                    pass
+
+            try:
+                user_mid = chat_store.add_message(chat_id, "user", msg)
+                sse({"type": "start", "chat_id": chat_id, "user_mid": user_mid})
+                result = run_agent_stream(msg, sse)
+                final = _autosave_svg(result.get("final") or "")
+                result["final"] = final
+                asst_mid = chat_store.add_message(chat_id, "assistant", final)
+                sse({"type": "done", "chat_id": chat_id, "assistant_mid": asst_mid, "final": final})
+            except Exception as e:
+                sse({"type": "error", "message": str(e)})
+            return
+
         if self.path == "/api/agent":
             data = self._body()
             msg = (data.get("message") or "").strip()
@@ -560,6 +597,9 @@ class Handler(SimpleHTTPRequestHandler):
                 "pin_set": auth.pin_is_set(),
                 "expires": (s or {}).get("expires"),
             })
+
+        if _path == "/api/settings":
+            return self._json(settings.load())
 
         if _path == "/api/providers":
             return self._json({"providers": providers.list_providers()})

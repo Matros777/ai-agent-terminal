@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""settings.py — пользовательские настройки агента (data/settings.json)."""
+import json
+import os
+from pathlib import Path
+
+BASE = Path(__file__).parent.resolve()
+DATA = BASE / "data"
+DATA.mkdir(exist_ok=True)
+PATH = DATA / "settings.json"
+
+DEFAULTS = {
+    "prompt_extra": "",
+    "steps_limit": 10,
+    "max_tokens": 0,     # 0 = по умолчанию провайдера
+    "timeout": 180,
+    "tools_disabled": [],
+}
+
+
+def load() -> dict:
+    out = dict(DEFAULTS)
+    if PATH.exists():
+        try:
+            data = json.loads(PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                for k in DEFAULTS:
+                    if k in data:
+                        out[k] = data[k]
+        except Exception:
+            pass
+    return out
+
+
+def save(patch: dict) -> dict:
+    cur = load()
+    if "prompt_extra" in patch:
+        cur["prompt_extra"] = str(patch.get("prompt_extra") or "")[:4000]
+    if "steps_limit" in patch:
+        try:
+            cur["steps_limit"] = max(1, min(30, int(patch["steps_limit"])))
+        except Exception:
+            pass
+    if "max_tokens" in patch:
+        try:
+            cur["max_tokens"] = max(0, min(32000, int(patch["max_tokens"])))
+        except Exception:
+            pass
+    if "timeout" in patch:
+        try:
+            cur["timeout"] = max(10, min(600, int(patch["timeout"])))
+        except Exception:
+            pass
+    if "tools_disabled" in patch and isinstance(patch["tools_disabled"], list):
+        cur["tools_disabled"] = [str(x) for x in patch["tools_disabled"]][:200]
+    tmp = PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(PATH)
+    return cur

@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261214m">
+<link rel="stylesheet" href="css/style.css?v=20261214p">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -213,7 +213,16 @@ const I18N = {
     "settings.use": "Use",
     "settings.remove": "Remove",
     "settings.useFail": "Could not switch model",
-    "settings.inUse": "Current model: {m}"
+    "settings.inUse": "Current model: {m}",
+    "settings.general": "General",
+    "settings.tools": "Tools",
+    "settings.promptExtra": "Extra instructions",
+    "settings.promptExtraPh": "e.g. answer briefly, use Russian",
+    "settings.stepsLimit": "Max tool steps",
+    "settings.timeout": "Model timeout, sec",
+    "settings.maxTokens": "Max tokens (0 = default)",
+    "settings.toolsHint": "Uncheck a tool to hide it from the model and block its calls.",
+    "settings.noTools": "No tools available"
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -284,7 +293,16 @@ const I18N = {
     "settings.use": "Использовать",
     "settings.remove": "Убрать",
     "settings.useFail": "Не удалось переключить модель",
-    "settings.inUse": "Текущая модель: {m}"
+    "settings.inUse": "Текущая модель: {m}",
+    "settings.general": "Общие",
+    "settings.tools": "Инструменты",
+    "settings.promptExtra": "Доп. инструкции",
+    "settings.promptExtraPh": "напр.: отвечай кратко, пиши по-русски",
+    "settings.stepsLimit": "Лимит шагов инструментов",
+    "settings.timeout": "Таймаут модели, сек",
+    "settings.maxTokens": "Макс. токенов (0 = по умолчанию)",
+    "settings.toolsHint": "Сними галочку — инструмент скрыт от модели и его вызовы блокируются.",
+    "settings.noTools": "Инструменты недоступны"
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -612,47 +630,97 @@ async function submit(){
  input.value='';input.style.height='auto';
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');msgCount++;typing(true);setBusy(true);
  currentController = new AbortController();
+ const ctrl = currentController;
+ let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false;
+
+ function ensureBot(){
+   if(botMsg) return;
+   typing(false);
+   botMsg = bubble('bot','bot-who',t('who.agent'),'',true,null,'who.agent');
+   const b = botMsg.querySelector('.bubble');
+   b.innerHTML = '<div class="tool-flow"></div><div class="answer"></div>';
+   flowEl = b.querySelector('.tool-flow');
+   answerEl = b.querySelector('.answer');
+ }
+ function paint(text){
+   rafText = text || '';
+   if(rafOn) return;
+   rafOn = true;
+   requestAnimationFrame(function(){
+     rafOn = false;
+     if(!answerEl || paintDone) return;
+     answerEl.innerHTML = renderMarkdown(rafText) + '<span class="stream-caret"></span>';
+     chat.scrollTop = chat.scrollHeight;
+   });
+ }
+ function finalRender(text){
+   paintDone = true;
+   if(!answerEl) return;
+   answerEl.innerHTML = renderMarkdown(text || '');
+   try { answerEl.querySelectorAll('pre code').forEach(function(block){ hljs.highlightElement(block); }); } catch(e){}
+ }
 
  try{
-  const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,chat_id:currentChatId}),signal:currentController.signal});
-  const d=await r.json();typing(false);
-  if(d.chat_id){ currentChatId = d.chat_id; }
-  if(d.message_ids && d.message_ids.user){ um.dataset.mid = d.message_ids.user; }
-  if(d.error){const m=bubble('bot','bot-who',t('who.agent'),'⚠ SYSTEM ERROR: '+d.error,false,null,'who.agent');m.querySelector('.bubble').classList.add('err-b');}
-  else{
-   const m=bubble('bot','bot-who',t('who.agent'),'',true,null,'who.agent');const b=m.querySelector('.bubble');
-   b.innerHTML='<div class="tool-flow"></div><div class="answer"></div>';
-   const flow=b.querySelector('.tool-flow');
-   const answer=b.querySelector('.answer');
-   const steps=d.steps||[];
-   stepCount+=steps.length;
-   for(const s of steps){
-     const dots=makeDots(); b.insertBefore(dots, flow.nextSibling);
-     await sleep(520); dots.remove();
-     flow.appendChild(toolChip(s));
-     chat.scrollTop=chat.scrollHeight;
-     await sleep(260);
-   }
-   if(steps.length){
-     const dots=makeDots(); b.insertBefore(dots, flow.nextSibling);
-     await sleep(480); dots.remove();
-   }
-   await streamText(m,answer,d.final||'',()=>{
-     // Финальный перерендер гарантирует картинки даже если стриминг их съел
-     answer.innerHTML=renderMarkdown(d.final||'');
-     answer.querySelectorAll('pre code').forEach(block=>hljs.highlightElement(block));
-     // Подводим начало сообщения к верху после вставки картинки
-     const top = m.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
-     chat.scrollTop = top - 4;
-   });
-   msgCount++;
-   if(d.message_ids && d.message_ids.assistant){ m.dataset.mid = d.message_ids.assistant; }
-   loadChats();
+  const r = await fetch('/api/agent/stream', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({message:text, chat_id:currentChatId}),
+    signal: ctrl.signal
+  });
+  if(!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while(true){
+    const step = await reader.read();
+    if(step.done) break;
+    buf += dec.decode(step.value, {stream:true});
+    let idx;
+    while((idx = buf.indexOf('\n\n')) >= 0){
+      const raw = buf.slice(0, idx); buf = buf.slice(idx + 2);
+      const line = raw.split('\n').find(function(l){ return l.indexOf('data:') === 0; });
+      if(!line) continue;
+      let ev;
+      try { ev = JSON.parse(line.slice(5).trim()); } catch(e){ continue; }
+      if(ev.type === 'start'){
+        if(ev.chat_id) currentChatId = ev.chat_id;
+        if(ev.user_mid) um.dataset.mid = ev.user_mid;
+      } else if(ev.type === 'step'){
+        ensureBot();
+        if(answerEl) answerEl.innerHTML = '';
+        if(flowEl && ev.step) flowEl.appendChild(toolChip(ev.step));
+        stepCount++;
+        chat.scrollTop = chat.scrollHeight;
+      } else if(ev.type === 'text'){
+        ensureBot();
+        paint(ev.text || '');
+      } else if(ev.type === 'final'){
+        ensureBot();
+        finalText = ev.text || '';
+        gotFinal = true;
+      } else if(ev.type === 'error'){
+        ensureBot();
+        finalText = '⚠ SYSTEM ERROR: ' + (ev.message || '');
+        gotFinal = true;
+      } else if(ev.type === 'done'){
+        if(ev.chat_id) currentChatId = ev.chat_id;
+        if(ev.assistant_mid && botMsg) botMsg.dataset.mid = ev.assistant_mid;
+        if(ev.final) { finalText = ev.final; gotFinal = true; }
+      }
+    }
   }
+  typing(false);
+  if(botMsg){
+    finalRender(finalText || (gotFinal ? '' : ''));
+    msgCount++;
+    const top = botMsg.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
+    if(finalText && finalText.length < 400) chat.scrollTop = top - 4;
+  }
+  loadChats();
  }catch(e){
     typing(false);
     if(e && e.name==='AbortError'){
-      // остановлено пользователем — stopRequest уже сказал «Запрос остановлен»
+      // остановлено пользователем — stopRequest уже показал сообщение
     }else{
       const m=bubble('bot','bot-who',t('who.agent'),'⚠ CONNECTION LOST: '+e,false,null,'who.agent');
       m.querySelector('.bubble').classList.add('err-b');
@@ -661,6 +729,7 @@ async function submit(){
  currentController=null;setBusy(false);
  stats();input.focus();
 }
+
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
 input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,92)+'px';});
 
@@ -1109,11 +1178,14 @@ function setStatus(text, kind){
 
 function setTab(name){
   setTabName = name;
-  const p = document.getElementById('stTabProviders');
-  const m = document.getElementById('stTabModels');
-  if(p) p.classList.toggle('active', name === 'providers');
-  if(m) m.classList.toggle('active', name === 'models');
-  if(name === 'models') renderModels(); else renderProviders();
+  ['providers','models','general','tools'].forEach(function(k){
+    const el = document.getElementById('stTab' + k.charAt(0).toUpperCase() + k.slice(1));
+    if(el) el.classList.toggle('active', name === k);
+  });
+  if(name === 'models') renderModels();
+  else if(name === 'general') renderGeneral();
+  else if(name === 'tools') renderTools();
+  else renderProviders();
 }
 
 const PRESETS = {
@@ -1300,6 +1372,78 @@ async function removeModel(id, modelEnc){
   }catch(e){ setStatus('' + e, 'err'); }
 }
 
+
+async function renderGeneral(){
+  const body = document.getElementById('setBody');
+  body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
+  let cfg = {};
+  try { cfg = await (await fetch('/api/settings')).json(); } catch(e){}
+  body.innerHTML = '<div class="set-form">'
+    + '<div class="set-row"><label>' + t('settings.promptExtra') + '</label>'
+    + '<textarea id="sgPrompt" rows="4" placeholder="' + t('settings.promptExtraPh') + '"></textarea></div>'
+    + '<div class="set-grid">'
+    + '<div class="set-row"><label>' + t('settings.stepsLimit') + '</label>'
+    + '<input id="sgSteps" type="number" min="1" max="30" value="' + (cfg.steps_limit || 10) + '"></div>'
+    + '<div class="set-row"><label>' + t('settings.timeout') + '</label>'
+    + '<input id="sgTimeout" type="number" min="10" max="600" value="' + (cfg.timeout || 180) + '"></div>'
+    + '<div class="set-row"><label>' + t('settings.maxTokens') + '</label>'
+    + '<input id="sgMaxTokens" type="number" min="0" max="32000" value="' + (cfg.max_tokens || 0) + '"></div>'
+    + '</div>'
+    + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
+    + '<div class="set-status" id="setStatus"></div></div>';
+}
+
+async function saveGeneral(){
+  const payload = {
+    prompt_extra: (document.getElementById('sgPrompt') || {}).value || '',
+    steps_limit: parseInt((document.getElementById('sgSteps') || {}).value || '10', 10),
+    timeout: parseInt((document.getElementById('sgTimeout') || {}).value || '180', 10),
+    max_tokens: parseInt((document.getElementById('sgMaxTokens') || {}).value || '0', 10)
+  };
+  setStatus(t('settings.saving'));
+  try{
+    const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json();
+    if(r.ok) setStatus(t('settings.saved'), 'ok'); else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+let toolsCache = [];
+async function renderTools(){
+  const body = document.getElementById('setBody');
+  body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
+  let tools = {}, cfg = {};
+  try { tools = await (await fetch('/api/tools')).json(); } catch(e){}
+  try { cfg = await (await fetch('/api/settings')).json(); } catch(e){}
+  const disabled = new Set(cfg.tools_disabled || []);
+  toolsCache = Object.keys(tools).sort();
+  if(!toolsCache.length){ body.innerHTML = '<div class="mem-empty">' + t('settings.noTools') + '</div>'; return; }
+  let html = '<div class="set-hint">' + t('settings.toolsHint') + '</div><div class="set-models">';
+  toolsCache.forEach(function(name){
+    const on = !disabled.has(name);
+    html += '<label class="set-tool"><input type="checkbox" data-tool="' + escapeHtml(name) + '"' + (on ? ' checked' : '') + '>'
+      + '<span class="set-tool-name">' + escapeHtml(name) + '</span>'
+      + '<span class="set-dim">' + escapeHtml((tools[name] && tools[name].description) || '') + '</span></label>';
+  });
+  html += '</div><div class="set-actions" style="margin-top:12px">'
+    + '<button class="set-btn primary" onclick="saveTools()">' + t('settings.save') + '</button></div>'
+    + '<div class="set-status" id="setStatus"></div>';
+  body.innerHTML = html;
+}
+
+async function saveTools(){
+  const disabled = [];
+  document.querySelectorAll('#setBody input[data-tool]').forEach(function(cb){
+    if(!cb.checked) disabled.push(cb.getAttribute('data-tool'));
+  });
+  setStatus(t('settings.saving'));
+  try{
+    const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({tools_disabled: disabled})});
+    if(r.ok) setStatus(t('settings.saved'), 'ok'); else setStatus('error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
 /* init language (EN by default) */
 try{ applyI18n(); }catch(e){}
 </script>
@@ -1316,6 +1460,8 @@ try{ applyI18n(); }catch(e){}
       <div class="modal-tabs">
         <button class="mt active" id="stTabProviders" onclick="setTab('providers')" data-i18n="settings.providers">Providers</button>
         <button class="mt" id="stTabModels" onclick="setTab('models')" data-i18n="settings.models">Models</button>
+        <button class="mt" id="stTabGeneral" onclick="setTab('general')" data-i18n="settings.general">General</button>
+        <button class="mt" id="stTabTools" onclick="setTab('tools')" data-i18n="settings.tools">Tools</button>
       </div>
       <div class="modal-body" id="setBody"></div>
     </div>

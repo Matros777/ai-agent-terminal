@@ -20,6 +20,7 @@ import urllib.error
 from real_tools import TOOLS, run_tool, append_chat_log, load_chat_log
 from planner import plan_and_execute
 import providers
+import settings
 
 
 def _load_dotenv():
@@ -279,12 +280,15 @@ TOOL_HINT = None  # заполняется при первом вызове
 
 
 def _system_prompt() -> str:
-    global TOOL_HINT
-    if TOOL_HINT is None:
-        TOOL_HINT = "\n".join(
-            f'- {n}: {s["description"]} | args: {s["args"]}' for n, s in TOOLS.items()
-        )
-    return SYSTEM_PROMPT + TOOL_HINT
+    cfg = settings.load()
+    disabled = set(cfg.get("tools_disabled") or [])
+    hint = "\n".join(
+        f'- {n}: {s["description"]} | args: {s["args"]}'
+        for n, s in TOOLS.items() if n not in disabled
+    )
+    extra = (cfg.get("prompt_extra") or "").strip()
+    tail = ("\n\n=== ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ ПОЛЬЗОВАТЕЛЯ ===\n" + extra) if extra else ""
+    return SYSTEM_PROMPT + hint + tail
 
 
 OVERLOAD_HTTP = {429, 500, 502, 503, 504}
@@ -376,6 +380,107 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
                 continue
             raise LLMCallError(None, f"{type(e).__name__}: {e}", retryable=True)
     raise last or LLMCallError(None, "неизвестная ошибка", retryable=True)
+
+
+
+
+def _llm_chat_stream(messages, timeout: int = 180, model: str = None):
+    """Генератор кусков текста потока. При невозможности стрима — обычный вызов."""
+    model_id = model or get_model()
+    cfg = _provider_config(model_id)
+    url = cfg["baseUrl"] + "/chat/completions"
+    headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
+    if cfg["apiKey"]:
+        headers["Authorization"] = f"Bearer {cfg['apiKey']}"
+    _mt = int(settings.load().get("max_tokens") or 0)
+    payload = {
+        "model": cfg.get("model") or model_id,
+        "messages": messages,
+        "temperature": 0.2,
+        "max_tokens": _mt if _mt > 0 else cfg["maxTokens"],
+        "stream": True,
+    }
+    payload.update(cfg["extraBody"])
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                 headers=headers, method="POST")
+    try:
+        resp = urllib.request.urlopen(req, timeout=timeout)
+    except Exception:
+        text = _llm_chat(messages, timeout=timeout, model=model_id)
+        yield text
+        return
+    try:
+        buf = b""
+        while True:
+            chunk = resp.read(512)
+            if not chunk:
+                break
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                line = line.strip()
+                if not line.startswith(b"data:"):
+                    continue
+                data = line[5:].strip()
+                if data == b"[DONE]":
+                    return
+                try:
+                    j = json.loads(data.decode("utf-8", "replace"))
+                    delta = (j.get("choices") or [{}])[0].get("delta") or {}
+                    txt = delta.get("content") or ""
+                    if txt:
+                        yield txt
+                except Exception:
+                    continue
+    finally:
+        try:
+            resp.close()
+        except Exception:
+            pass
+
+
+def _partial_final(raw: str):
+    """Частичный текст строки "final" из ещё не дописанного JSON (или None)."""
+    if not raw:
+        return None
+    i = raw.find('"final"')
+    if i < 0:
+        return None
+    j = raw.find('"', i + 7)
+    if j < 0:
+        return None
+    out = []
+    k = j + 1
+    esc = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\", "/": "/"}
+    while k < len(raw):
+        ch = raw[k]
+        if ch == "\\":
+            if k + 1 >= len(raw):
+                break
+            out.append(esc.get(raw[k + 1], raw[k + 1]))
+            k += 2
+            continue
+        if ch == '"':
+            return "".join(out)
+        out.append(ch)
+        k += 1
+    return "".join(out)
+
+
+def run_agent_stream(user_message: str, emit, log=print) -> dict:
+    """Как run_agent, но с событиями: step / text / final."""
+    if not (ASI1_API_KEY or FARM_API_KEY):
+        result = plan_and_execute(user_message, log)
+        emit({"type": "final", "text": result.get("final") or ""})
+        return result
+    try:
+        result = _run_llm_cycle(user_message, log, emit=emit)
+    except Exception as e:
+        log(f"  ⚠ stream LLM error: {e}")
+        result = plan_and_execute(user_message, log)
+        result["final"] = "⚠ LLM недоступен, отвечаю встроенным планировщиком.\n\n" + result["final"]
+        emit({"type": "final", "text": result["final"]})
+    return result
 
 
 def _llm_chat_safe(messages, log=print, timeout: int = 180):
@@ -487,7 +592,7 @@ def _needs_tool(text: str) -> bool:
     return bool(_TOOL_TOPIC_RE.search(text or ""))
 
 
-def _run_llm_cycle(user_message: str, log=print) -> dict:
+def _run_llm_cycle(user_message: str, log=print, emit=None) -> dict:
     messages = [
         {"role": "system", "content": _system_prompt()},
         *[{"role": m["role"], "content": m["content"]} for m in load_chat_log()[-4:]],
@@ -497,9 +602,23 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
     nudged = False
     fallback_note = None
     seen = {}
-    for step_i in range(1, 11):
+    _steps = int(settings.load().get('steps_limit') or 10)
+    for step_i in range(1, _steps + 1):
         try:
-            raw, used_model, fell_back = _llm_chat_safe(messages, log)
+            if emit is not None:
+                raw = ""
+                for _chunk in _llm_chat_stream(messages):
+                    raw += _chunk
+                    _stripped = raw.lstrip()
+                    if _stripped.startswith("{"):
+                        _pf = _partial_final(raw)
+                        if _pf is not None:
+                            emit({"type": "text", "text": _pf})
+                    else:
+                        emit({"type": "text", "text": raw})
+                used_model, fell_back = get_model(), False
+            else:
+                raw, used_model, fell_back = _llm_chat_safe(messages, log)
             if fell_back and not fallback_note:
                 fallback_note = (f"_{_model_name(get_model())} был перегружен — "
                                  f"ответ получен от {_model_name(used_model)}._")
@@ -512,11 +631,16 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
             else:
                 msg = (f"⚠ LLM API недоступен (HTTP {e.code}). Ответ модели не получен. "
                        "Попробуй другую модель из селектора или повтори позже.")
-            return {"steps": steps, "final": f"{msg}\n\nДетали: {e.body[:200]}"}
+            _fin = f"{msg}\n\nДетали: {e.body[:200]}"
+            if emit is not None:
+                emit({"type": "final", "text": _fin})
+            return {"steps": steps, "final": _fin}
         except Exception as e:
             log(f"  ❌ Сеть: {e}")
-            return {"steps": steps,
-                    "final": f"⚠ Не удалось связаться с LLM API ({get_model()}): {e}\nПовтори позже."}
+            _fin = f"⚠ Не удалось связаться с LLM API ({get_model()}): {e}\nПовтори позже."
+            if emit is not None:
+                emit({"type": "final", "text": _fin})
+            return {"steps": steps, "final": _fin}
         try:
             decision = _parse_json(raw)
         except json.JSONDecodeError:
@@ -562,8 +686,13 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
                 "и честно укажи, что данных не хватает."})
             continue
 
-        result = run_tool(tool, args)
+        if tool in set(settings.load().get("tools_disabled") or []):
+            result = f"ОШИБКА: инструмент {tool} отключён в настройках"
+        else:
+            result = run_tool(tool, args)
         steps.append({"tool": tool, "args": args, "result": result})
+        if emit is not None:
+            emit({"type": "step", "step": {"tool": tool, "args": args, "result": result}})
         log(f"     ↳ {result[:150]}")
         messages.append({"role": "assistant", "content": raw})
         hint = json.dumps({"final": "..."}, ensure_ascii=False)
@@ -590,6 +719,8 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
     result_final = final or "Лимит шагов (10) исчерпан."
     if fallback_note:
         result_final = fallback_note + "\n\n" + result_final
+    if emit is not None:
+        emit({"type": "final", "text": result_final})
     return {"steps": steps, "final": result_final}
 
 

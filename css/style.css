@@ -6,8 +6,8 @@
   --bg: #050505;
   --bg-card: #0a0a0a;
   --bg-card-hover: #121212;
-  --text-primary: #cdbba4;
-  --text-secondary: #9d8e7b;
+  --text-primary: #ffffff;
+  --text-secondary: #a0a0a0;
   --text-muted: #444444;
 
   --neon-pink: #ff00ff;
@@ -434,11 +434,8 @@ body::before {
 .msg .bubble {
   padding: 13px 16px;
   border-radius: var(--radius);
-  line-height: 1.66;
-  font-size: 15.5px;
-  color: #efdfc6;
-  font-weight: 500;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  line-height: 1.55;
+  font-size: 14.5px;
   white-space: pre-wrap;
   word-wrap: break-word;
 }
@@ -1032,16 +1029,16 @@ pre.code-live {
 .chat-item:hover { background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.35); }
 .chat-item.active { background: rgba(34, 211, 238, 0.14); border-color: var(--neon-blue); box-shadow: 0 0 14px rgba(34, 211, 238, 0.25); }
 .ci-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.ci-body b { font-size: 12px; color: #ecdbc3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ci-body span { font-size: 10px; color: #9d8e7b; font-family: 'Share Tech Mono', monospace; }
+.ci-body b { font-size: 12px; color: #e3f6ff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-body span { font-size: 10px; color: #6f8ba0; font-family: 'Share Tech Mono', monospace; }
 .ci-del {
   flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; cursor: pointer;
-  background: transparent; border: 1px solid transparent; color: #a3917c; font-size: 11px;
+  background: transparent; border: 1px solid transparent; color: #7c93a6; font-size: 11px;
   opacity: 0; transition: .15s;
 }
 .chat-item:hover .ci-del { opacity: 1; }
 .ci-del:hover { color: #ff8aa6; border-color: rgba(236, 72, 153, 0.5); background: rgba(236, 72, 153, 0.12); }
-.chat-empty { font-size: 11px; color: #8d7d6a; font-family: 'Share Tech Mono', monospace; padding: 4px 2px; }
+.chat-empty { font-size: 11px; color: #62798c; font-family: 'Share Tech Mono', monospace; padding: 4px 2px; }
 .chat-results { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
 .chat-res {
   padding: 6px 9px; border-radius: 7px; cursor: pointer;
@@ -1559,4 +1556,27 @@ pre.code-live {
   .gear { width: 34px; height: 34px; font-size: 15px; }
   .set-item { flex-direction: column; align-items: flex-start; }
   .set-item-acts { width: 100%; }
+}
+
+/* === SETTINGS: general / tools tabs === */
+.set-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.set-row textarea {
+  padding: 9px 11px; border-radius: 8px; outline: none; resize: vertical;
+  background: rgba(2, 6, 14, 0.7); color: #efdfc6;
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  font-family: 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.5;
+}
+.set-row textarea:focus { border-color: rgba(34,211,238,.6); box-shadow: 0 0 12px rgba(34,211,238,.15); }
+.set-hint { font-size: 12px; color: #9d8e7b; margin-bottom: 10px; }
+.set-tool {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px; border-radius: 8px; cursor: pointer;
+  background: rgba(255,255,255,.02); border: 1px solid rgba(34,211,238,.10);
+  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #efdfc6;
+}
+.set-tool input { accent-color: #22d3ee; width: 14px; height: 14px; flex: 0 0 14px; }
+.set-tool-name { color: #ecdbc3; flex: 0 0 auto; }
+.set-tool .set-dim { flex: 1; text-align: right; }
+@media (max-width: 860px) {
+  .set-grid { grid-template-columns: 1fr; }
 }
