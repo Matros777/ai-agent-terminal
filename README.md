@@ -23,7 +23,7 @@ your model provider key.
 
 ## Screenshots
 
-![Interface](assets/ai-agent-16x9.png)
+![Interface]()
 
 ## Tools
 
