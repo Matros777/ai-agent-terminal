@@ -28,7 +28,7 @@
 | Веб | `web_fetch`, `http_get`, `news_search`, `crypto_news`, `exa_search` |
 | Крипта | `btc_price`, `btc_report`, `btc_klines`, `btc_etf`, `btc_forecast` |
 | SEO | `semantic_core` (подсказки Google/Яндекс), `exa_search` |
-| Медиа | `generate_image`, `svg_create` (код → SVG → PNG-превью) |
+| Медиа | `generate_image` (SVG пишется кодом в чате и сохраняется автоматически) |
 | Файлы | `read_file`, `write_file`, `list_dir`, `search_text`, `shell` |
 | Состояние | `remember`, `recall`, `forget`, `chat_history` |
 | Прочее | `datetime`, `calculate` |

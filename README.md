@@ -40,7 +40,7 @@ The agent runs shell and file operations in `/app/workspace` (Docker volume `aat
 | Web | `web_fetch`, `http_get`, `news_search`, `crypto_news`, `exa_search` |
 | Crypto | `btc_price`, `btc_report`, `btc_klines`, `btc_etf`, `btc_forecast` |
 | SEO | `semantic_core` (Google/Yandex suggest), `exa_search` |
-| Media | `generate_image`, `svg_create` (code → SVG → PNG preview) |
+| Media | `generate_image` (SVG is written as code in chat and saved automatically) |
 | Local files | `read_file`, `write_file`, `list_dir`, `search_text`, `shell` |
 | Agent state | `remember`, `recall`, `forget`, `chat_history` |
 | Utility | `datetime`, `calculate`, `tunnel` (public SSH tunnel to a local port) |
