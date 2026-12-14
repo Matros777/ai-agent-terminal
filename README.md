@@ -7,7 +7,7 @@ and a ready toolset — web search, crypto analytics, SEO research, SVG/image ge
 No accounts, no telemetry, no vendor lock-in: any OpenAI-compatible provider works, including local
 models via Ollama, LM Studio or vLLM.
 
-![AI Agent Terminal](assets/ui.png)
+![AI Agent Terminal](assets/ai-agent-16x9.png)
 
 ## Why
 
