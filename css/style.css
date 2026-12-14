@@ -1913,3 +1913,14 @@ pre.code-live {
   .fv-box { width: 100%; height: 86vh; }
   .fv-body { font-size: 11.5px; }
 }
+
+
+/* === ATTACH: inline status (no alert dialogs), bigger delete target === */
+.attach-status {
+  font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #8fd9ea;
+  padding: 0 2px 2px;
+}
+.attach-status[hidden] { display: none; }
+.attach-status.err { color: #ff8b8b; }
+.am-del { margin-left: 4px; padding: 4px 6px; min-width: 28px; min-height: 28px; }
+.am-act { padding: 4px 6px; min-width: 28px; min-height: 28px; }

@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215p">
+<link rel="stylesheet" href="css/style.css?v=20261215q">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -129,6 +129,7 @@
       <div class="composer">
         <div class="box" id="composerBox">
           <div class="attach-chips" id="attachChips" hidden></div>
+          <div class="attach-status" id="attachStatus" hidden></div>
           <textarea id="input" rows="2" placeholder="Give the agent a task... (markdown code supported)" data-i18n-ph="input.ph" autofocus></textarea>
           <div class="box-foot">
             <button class="attach-btn" id="attachBtn" type="button" title="Attach files" data-i18n-title="attach.title" onclick="toggleAttachMenu(event)">+</button>
@@ -148,7 +149,7 @@
   </div>
 
   <input type="file" id="fileInput" multiple hidden>
-  <input type="file" id="imageInput" accept="image/*" multiple hidden>
+  <input type="file" id="imageInput" multiple hidden>
 
 <script>
 const chat=document.getElementById('chat'),input=document.getElementById('input'),send=document.getElementById('send');
@@ -198,6 +199,8 @@ const I18N = {
     "attach.delete": "Delete",
     "attach.confirmDel": "Delete \"{name}\"?",
     "attach.uploadFail": "Upload failed:",
+    "attach.uploading": "Uploading",
+    "attach.tooBig": "File is too large (max 30 MB):",
     "msg.withAttach": "Analyze the attachment",
     "memory.loading": "Loading…",
     "memory.empty": "Memory is empty",
@@ -334,6 +337,8 @@ const I18N = {
     "attach.delete": "Удалить",
     "attach.confirmDel": "Удалить «{name}»?",
     "attach.uploadFail": "Ошибка загрузки:",
+    "attach.uploading": "Загрузка",
+    "attach.tooBig": "Файл слишком большой (макс. 30 МБ):",
     "msg.withAttach": "Проанализируй вложение",
     "memory.loading": "Загрузка…",
     "memory.empty": "Память пуста",
@@ -955,11 +960,24 @@ function pickFiles(id, attachToChat){
   if(el){ el.value = ''; el.click(); }
 }
 
+let attachStatusTimer = null;
+function setAttachStatus(text, isErr){
+  const el = document.getElementById('attachStatus');
+  if(!el) return;
+  if(attachStatusTimer){ clearTimeout(attachStatusTimer); attachStatusTimer = null; }
+  if(!text){ el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false;
+  el.textContent = text;
+  el.classList.toggle('err', !!isErr);
+  attachStatusTimer = setTimeout(function(){ el.hidden = true; el.textContent = ''; }, isErr ? 6000 : 2500);
+}
+
 async function uploadFiles(fileList, attachToChat){
   const files = Array.from(fileList || []);
   if(!files.length) return;
+  let lastFile = null;
   for(const f of files){
-    if(f.size > 30 * 1024 * 1024){ alert('Max file size is 30 MB: ' + (f.name || 'file')); continue; }
+    if(f.size > 30 * 1024 * 1024){ setAttachStatus(t('attach.tooBig') + ' ' + (f.name || 'file'), true); continue; }
     let name = f.name || '';
     if(!name && f.type && f.type.indexOf('image/') === 0){
       const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
@@ -967,15 +985,21 @@ async function uploadFiles(fileList, attachToChat){
     }
     if(!name) name = 'file_' + Date.now();
     try{
+      setAttachStatus(t('attach.uploading') + ': ' + name);
       const data = await dataUrlToFile(f);
       const r = await fetch('/api/files/upload', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name: name, data: data})
       });
       const d = await r.json();
-      if(!d.ok){ alert(t('attach.uploadFail') + ' ' + (d.error || '')); continue; }
+      if(!d.ok){ setAttachStatus(t('attach.uploadFail') + ' ' + (d.error || ''), true); continue; }
+      lastFile = d.file;
       if(attachToChat !== false) addAttachment(d.file);
-    }catch(e){ alert(t('attach.uploadFail') + ' ' + e); }
+    }catch(e){ setAttachStatus(t('attach.uploadFail') + ' ' + e, true); }
+  }
+  if(lastFile && attachToChat !== false){
+    setAttachStatus('');
+    closeAttachMenu();
   }
   await loadAttachList(attachDir);
   if(memCurrent === 'files') await loadMemFiles(memFilesDir);
@@ -1081,7 +1105,7 @@ function attachUp(){ attachDir = attachDir.split('/').slice(0, -1).join('/'); lo
 
 function fileAttachClick(path){
   const f = attachEntries.find(function(x){ return x.path === path; });
-  if(f) addAttachment(f);
+  if(f){ addAttachment(f); closeAttachMenu(); }
 }
 
 function attachToChatFromMenu(){
@@ -1089,16 +1113,14 @@ function attachToChatFromMenu(){
 }
 
 async function fileDelete(path){
-  const name = (path || '').split('/').pop();
-  if(!confirm(t('attach.confirmDel', {name: name}))) return;
   try{
     const r = await fetch('/api/files/delete', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({path: path})
     });
     const d = await r.json();
-    if(!d.ok){ alert(d.error || 'error'); return; }
-  }catch(e){ alert(String(e)); return; }
+    if(!d.ok){ setAttachStatus(d.error || 'error', true); return; }
+  }catch(e){ setAttachStatus(String(e), true); return; }
   pendingAttachments = pendingAttachments.filter(function(a){ return a.path !== path; });
   renderAttachChips();
   await loadAttachList(attachDir);
