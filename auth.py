@@ -53,7 +53,7 @@ AUTH_FROM = os.environ.get("AUTH_FROM") or "AI Agent <onboarding@resend.dev>"
 SITE_URL = os.environ.get("SITE_URL") or "https://aiagent.servebeer.com"
 
 
-def _setting(name: str) -> str:
+def _cfg_setting(name: str) -> str:
     try:
         import settings as _st
         return (_st.load().get(name) or "").strip()
@@ -62,11 +62,11 @@ def _setting(name: str) -> str:
 
 
 def cfg_email() -> str:
-    return (os.environ.get("AUTH_EMAIL") or _setting("auth_email") or "").strip().lower()
+    return (os.environ.get("AUTH_EMAIL") or _cfg_setting("auth_email") or "").strip().lower()
 
 
 def cfg_resend_key() -> str:
-    return (os.environ.get("RESEND_API_KEY") or _setting("resend_api_key") or "").strip()
+    return (os.environ.get("RESEND_API_KEY") or _cfg_setting("resend_api_key") or "").strip()
 
 
 def _conn():

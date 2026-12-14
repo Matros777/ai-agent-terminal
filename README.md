@@ -126,8 +126,13 @@ See [`.env.example`](.env.example). Every key is optional except your provider k
 
 - `shell`, `read_file`, `write_file` operate **inside the process sandbox** (a container is
   recommended). Do not expose an instance with these tools to untrusted users.
-- The web UI supports optional email OTP + PIN with rate limits, IP blocking and HttpOnly
-  session cookies — intended for single-owner instances.
+- Login is **optional** and off by default: it turns on only when an owner email and a Resend
+  API key are set (in `.env` or in Settings → General). Without them the app opens directly —
+  fine on localhost or a trusted network, not on the public internet. With them you get email
+  OTP + PIN, rate limits, IP blocking and HttpOnly session cookies. On a free Resend account
+  messages can be sent only to the address the account was registered with.
+- Settings → Prompt replaces the built-in system prompt; the JSON answer format and the tool
+  list are appended automatically, so the agent keeps working.
 - No telemetry. No outbound calls except the provider and the tools you enable.
 
 ## Project structure
