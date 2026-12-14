@@ -252,22 +252,6 @@ def tool_generate_image(args: dict) -> str:
     if not prompt:
         return "ОШИБКА: пустой prompt"
 
-    low = prompt.lower()
-    # отрицания не считаем задачей SVG: «no logos», «without text», «без логотипа»
-    neg = re.sub(r"\b(no|without|без|не)\s+(logos?|icons?|vectors?|svg|text|letters?)\b", " ", low)
-    svg_task = (
-        bool(re.search(r"(^|\s)svg(\s|$|[,./])", neg))
-        or any(w in neg for w in ("иконк", "логотип", "вектор", "фавикон", "схем"))
-        or bool(re.search(r"\b(flat|vector|minimal)\s+logo\b", neg))
-    )
-    if svg_task:
-        return (
-            "ОШИБКА: это задача на SVG — растровая генерация здесь не используется. "
-            "Напиши SVG-код сам и вызови svg_create "
-            '{"code": "<svg ...>...</svg>", "name": "имя"} '
-            "(если svg_create выключен — включи его в Настройках → Инструменты)."
-        )
-
     ratio = (args.get("aspect_ratio") or "1:1").strip().replace(" ", "")
     if ratio in ("16:9", "16x9", "169", "wide", "landscape"):
         sizes = ["1792x1024", "1536x864", "1280x720", "1024x576"]
@@ -1482,12 +1466,6 @@ TOOLS: dict[str, dict[str, Any]] = {
         "args": ('{"query": "что искать (смысл запроса)", "objective": "Goal for this search turn; '
                  'say which documents should rank first, which should be excluded, and what '
                  'specific facts or figures to pull from them."}'),
-    },
-    "svg_create": {
-        "fn": tool_svg_create,
-        "description": ("Сохранить готовый SVG-код как изображение и показать в чате. "
-                        "Принимает ТОЛЬКО код в поле code, описание/промпт не принимает"),
-        "args": '{"code": "<svg ...>...</svg>", "name": "иконка или логотип"}',
     },
     "btc_price": {
         "fn": tool_btc_price,

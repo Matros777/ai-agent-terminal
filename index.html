@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215d">
+<link rel="stylesheet" href="css/style.css?v=20261215e">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -203,6 +203,8 @@ const I18N = {
     "settings.needBase": "base URL is required",
     "settings.saving": "Saving…",
     "settings.saved": "Provider saved",
+    "settings.savedSettings": "Settings saved",
+    "settings.savedTools": "Tool settings saved",
     "settings.saveFail": "Save failed:",
     "settings.confirmDelete": "Delete this provider?",
     "settings.loadingModels": "Loading models…",
@@ -322,6 +324,8 @@ const I18N = {
     "settings.needBase": "нужен base URL",
     "settings.saving": "Сохраняю…",
     "settings.saved": "Провайдер сохранён",
+    "settings.savedSettings": "Настройки сохранены",
+    "settings.savedTools": "Настройки инструментов сохранены",
     "settings.saveFail": "Ошибка сохранения:",
     "settings.confirmDelete": "Удалить этого провайдера?",
     "settings.loadingModels": "Загружаю модели…",
@@ -1528,7 +1532,7 @@ async function saveGeneral(){
   try{
     const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
     const d = await r.json();
-    if(r.ok) setStatus(t('settings.saved'), 'ok'); else setStatus(d.error || 'error', 'err');
+    if(r.ok) setStatus(t('settings.savedSettings'), 'ok'); else setStatus(d.error || 'error', 'err');
   }catch(e){ setStatus('' + e, 'err'); }
 }
 
@@ -1564,7 +1568,7 @@ async function saveTools(){
   try{
     const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({tools_disabled: disabled})});
-    if(r.ok) setStatus(t('settings.saved'), 'ok'); else setStatus('error', 'err');
+    if(r.ok) setStatus(t('settings.savedTools'), 'ok'); else setStatus('error', 'err');
   }catch(e){ setStatus('' + e, 'err'); }
 }
 
