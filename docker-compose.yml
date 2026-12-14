@@ -8,8 +8,12 @@ services:
     env_file:
       - .env
     volumes:
-      - ./data:/app/data
-      - ./generated:/app/generated
+      - aat-data:/app/data
+      - aat-generated:/app/generated
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  aat-data:
+  aat-generated:
