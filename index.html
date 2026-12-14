@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216f">
+<link rel="stylesheet" href="css/style.css?v=20261216g">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -104,7 +104,7 @@
         <button onclick="location.href='/domino.html'">🎲 <span data-i18n="foot.domino">Domino</span></button>
         <button onclick="openMemory()">🧠 <span data-i18n="foot.memory">Memory</span></button>
         <button onclick="clearMem()">🧹 <span data-i18n="foot.purge">Purge</span></button>
-        <button onclick="askReboot()">🔄 <span data-i18n="foot.reboot">Reboot</span></button>
+        <button onclick="openSettings()">⚙ <span data-i18n="foot.settings">Settings</span></button>
       </div>
     </aside>
 
@@ -193,7 +193,7 @@ const I18N = {
     "foot.domino": "Domino",
     "foot.memory": "Memory",
     "foot.purge": "Purge",
-    "foot.reboot": "Reboot",
+    "foot.settings": "Settings",
     "stat.tools": "Tools",
     "stat.facts": "In memory",
     "stat.msgs": "Messages",
@@ -248,9 +248,11 @@ const I18N = {
     "lb.delete": "🗑 Delete",
     "confirm.purgeMem": "PURGE ALL MEMORY?",
     "confirm.purgeTitle": "Purge memory",
-    "confirm.rebootTitle": "Reboot",
-    "confirm.rebootText": "Reload the page now?",
-    "confirm.rebootOk": "Reload",
+    "confirm.restartTitle": "Restart server",
+    "confirm.restartText": "Restart the server now? It will be unavailable for 1–2 seconds, the page reconnects automatically.",
+    "confirm.restartOk": "Restart",
+    "restart.status": "Restarting server…",
+    "restart.failed": "Server did not respond — reload the page manually",
     "confirm.purgeOk": "Purge",
     "common.cancel": "Cancel",
     "common.ok": "Confirm",
@@ -338,6 +340,9 @@ const I18N = {
     "settings.ctxScopeAll": "All chats (shared history)",
     "settings.ctxScopeChat": "Current chat only",
     "settings.ctxHint": "Last N messages from the selected history are sent to the model as dialog context. 0 — no history at all (fast with weak local models like Ollama). 2 — default. Full — every message without compression: a model with a big window handles it, but it burns a lot of tokens — your choice. The chat_history tool still lets the agent search older messages.",
+    "settings.server": "Server",
+    "settings.restartServer": "Restart server",
+    "settings.serverHint": "Restarts the server process: fresh code and settings, caches cleared. The page reconnects automatically in a few seconds. Do not use if the code has errors.",
     "settings.promptTab": "Prompt",
     "settings.promptField": "System prompt",
     "settings.promptPh": "Leave empty to use the built-in prompt",
@@ -372,7 +377,7 @@ const I18N = {
     "foot.domino": "Домино",
     "foot.memory": "Память",
     "foot.purge": "Очистить",
-    "foot.reboot": "Перезапуск",
+    "foot.settings": "Настройки",
     "stat.tools": "Инструментов",
     "stat.facts": "В памяти",
     "stat.msgs": "Сообщений",
@@ -427,9 +432,11 @@ const I18N = {
     "lb.delete": "🗑 Удалить",
     "confirm.purgeMem": "ОЧИСТИТЬ ВСЮ ПАМЯТЬ?",
     "confirm.purgeTitle": "Очистка памяти",
-    "confirm.rebootTitle": "Перезагрузка",
-    "confirm.rebootText": "Перезагрузить страницу сейчас?",
-    "confirm.rebootOk": "Перезагрузить",
+    "confirm.restartTitle": "Перезапуск сервера",
+    "confirm.restartText": "Перезапустить сервер сейчас? Он будет недоступен 1–2 секунды, страница переподключится автоматически.",
+    "confirm.restartOk": "Перезапустить",
+    "restart.status": "Перезапуск сервера…",
+    "restart.failed": "Сервер не ответил — обновите страницу вручную",
     "confirm.purgeOk": "Очистить",
     "common.cancel": "Отмена",
     "common.ok": "Подтвердить",
@@ -517,6 +524,9 @@ const I18N = {
     "settings.ctxScopeAll": "Все чаты (общая история)",
     "settings.ctxScopeChat": "Только текущий чат",
     "settings.ctxHint": "В модель как контекст диалога уходят последние N сообщений из выбранного источника. 0 — история не грузится вообще (быстро для слабой локальной Ollama). 2 — по умолчанию. Полный — все сообщения без сжатия: модель с большим окном справится, но это съест много токенов — решаешь ты. Инструмент chat_history по-прежнему позволяет агенту искать старые сообщения.",
+    "settings.server": "Сервер",
+    "settings.restartServer": "Перезапустить сервер",
+    "settings.serverHint": "Перезапуск процесса сервера: свежий код и настройки, кэши очищаются. Страница сама переподключится через несколько секунд. Не жми, если в коде есть ошибки.",
     "settings.promptTab": "Промпт",
     "settings.promptField": "Системный промпт",
     "settings.promptPh": "Оставь пустым — будет встроенный промпт",
@@ -1483,14 +1493,47 @@ document.addEventListener('keydown', function(e){
   }
 });
 
-async function askReboot(){
+function showRestartOverlay(){
+  const ld = document.getElementById('loader');
+  if(ld){ ld.classList.remove('hidden'); ld.style.display = 'flex'; ld.style.opacity = '1'; }
+  const st = document.getElementById('loaderStatus');
+  if(st) st.textContent = t('restart.status');
+}
+async function awaitServerBack(){
+  const start = Date.now();
+  await new Promise(function(r){ setTimeout(r, 1400); });
+  while(Date.now() - start < 30000){
+    try{
+      const r = await fetch('/auth/state', {cache: 'no-store'});
+      if(r.ok){ location.reload(); return; }
+    }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 600); });
+  }
+  const st = document.getElementById('loaderStatus');
+  if(st) st.textContent = t('restart.failed');
+  setTimeout(function(){
+    const ld = document.getElementById('loader');
+    if(ld) ld.classList.add('hidden');
+  }, 1800);
+}
+async function askServerRestart(){
   const ok = await askConfirm({
-    title: t('confirm.rebootTitle'),
-    text: t('confirm.rebootText'),
-    ok: t('confirm.rebootOk'),
+    title: t('confirm.restartTitle'),
+    text: t('confirm.restartText'),
+    ok: t('confirm.restartOk'),
     cancel: t('common.cancel')
   });
-  if(ok) location.reload();
+  if(!ok) return;
+  showRestartOverlay();
+  try{
+    const r = await fetch('/api/server/restart', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+  }catch(e){
+    const st = document.getElementById('loaderStatus');
+    if(st) st.textContent = t('restart.failed') + ': ' + e;
+    return;
+  }
+  await awaitServerBack();
 }
 
 async function clearMem(){
@@ -2335,6 +2378,9 @@ async function renderGeneral(){
     + '<option value="chat"' + (cfg.context_scope === 'chat' ? ' selected' : '') + '>' + t('settings.ctxScopeChat') + '</option>'
     + '</select></div></div>'
     + '<div class="set-hint">' + t('settings.ctxHint') + '</div>'
+    + '<div class="set-sub">' + t('settings.server') + '</div>'
+    + '<div class="set-hint">' + t('settings.serverHint') + '</div>'
+    + '<div class="set-actions"><button class="set-btn danger" onclick="askServerRestart()">' + t('settings.restartServer') + '</button></div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
   syncFullAccessUI();

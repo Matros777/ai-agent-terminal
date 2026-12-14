@@ -14,6 +14,8 @@ import json
 import os
 import re
 import subprocess
+import threading
+import time
 import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -484,6 +486,18 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(providers.remove_model(
                     (data.get("id") or "").strip(), data.get("model") or ""))
             return self._json({"ok": False, "error": "unknown action"}, 404)
+
+        if self.path == "/api/server/restart":
+            self._json({"ok": True, "message": "restarting"})
+            try:
+                def _do_restart():
+                    time.sleep(1.0)
+                    script = os.path.abspath(sys.argv[0])
+                    os.execv(sys.executable, [sys.executable, script])
+                threading.Thread(target=_do_restart, daemon=True).start()
+            except Exception as e:
+                print("[restart] error:", e, file=sys.stderr)
+            return
 
         if self.path == "/api/files/upload":
             try:
