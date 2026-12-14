@@ -18,6 +18,23 @@ from pathlib import Path
 from datetime import datetime
 from typing import Callable, Any
 
+# --- ????: ???????????? IPv4 (? ?????????? IPv6 ????? ??? ????????) ---
+import socket as _socket
+
+_orig_getaddrinfo = _socket.getaddrinfo
+
+
+def _getaddrinfo_ipv4(host, port, family=0, type=0, proto=0, flags=0):
+    try:
+        infos = _orig_getaddrinfo(host, port, family, type, proto, flags)
+    except _socket.gaierror:
+        raise
+    v4 = [i for i in infos if i[0] == _socket.AF_INET]
+    return v4 or infos
+
+
+_socket.getaddrinfo = _getaddrinfo_ipv4
+
 BASE_DIR = Path(__file__).parent.resolve()
 MEMORY_FILE = BASE_DIR / "memory.json"
 
@@ -141,7 +158,7 @@ def tool_http_get(args: dict) -> str:
         return "ОШИБКА: URL должен начинаться с http:// или https://"
     limit = int(args.get("limit", 2000))
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "AIAgent/1.0"})
+        req = urllib.request.Request(url, headers=API_HEADERS)
         with urllib.request.urlopen(req, timeout=15) as resp:
             body = resp.read().decode("utf-8", errors="replace")
             return f"HTTP {resp.status}: {body[:limit]}" + ("..." if len(body) > limit else "")
@@ -313,6 +330,11 @@ def tool_calculate(args: dict) -> str:
 # ----------------------------------------------------------------------------
 # Веб: поиск и чтение страниц
 # ----------------------------------------------------------------------------
+
+API_HEADERS = {
+    "User-Agent": "AIAgentTerminal/1.0 (+https://github.com/Matros777/ai-agent-terminal)",
+    "Accept": "application/json,text/plain,*/*",
+}
 
 WEB_HEADERS = {
     "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "

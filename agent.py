@@ -220,6 +220,16 @@ def hello():
 4. Если нужен более широкий смысловой охват или разбор конкурентов — вызывай exa_search
    с обязательными query и objective (см. блок ВЕБ-ПОИСК ниже).
 
+=== МУЗЕИ / АРТ-API ===
+Met Museum: поиск — https://collectionapi.metmuseum.org/public/collection/v1.1/search?q=<запрос>&offset=0&limit=20
+  (старый /v1/search отключён 2026-10-01 и отдаёт HTTP 410)
+  карточка объекта — https://collectionapi.metmuseum.org/public/collection/v1/objects/<objectID>
+Art Institute of Chicago (api.artic.edu) закрыт Cloudflare-челленджем (403) — не трать попытки на него.
+Для картин, дат и авторства используй:
+  Wikimedia Commons: https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=<запрос>&srlimit=5&format=json
+  Wikipedia: https://en.wikipedia.org/api/rest_v1/page/summary/<Название_статьи>
+  Wikidata: https://www.wikidata.org/w/api.php?action=wbsearchentities&search=<запрос>&language=en&format=json
+
 === ВЕБ-ПОИСК (Exa) ===
 Call exa_search before answering unless you're certain the answer can't have changed since your training cutoff.
 По-русски: если спрашивают про свежие события, цены и курсы, релизы и версии, документацию, «что сейчас / последние / проверь» — сначала вызывай exa_search, потом отвечай.
@@ -389,17 +399,41 @@ def _parse_json(raw: str) -> dict:
 
 
 def _llm_available() -> bool:
-    """Проверить доступность провайдера ТЕКУЩЕЙ модели."""
+    """????????? ??????????? ?????????? ??????? ?????? (????????? ? ?????????? /models)."""
     cfg = _provider_config(get_model())
     if not cfg["baseUrl"]:
         return False
     headers = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg["apiKey"] else {}
+
+    # 1) ??????? ???????? /models ? ??? ???????, ????????? ?????? ?? ??????? ????????
+    for attempt in (1, 2):
+        try:
+            req = urllib.request.Request(cfg["baseUrl"] + "/models", headers=headers)
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                return resp.status < 500
+        except urllib.error.HTTPError as e:
+            # ?????? ??????? ? ????????? ???; ????/?????? ???????? ??? ??????
+            return e.code < 500
+        except Exception:
+            if attempt == 1:
+                time.sleep(1.0)
+
+    # 2) ???????? ????????: ??????????? chat-?????? ?? 1 ?????
     try:
-        req = urllib.request.Request(cfg["baseUrl"] + "/models", headers=headers)
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status < 500
+        payload = {
+            "model": get_model(),
+            "messages": [{"role": "user", "content": "ping"}],
+            "max_tokens": 1,
+        }
+        req = urllib.request.Request(
+            cfg["baseUrl"] + "/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={**headers, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return 200 <= resp.status < 500
     except urllib.error.HTTPError as e:
-        # Сервер ответил — провайдер жив; ключ/модель проверит сам запрос
         return e.code < 500
     except Exception:
         return False
