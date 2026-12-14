@@ -281,8 +281,16 @@ def _system_prompt() -> str:
             "4) в final покажи короткий дифф (что изменено) и результат проверки. "
             "Не трогай файлы вне workspace без явной просьбы."
         )
+    attach_block = (
+        "\n\n=== ВЛОЖЕНИЯ И ФАЙЛЫ ПОЛЬЗОВАТЕЛЯ ===\n"
+        "Если в сообщении есть изображение (скриншот, фото) — рассмотри его и ответь по нему. "
+        "Прикреплённые текстовые файлы уже приведены в тексте сообщения. "
+        "Рабочая папка агента — workspace/ (загруженные вложения лежат в workspace/uploads/); "
+        "файлы оттуда доступны через read_file, list_dir, glob, shell. "
+        "Если текущая модель не умеет смотреть изображения — честно скажи об этом и предложи выбрать модель с поддержкой зрения."
+    )
     tail = ("\n\n=== ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ ПОЛЬЗОВАТЕЛЯ ===\n" + extra) if extra else ""
-    return base_prompt + hint + mode_block + tail
+    return base_prompt + hint + attach_block + mode_block + tail
 
 
 OVERLOAD_HTTP = {429, 500, 502, 503, 504}
@@ -461,14 +469,28 @@ def _partial_final(raw: str):
     return "".join(out)
 
 
-def run_agent_stream(user_message: str, emit, log=print) -> dict:
+def _build_user_content(user_message: str, attachments=None):
+    """Текст или мультимодальный список частей для сообщения user."""
+    att = attachments or {}
+    extra = (att.get("text") or "").strip()
+    images = [u for u in (att.get("images") or []) if u]
+    text = user_message + (("\n\n" + extra) if extra else "")
+    if images:
+        parts = [{"type": "text", "text": text}]
+        for u in images:
+            parts.append({"type": "image_url", "image_url": {"url": u}})
+        return parts, text, True
+    return text, text, False
+
+
+def run_agent_stream(user_message: str, emit, log=print, attachments=None) -> dict:
     """Как run_agent, но с событиями: step / text / final."""
     if not (ASI1_API_KEY or FARM_API_KEY):
         result = plan_and_execute(user_message, log)
         emit({"type": "final", "text": result.get("final") or ""})
         return result
     try:
-        result = _run_llm_cycle(user_message, log, emit=emit)
+        result = _run_llm_cycle(user_message, log, emit=emit, attachments=attachments)
     except Exception as e:
         log(f"  ⚠ stream LLM error: {e}")
         result = plan_and_execute(user_message, log)
@@ -586,17 +608,20 @@ def _needs_tool(text: str) -> bool:
     return bool(_TOOL_TOPIC_RE.search(text or ""))
 
 
-def _run_llm_cycle(user_message: str, log=print, emit=None) -> dict:
+def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None) -> dict:
+    user_content, user_text, has_images = _build_user_content(user_message, attachments)
     messages = [
         {"role": "system", "content": _system_prompt()},
         *[{"role": m["role"], "content": m["content"]}
           for m in load_chat_log()[-6:]
           if "/generated/" not in (m.get("content") or "")][-2:],
-        {"role": "user", "content": user_message},
+        {"role": "user", "content": user_content},
     ]
     steps, final = [], None
     nudged = False
     fallback_note = None
+    vision_retry = False
+    vision_note = None
     seen = {}
     _steps = int(settings.load().get('steps_limit') or 10)
     for step_i in range(1, _steps + 1):
@@ -620,6 +645,16 @@ def _run_llm_cycle(user_message: str, log=print, emit=None) -> dict:
                                  f"ответ получен от {_model_name(used_model)}._")
         except LLMCallError as e:
             log(f"  ❌ API {e.code}: {e.body[:200]}")
+            if has_images and not vision_retry and e.code and 400 <= e.code < 500:
+                vision_retry = True
+                has_images = False
+                vision_note = (f"⚠ Модель {_model_name(get_model())} не приняла изображение (HTTP {e.code}). "
+                               "Выбери модель с поддержкой зрения (например ASI1) и повтори.")
+                for _m in messages:
+                    if _m.get("role") == "user" and isinstance(_m.get("content"), list):
+                        _m["content"] = user_text + "\n\n[Изображение не передано: модель его не приняла.]"
+                log("  ↺ модель не приняла изображение — повторяю без картинок")
+                continue
             if e.retryable:
                 msg = (f"⚠ Провайдер перегружен (HTTP {e.code}). "
                        f"Повторил {LLM_MAX_ATTEMPTS} раза — не отпустило. "
@@ -713,6 +748,8 @@ def _run_llm_cycle(user_message: str, log=print, emit=None) -> dict:
         except Exception:
             final = "Лимит шагов (10) исчерпан."
     result_final = final or "Лимит шагов (10) исчерпан."
+    if vision_note:
+        result_final = vision_note + "\n\n" + result_final
     if fallback_note:
         result_final = fallback_note + "\n\n" + result_final
     if emit is not None:
@@ -720,7 +757,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None) -> dict:
     return {"steps": steps, "final": result_final}
 
 
-def run_agent(user_message: str, log=print) -> dict:
+def run_agent(user_message: str, log=print, attachments=None) -> dict:
     """
     Главная функция агента.
     Если LLM доступна — полноценный ReAct-цикл.
@@ -730,7 +767,7 @@ def run_agent(user_message: str, log=print) -> dict:
     if ASI1_API_KEY or FARM_API_KEY:
         log(f"  🧠 Мозг: LLM-цикл ReAct [{get_model()}]")
         try:
-            result = _run_llm_cycle(user_message, log)
+            result = _run_llm_cycle(user_message, log, attachments=attachments)
             brain = "llm"
         except Exception as e:
             # Любая непредвиденная ошибка LLM — не роняем сервер, отдаём fallback

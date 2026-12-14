@@ -9,6 +9,7 @@ server.py — веб-сервер агента на порту 8020.
   POST /api/memory/clear — очистить память
 """
 
+import base64
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import chats as chat_store
 from domino import DominoGame
 from agent import llm_chat_as
 import auth
+import files as file_store
 import providers
 import settings
 
@@ -127,6 +129,22 @@ def _safe_image_name(name: str) -> str:
     return name
 
 
+def _attachments_markdown(files_list):
+    """Markdown-ссылки на вложения для сохранённого сообщения пользователя."""
+    parts = []
+    for f in files_list or []:
+        rel = f.get("path") or ""
+        if not rel:
+            continue
+        q = urllib.parse.quote(rel)
+        name = (f.get("name") or rel).replace("[", "(").replace("]", ")")
+        if f.get("kind") == "image":
+            parts.append(f"![{name}](/api/files/raw?path={q})")
+        else:
+            parts.append(f"📎 [{name}](/api/files/raw?path={q})")
+    return ("\n\n" + "\n\n".join(parts)) if parts else ""
+
+
 def _images_delete(name: str):
     """Удалить изображение и его пару (.svg/.png с тем же именем)."""
     safe = _safe_image_name(name)
@@ -227,6 +245,7 @@ PUBLIC_PATHS = {
     "/assets/og-cover.jpg",
     "/assets/logo.png",
     "/manifest.webmanifest", "/assets/icon-192.png", "/assets/icon-512.png",
+    "/icon.svg", "/icon-192.png", "/icon-512.png",
 }
 
 
@@ -278,10 +297,15 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _body(self):
-        n = int(self.headers.get("Content-Length", 0))
+    def _body(self, max_bytes: int = 60 * 1024 * 1024):
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+        except Exception:
+            n = 0
         if not n:
             return {}
+        if n > max_bytes:
+            raise ValueError("body too large")
         try:
             return json.loads(self.rfile.read(n).decode("utf-8"))
         except json.JSONDecodeError:
@@ -446,6 +470,27 @@ class Handler(SimpleHTTPRequestHandler):
                     (data.get("id") or "").strip(), data.get("model") or ""))
             return self._json({"ok": False, "error": "unknown action"}, 404)
 
+        if self.path == "/api/files/upload":
+            try:
+                data = self._body()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 413)
+            name = data.get("name") or "file"
+            raw = data.get("data") or ""
+            if isinstance(raw, str) and raw.startswith("data:") and "," in raw:
+                raw = raw.split(",", 1)[1]
+            try:
+                blob = base64.b64decode(raw)
+            except Exception:
+                return self._json({"ok": False, "error": "bad base64"}, 400)
+            res = file_store.save_upload(name, blob)
+            return self._json(res, 200 if res.get("ok") else 400)
+
+        if self.path == "/api/files/delete":
+            data = self._body()
+            res = file_store.delete_path(data.get("path") or "")
+            return self._json(res, 200 if res.get("ok") else 400)
+
         if self.path == "/api/images/delete":
             data = self._body()
             res = _images_delete(data.get("name") or "")
@@ -542,6 +587,9 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/agent/stream":
             data = self._body()
             msg = (data.get("message") or "").strip()
+            att = file_store.prepare_attachments(data.get("attachments") or [])
+            if not msg and att.get("files"):
+                msg = "Посмотри вложение"
             if not msg:
                 return self._json({"error": "empty message"}, 400)
             chat_id = (data.get("chat_id") or "").strip()
@@ -561,9 +609,10 @@ class Handler(SimpleHTTPRequestHandler):
                     pass
 
             try:
-                user_mid = chat_store.add_message(chat_id, "user", msg)
+                stored = msg + _attachments_markdown(att.get("files"))
+                user_mid = chat_store.add_message(chat_id, "user", stored)
                 sse({"type": "start", "chat_id": chat_id, "user_mid": user_mid})
-                result = run_agent_stream(msg, sse)
+                result = run_agent_stream(msg, sse, attachments=att)
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
                 asst_mid = chat_store.add_message(chat_id, "assistant", final)
@@ -575,14 +624,17 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/agent":
             data = self._body()
             msg = (data.get("message") or "").strip()
+            att = file_store.prepare_attachments(data.get("attachments") or [])
+            if not msg and att.get("files"):
+                msg = "Посмотри вложение"
             if not msg:
                 return self._json({"error": "Пустое сообщение"}, 400)
             chat_id = (data.get("chat_id") or "").strip()
             if not chat_id:
                 chat_id = chat_store.new_chat()["id"]
             try:
-                user_mid = chat_store.add_message(chat_id, "user", msg)
-                result = run_agent(msg)
+                user_mid = chat_store.add_message(chat_id, "user", msg + _attachments_markdown(att.get("files")))
+                result = run_agent(msg, attachments=att)
                 result["final"] = _autosave_svg(result.get("final") or "")
                 asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "")
                 result["chat_id"] = chat_id
@@ -658,6 +710,36 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(blob)
             return
 
+        if _path == "/api/files":
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            rel = (qs.get("path") or [""])[0]
+            res = file_store.list_files(rel)
+            return self._json(res, 200 if res.get("ok") else 400)
+
+        if _path == "/api/files/raw":
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            rel = (qs.get("path") or [""])[0]
+            dl = (qs.get("download") or [""])[0] == "1"
+            p, ctype, inline = file_store.raw_file(rel)
+            if p is None:
+                return self._json({"error": "not found"}, 404)
+            try:
+                blob = p.read_bytes()
+            except Exception as e:
+                return self._json({"error": str(e)}, 500)
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            disp = "inline" if (inline and not dl) else "attachment"
+            ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", p.name) or "file"
+            fn = urllib.parse.quote(p.name)
+            self.send_header("Content-Disposition",
+                             f"{disp}; filename=\"{ascii_name}\"; filename*=UTF-8''{fn}")
+            self.send_header("Content-Length", str(len(blob)))
+            self.end_headers()
+            self.wfile.write(blob)
+            return
+
         if self.path.startswith("/api/chats/messages"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             cid = (qs.get("chat_id") or [""])[0]
@@ -704,7 +786,16 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"images": items})
         if self.path == "/api/memory":
             return self._json(_load_memory())
-        return super().do_GET()
+        if _path.startswith(("/css/", "/assets/", "/generated/")) or _path in (
+            "/favicon.ico", "/robots.txt", "/manifest.webmanifest",
+            "/icon.svg", "/icon-192.png", "/icon-512.png",
+        ):
+            if ".." in _path:
+                return self._json({"error": "not found"}, 404)
+            if _path.startswith("/generated/") and not re.search(r"\.(png|svg)$", _path, re.IGNORECASE):
+                return self._json({"error": "not found"}, 404)
+            return super().do_GET()
+        return self._json({"error": "not found"}, 404)
 
 
 def main():
