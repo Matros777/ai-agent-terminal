@@ -124,8 +124,28 @@ See [`.env.example`](.env.example). Every key is optional except your provider k
 
 ## Security notes
 
-- `shell`, `read_file`, `write_file` operate **inside the process sandbox** (a container is
-  recommended). Do not expose an instance with these tools to untrusted users.
+Three options in **Settings → General → Security & access**. Defaults: both protections ON,
+Full access OFF.
+
+- **Workspace only (ON)** — file tools (`read_file`, `write_file`, `list_dir`, `search_text`,
+  `edit_file`, `glob`) work only inside the agent `workspace` folder; `/etc/passwd`, `../` or any
+  file outside workspace returns an error. Turn it OFF to let the agent read and change files at
+  any path available to the process.
+- **Shell isolation (ON)** — shell commands run as a separate unprivileged user `sandbox`: it can
+  only see and write inside `workspace`, cannot read `.env`, the `data` folder (chats, API keys,
+  login DB) or environment variables with keys. Works in the Docker image and on Linux with a
+  configured sandbox user. **Without Docker (plain run on Windows / macOS / Linux) this isolation
+  is unavailable** — if the option is ON, shell returns an error; turn it OFF when running
+  without Docker.
+- **Full access (OFF)** — removes both protections at once: the agent can read and change any
+  files and shell runs as your normal user. In Docker that is the whole container (host files are
+  not visible unless mounted as volumes). **Without Docker it is your whole machine within your
+  user rights**: documents, photos, `.ssh`, browser profiles — everything. Enable it only if you
+  trust the agent and need it to fix files outside the workspace.
+
+Recommended: with **Docker** keep the defaults; when running **locally without Docker** set
+Workspace only ON, Shell isolation OFF (or turn Full access ON if the agent must work across the
+whole machine). Do not expose an instance with these tools to untrusted users.
 - Login is **optional** and off by default: it turns on only when an owner email and a Resend
   API key are set (in `.env` or in Settings → General). Without them the app opens directly —
   fine on localhost or a trusted network, not on the public internet. With them you get email
