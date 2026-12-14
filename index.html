@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
@@ -70,32 +70,32 @@
       </div>
 
       <div class="stats">
-        <div class="stat"><div class="v" id="stTools">—</div><div class="k">Инструментов</div></div>
-        <div class="stat"><div class="v" id="stFacts">—</div><div class="k">В памяти</div></div>
-        <div class="stat"><div class="v" id="stMsgs">0</div><div class="k">Сообщений</div></div>
-        <div class="stat"><div class="v" id="stSteps">0</div><div class="k">Операций</div></div>
+        <div class="stat"><div class="v" id="stTools">—</div><div class="k" data-i18n="stat.tools">Tools</div></div>
+        <div class="stat"><div class="v" id="stFacts">—</div><div class="k" data-i18n="stat.facts">In memory</div></div>
+        <div class="stat"><div class="v" id="stMsgs">0</div><div class="k" data-i18n="stat.msgs">Messages</div></div>
+        <div class="stat"><div class="v" id="stSteps">0</div><div class="k" data-i18n="stat.steps">Operations</div></div>
       </div>
 
-      <div class="sec">// Выбор модели</div>
+      <div class="sec" data-i18n="nav.model">// Model</div>
       <div class="model-select">
         <select id="modelSelect" onchange="switchModel(this.value)"></select>
         <div class="model-info" id="modelInfo">—</div>
       </div>
 
-            <div class="sec">// Чаты</div>
+            <div class="sec" data-i18n="nav.chats">// Chats</div>
       <div class="chat-panel">
-        <button class="new-chat" onclick="newChat()">＋ Новый чат</button>
+        <button class="new-chat" onclick="newChat()"><span data-i18n="newChat">+ New chat</span></button>
         <div class="chat-list" id="chatList"></div>
       </div>
 
-<button class="sec acc" id="toolsToggle" onclick="toggleTools()"><span>// Арсенал инструментов</span><span class="chev">▾</span></button>
+<button class="sec acc" id="toolsToggle" onclick="toggleTools()"><span data-i18n="nav.tools">// Tool arsenal</span><span class="chev">▾</span></button>
       <div class="tools" id="toolList"></div>
 
       <div class="side-foot">
-        <button onclick="location.href='/domino.html'">🎲 Домино</button>
-        <button onclick="openMemory()">🧠 Память</button>
-        <button onclick="clearMem()">🧹 Purge</button>
-        <button onclick="location.reload()">🔄 Reboot</button>
+        <button onclick="location.href='/domino.html'">🎲 <span data-i18n="foot.domino">Domino</span></button>
+        <button onclick="openMemory()">🧠 <span data-i18n="foot.memory">Memory</span></button>
+        <button onclick="clearMem()">🧹 <span data-i18n="foot.purge">Purge</span></button>
+        <button onclick="location.reload()">🔄 <span data-i18n="foot.reboot">Reboot</span></button>
       </div>
     </aside>
 
@@ -103,24 +103,28 @@
     <main class="main">
 
       <div class="topbar">
-        <button class="burger" id="burger" aria-label="Меню" onclick="toggleSidebar()">☰</button>
+        <button class="burger" id="burger" aria-label="Menu" data-i18n-aria="aria.menu" onclick="toggleSidebar()">☰</button>
         <span class="path">~/<b>ai-agent</b></span>
         <span style="flex:1"></span>
+        <div class="lang" id="langSwitch" role="group" aria-label="Language">
+          <button type="button" data-lang="en" onclick="setLang('en')">EN</button>
+          <button type="button" data-lang="ru" onclick="setLang('ru')">RU</button>
+        </div>
         <span class="right">STATUS: <b>ONLINE</b> · ReAct ENGINE v2.0</span>
       </div>
 
       <div class="chat" id="chat">
         <div class="welcome">
           <h2>AI <span class="accent">AGENT</span> TERMINAL</h2>
-          <p>Локальный автономный агент · 11 инструментов · долговременная память · markdown-код</p>
+          <p data-i18n="welcome.sub">Local autonomous agent · 11 tools · long-term memory · markdown code</p>
           <div class="divider"></div>
         </div>
       </div>
 
       <div class="composer">
         <div class="box">
-          <textarea id="input" rows="1" placeholder="Передайте задачу агенту... (поддерживается markdown-код)" autofocus></textarea>
-          <button class="send" id="send" title="Отправить" aria-label="Отправить"
+          <textarea id="input" rows="1" placeholder="Give the agent a task... (markdown code supported)" data-i18n-ph="input.ph" autofocus></textarea>
+          <button class="send" id="send" title="Send" aria-label="Send" data-i18n-title="btn.send"
                   onclick="submitOrStop()">➤</button>
         </div>
         <div class="hint">SYSTEM LOCAL · <b>DATA NEVER LEAVES CONTAINER</b></div>
@@ -132,6 +136,119 @@
 <script>
 const chat=document.getElementById('chat'),input=document.getElementById('input'),send=document.getElementById('send');
 let msgCount=0,stepCount=0;
+
+/* --- I18N: EN by default, RU via switch --- */
+const I18N = {
+  en: {
+    "nav.model": "// Model",
+    "nav.chats": "// Chats",
+    "nav.tools": "// Tool arsenal",
+    "newChat": "+ New chat",
+    "foot.domino": "Domino",
+    "foot.memory": "Memory",
+    "foot.purge": "Purge",
+    "foot.reboot": "Reboot",
+    "stat.tools": "Tools",
+    "stat.facts": "In memory",
+    "stat.msgs": "Messages",
+    "stat.steps": "Operations",
+    "welcome.sub": "Local autonomous agent · 11 tools · long-term memory · markdown code",
+    "input.ph": "Give the agent a task... (markdown code supported)",
+    "btn.send": "Send",
+    "btn.stop": "Stop request",
+    "aria.menu": "Menu",
+    "who.you": "You",
+    "who.agent": "Agent",
+    "who.system": "System",
+    "msg.stopped": "⏹ Request stopped.",
+    "msg.memPurged": "🧹 MEMORY BANKS PURGED.",
+    "msg.copy": "Copy",
+    "msg.delete": "Delete",
+    "memory.title": "🧠 AGENT MEMORY",
+    "memory.facts": "Facts",
+    "memory.images": "Images",
+    "memory.loading": "Loading…",
+    "memory.empty": "Memory is empty",
+    "memory.noImages": "No images yet",
+    "memory.error": "Error: ",
+    "lb.download": "⤓ Download",
+    "lb.delete": "🗑 Delete",
+    "confirm.purgeMem": "PURGE ALL MEMORY?",
+    "confirm.delImage": "Delete \"{name}\"?",
+    "confirm.delChat": "Delete this chat and all its history?",
+    "confirm.delMsg": "Delete this message?",
+    "msg.modelError": "Model switch failed: "
+  },
+  ru: {
+    "nav.model": "// Выбор модели",
+    "nav.chats": "// Чаты",
+    "nav.tools": "// Арсенал инструментов",
+    "newChat": "+ Новый чат",
+    "foot.domino": "Домино",
+    "foot.memory": "Память",
+    "foot.purge": "Очистить",
+    "foot.reboot": "Перезапуск",
+    "stat.tools": "Инструментов",
+    "stat.facts": "В памяти",
+    "stat.msgs": "Сообщений",
+    "stat.steps": "Операций",
+    "welcome.sub": "Локальный автономный агент · 11 инструментов · долговременная память · markdown-код",
+    "input.ph": "Передайте задачу агенту... (поддерживается markdown-код)",
+    "btn.send": "Отправить",
+    "btn.stop": "Остановить запрос",
+    "aria.menu": "Меню",
+    "who.you": "Вы",
+    "who.agent": "Агент",
+    "who.system": "Система",
+    "msg.stopped": "⏹ Запрос остановлен.",
+    "msg.memPurged": "🧹 ПАМЯТЬ ОЧИЩЕНА.",
+    "msg.copy": "Копировать",
+    "msg.delete": "Удалить",
+    "memory.title": "🧠 ПАМЯТЬ АГЕНТА",
+    "memory.facts": "Факты",
+    "memory.images": "Изображения",
+    "memory.loading": "Загрузка…",
+    "memory.empty": "Память пуста",
+    "memory.noImages": "Изображений нет",
+    "memory.error": "Ошибка: ",
+    "lb.download": "⤓ Скачать",
+    "lb.delete": "🗑 Удалить",
+    "confirm.purgeMem": "ОЧИСТИТЬ ВСЮ ПАМЯТЬ?",
+    "confirm.delImage": "Удалить «{name}»?",
+    "confirm.delChat": "Удалить этот чат и всю его историю?",
+    "confirm.delMsg": "Удалить это сообщение?",
+    "msg.modelError": "Ошибка переключения: "
+  }
+};
+let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
+
+function t(key, vars){
+  const dict = I18N[LANG] || I18N.en;
+  let s = (dict[key] !== undefined) ? dict[key] : (I18N.en[key] !== undefined ? I18N.en[key] : key);
+  if (vars) Object.keys(vars).forEach(function(k){ s = s.split('{' + k + '}').join(vars[k]); });
+  return s;
+}
+function applyI18n(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(function(el){ el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
+  document.querySelectorAll('[data-i18n-title]').forEach(function(el){
+    const s = t(el.getAttribute('data-i18n-title')); el.title = s; el.setAttribute('aria-label', s);
+  });
+  document.querySelectorAll('[data-i18n-aria]').forEach(function(el){ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+  document.querySelectorAll('#langSwitch [data-lang]').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-lang') === LANG);
+  });
+  if (typeof busy !== 'undefined'){
+    const sb = document.getElementById('send');
+    if (sb){ const s = busy ? t('btn.stop') : t('btn.send'); sb.title = s; sb.setAttribute('aria-label', s); }
+  }
+}
+function setLang(l){
+  LANG = (l === 'ru') ? 'ru' : 'en';
+  try { localStorage.setItem('ai_lang', LANG); } catch(e) {}
+  applyI18n();
+}
 const loaderStatusTexts=['INITIALIZING NEURAL CORE...','LOADING TOOL ARSENAL...','CONNECTING MEMORY BANKS...','CALIBRATING ReAct ENGINE...','SYSTEM READY'];
 let lsIdx=0;
 const lsTimer=setInterval(()=>{lsIdx=(lsIdx+1)%loaderStatusTexts.length;document.getElementById('loaderStatus').textContent=loaderStatusTexts[lsIdx];},450);
@@ -299,27 +416,27 @@ function streamText(msg,el,markdown,done){
 function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
 
 const TOOL_META = {
-  shell:        {i:'⚡', n:'Терминал'},
-  read_file:    {i:'📖', n:'Чтение файла'},
-  write_file:   {i:'✍️', n:'Запись файла'},
-  list_dir:     {i:'📂', n:'Каталог'},
-  search_text:  {i:'🔎', n:'Поиск по файлам'},
-  http_get:     {i:'🌐', n:'HTTP'},
-  web_fetch:    {i:'🌍', n:'Открываю страницу'},
-  web_search:   {i:'🔍', n:'Ищу в сети'},
-  crypto_news:  {i:'📰', n:'Криптоновости'},
-  news_search:  {i:'🗞️', n:'Ищу новости'},
-  btc_price:    {i:'₿',  n:'Курс BTC'},
-  btc_report:   {i:'📊', n:'Анализ BTC'},
-  btc_klines:   {i:'📈', n:'Свечи BTC'},
-  btc_etf:      {i:'🏦', n:'ETF-потоки'},
-  btc_forecast: {i:'🔮', n:'Прогноз BTC'},
-  remember:     {i:'🧠', n:'Запоминаю'},
-  recall:       {i:'💭', n:'Вспоминаю'},
-  forget:       {i:'🗑️', n:'Забываю'},
-  datetime:     {i:'🕐', n:'Время'},
-  calculate:    {i:'🧮', n:'Вычисляю'},
-  generate_image:{i:'🎨', n:'Рисую картинку'}
+  shell:        {i:'⚡', en:'Terminal',        ru:'Терминал'},
+  read_file:    {i:'📖', en:'Read file',       ru:'Чтение файла'},
+  write_file:   {i:'✍️', en:'Write file',      ru:'Запись файла'},
+  list_dir:     {i:'📂', en:'Directory',       ru:'Каталог'},
+  search_text:  {i:'🔎', en:'Search files',    ru:'Поиск по файлам'},
+  http_get:     {i:'🌐', en:'HTTP',            ru:'HTTP'},
+  web_fetch:    {i:'🌍', en:'Fetching page',   ru:'Открываю страницу'},
+  web_search:   {i:'🔍', en:'Web search',      ru:'Ищу в сети'},
+  crypto_news:  {i:'📰', en:'Crypto news',     ru:'Криптоновости'},
+  news_search:  {i:'🗞️', en:'Searching news',  ru:'Ищу новости'},
+  btc_price:    {i:'₿',  en:'BTC price',       ru:'Курс BTC'},
+  btc_report:   {i:'📊', en:'BTC analysis',    ru:'Анализ BTC'},
+  btc_klines:   {i:'📈', en:'BTC candles',     ru:'Свечи BTC'},
+  btc_etf:      {i:'🏦', en:'ETF flows',       ru:'ETF-потоки'},
+  btc_forecast: {i:'🔮', en:'BTC forecast',    ru:'Прогноз BTC'},
+  remember:     {i:'🧠', en:'Remembering',     ru:'Запоминаю'},
+  recall:       {i:'💭', en:'Recalling',       ru:'Вспоминаю'},
+  forget:       {i:'🗑️', en:'Forgetting',      ru:'Забываю'},
+  datetime:     {i:'🕐', en:'Time',            ru:'Время'},
+  calculate:    {i:'🧮', en:'Calculating',     ru:'Вычисляю'},
+  generate_image:{i:'🎨', en:'Drawing image',  ru:'Рисую картинку'}
 };
 
 function toolArg(s){
@@ -331,14 +448,15 @@ function toolArg(s){
 }
 
 function toolChip(s){
-  const meta = TOOL_META[s.tool] || {i:'🔧', n:s.tool};
+  const meta = TOOL_META[s.tool] || {i:'🔧', en:s.tool, ru:s.tool};
+  const name = meta[LANG] || meta.en || s.tool;
   const ok = !/^(ОШИБКА|error)/i.test(String(s.result || ''));
   const arg = toolArg(s);
   const el = document.createElement('div');
   el.className = 'tool-chip ' + (ok ? 'ok' : 'bad');
   el.innerHTML =
     '<span class="tc-ic">' + meta.i + '</span>' +
-    '<span class="tc-body"><b>' + meta.n + '</b>' +
+    '<span class="tc-body"><b>' + name + '</b>' +
     (arg ? '<i>' + escapeHtml(arg) + '</i>' : '') +
     '<code>' + escapeHtml(s.tool) + '</code></span>' +
     '<span class="tc-dot"></span>';
@@ -356,8 +474,8 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId){
  const m=document.createElement('div');m.className='msg '+cls;
  if(msgId) m.dataset.mid=msgId;
  m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
-   `<button title="Копировать" onclick="copyMsg(this)">⧉</button>`+
-   `<button class="del-btn" title="Удалить" onclick="deleteMsg(this)">🗑</button>`+
+   `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
+   `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
    `</span></div><div class="bubble"></div>`;
  m.querySelector('.bubble').textContent=text;
  chat.appendChild(m);
@@ -371,7 +489,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId){
 }
 function typing(on){
  if(on){const t=document.createElement('div');t.className='msg bot';t.id='typing';
-  t.innerHTML='<div class="who bot-who">Агент</div><div class="bubble typing"><i></i><i></i><i></i></div>';
+  t.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><i></i><i></i><i></i></div>';
   chat.appendChild(t);chat.scrollTop=chat.scrollHeight;}
  else document.getElementById('typing')?.remove();
 }
@@ -386,7 +504,7 @@ function setBusy(on){
   if (!b) return;
   b.classList.toggle('working', busy);
   b.textContent = busy ? '■' : '➤';
-  b.title = busy ? 'Остановить запрос' : 'Отправить';
+  b.title = busy ? t('btn.stop') : t('btn.send');
   b.setAttribute('aria-label', b.title);
   b.disabled = false;
 }
@@ -406,7 +524,7 @@ function stopRequest(){
   }
   typing(false);
   setBusy(false);
-  bubble('bot','bot-who','Система','⏹ Запрос остановлен.');
+  bubble('bot','bot-who',t('who.system'), t('msg.stopped'));
   currentController = null;
 }
 function stats(){
@@ -425,9 +543,9 @@ async function submit(){
   const d=await r.json();typing(false);
   if(d.chat_id){ currentChatId = d.chat_id; }
   if(d.message_ids && d.message_ids.user){ um.dataset.mid = d.message_ids.user; }
-  if(d.error){const m=bubble('bot','bot-who','Агент','⚠ SYSTEM ERROR: '+d.error);m.querySelector('.bubble').classList.add('err-b');}
+  if(d.error){const m=bubble('bot','bot-who',t('who.agent'),'⚠ SYSTEM ERROR: '+d.error);m.querySelector('.bubble').classList.add('err-b');}
   else{
-   const m=bubble('bot','bot-who','Агент','',true);const b=m.querySelector('.bubble');
+   const m=bubble('bot','bot-who',t('who.agent'),'',true);const b=m.querySelector('.bubble');
    b.innerHTML='<div class="tool-flow"></div><div class="answer"></div>';
    const flow=b.querySelector('.tool-flow');
    const answer=b.querySelector('.answer');
@@ -461,7 +579,7 @@ async function submit(){
     if(e && e.name==='AbortError'){
       // остановлено пользователем — stopRequest уже сказал «Запрос остановлен»
     }else{
-      const m=bubble('bot','bot-who','Агент','⚠ CONNECTION LOST: '+e);
+      const m=bubble('bot','bot-who',t('who.agent'),'⚠ CONNECTION LOST: '+e);
       m.querySelector('.bubble').classList.add('err-b');
     }
  }
@@ -514,9 +632,9 @@ input.addEventListener('input',()=>{input.style.height='auto';input.style.height
 })();
 
 async function clearMem(){
- if(!confirm('PURGE ALL MEMORY?'))return;
+ if(!confirm(t('confirm.purgeMem')))return;
  await fetch('/api/memory/clear',{method:'POST'});
- const m=bubble('bot','bot-who','Система','🧹 MEMORY BANKS PURGED.');
+ const m=bubble('bot','bot-who',t('who.system'), t('msg.memPurged'));
 }
 /* --- ПАМЯТЬ: факты + изображения --- */
 let memCurrent = 'facts';
@@ -537,17 +655,17 @@ async function memTab(name){
   const body = document.getElementById('memBody');
   document.getElementById('mtFacts').classList.toggle('active', name === 'facts');
   document.getElementById('mtImages').classList.toggle('active', name === 'images');
-  body.innerHTML = '<div class="mem-empty">Загрузка…</div>';
+  body.innerHTML = '<div class="mem-empty">' + t('memory.loading') + '</div>';
 
   if(name === 'facts'){
     try{
       const m = await (await fetch('/api/memory')).json();
       const facts = (m.facts || []).slice().reverse();
-      if(!facts.length){ body.innerHTML = '<div class="mem-empty">Память пуста</div>'; return; }
+      if(!facts.length){ body.innerHTML = '<div class="mem-empty">' + t('memory.empty') + '</div>'; return; }
       body.innerHTML = '<div class="mem-facts">' + facts.map(f =>
         `<div class="mem-fact"><span class="mem-time">${escapeHtml(f.time || '')}</span><span class="mem-text">${escapeHtml(f.text || '')}</span></div>`
       ).join('') + '</div>';
-    }catch(e){ body.innerHTML = '<div class="mem-empty">Ошибка: ' + e + '</div>'; }
+    }catch(e){ body.innerHTML = '<div class="mem-empty">' + t('memory.error') + e + '</div>'; }
     return;
   }
 
@@ -555,7 +673,7 @@ async function memTab(name){
     const d = await (await fetch('/api/images')).json();
     const imgs = d.images || [];
     memImages = imgs;
-    if(!imgs.length){ body.innerHTML = '<div class="mem-empty">Изображений нет</div>'; return; }
+    if(!imgs.length){ body.innerHTML = '<div class="mem-empty">' + t('memory.noImages') + '</div>'; return; }
     body.innerHTML = '<div class="mem-grid">' + imgs.map((i, idx) =>
       `<div class="mem-img" onclick="openViewer(${idx})" title="${escapeHtml(i.name)} · ${Math.round(i.size/1024)} КБ">
          <img src="${escapeHtml(i.url)}" alt="${escapeHtml(i.name)}" loading="lazy">
@@ -563,7 +681,7 @@ async function memTab(name){
          <button class="mem-del" title="Удалить" aria-label="Удалить"
                  onclick="event.stopPropagation();deleteImage(${idx})">🗑</button>
        </div>`).join('') + '</div>';
-  }catch(e){ body.innerHTML = '<div class="mem-empty">Ошибка: ' + e + '</div>'; }
+  }catch(e){ body.innerHTML = '<div class="mem-empty">' + t('memory.error') + e + '</div>'; }
 }
 
 /* --- ПРОСМОТРЩИК ИЗОБРАЖЕНИЙ (lightbox) --- */
@@ -662,7 +780,7 @@ function downloadImage(i){
 async function deleteImage(i){
   const it = memImages[i];
   if(!it) return;
-  if(!confirm('Удалить «' + it.name + '»?')) return;
+  if(!confirm(t('confirm.delImage', {name: it.name}))) return;
   try{
     const r = await fetch('/api/images/delete', {
       method:'POST',
@@ -749,7 +867,7 @@ async function openChat(id){
     for(const m of (d.messages || [])){
       const isUser = m.role === 'user';
       const el = bubble(isUser ? 'user' : 'bot', isUser ? 'user-who' : 'bot-who',
-                        isUser ? 'Вы' : 'Агент', '', false, m.id);
+                        isUser ? t('who.you') : t('who.agent'), '', false, m.id);
       el.querySelector('.bubble').innerHTML = renderMarkdown(m.content || '');
       el.querySelectorAll('pre code').forEach(function(b){ try{ hljs.highlightElement(b); }catch(e){} });
     }
@@ -761,7 +879,7 @@ async function openChat(id){
 
 async function deleteChat(ev, id){
   if(ev) ev.stopPropagation();
-  if(!confirm('Удалить этот чат и всю его историю?')) return;
+  if(!confirm(t('confirm.delChat'))) return;
   await fetch('/api/chats/delete', {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({chat_id: id})});
   if(currentChatId === id){ currentChatId = null; chat.innerHTML = ''; }
@@ -817,7 +935,7 @@ async function deleteMsg(btn){
   if(!m) return;
   const mid = m.dataset.mid;
   if(!mid) return;
-  if(!confirm('Удалить это сообщение?')) return;
+  if(!confirm(t('confirm.delMsg'))) return;
   await fetch('/api/messages/delete', {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({id: Number(mid)})});
   m.remove();
@@ -853,11 +971,11 @@ async function switchModel(id){
   const r=await(await fetch('/api/model/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:id})})).json();
   if(r.ok){
    updateModelInfo();
-   bubble('bot','bot-who','Система','✅ '+r.message);
+   bubble('bot','bot-who',t('who.system'),'✅ '+r.message);
   }else{
-   bubble('bot','bot-who','Система','⚠ '+r.error);
+   bubble('bot','bot-who',t('who.system'),'⚠ '+r.error);
   }
- }catch(e){bubble('bot','bot-who','Система','⚠ Ошибка переключения: '+e);}
+ }catch(e){bubble('bot','bot-who',t('who.system'),'⚠ '+t('msg.modelError')+e);}
 }
 try{document.documentElement.setAttribute("mk3","before-boot");}catch(e){}
 function bootModels(){ try{ loadModels(); }catch(e){} setTimeout(function(){ try{ loadModels(); }catch(e){} }, 700); }
@@ -870,18 +988,21 @@ document.addEventListener("visibilitychange", function(){ try{ loadModels(); }ca
  const m=await(await fetch('/api/memory')).json();
  document.getElementById('stFacts').textContent=(m.facts||[]).length;
 })();
+
+/* init language (EN by default) */
+try{ applyI18n(); }catch(e){}
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <!-- ===================== MEMORY MODAL ===================== -->
   <div class="modal" id="memModal">
     <div class="modal-box">
       <div class="modal-head">
-        <span>🧠 ПАМЯТЬ АГЕНТА</span>
+        <span data-i18n="memory.title">🧠 AGENT MEMORY</span>
         <button onclick="closeMemory()">✕</button>
       </div>
       <div class="modal-tabs">
-        <button class="mt active" id="mtFacts" onclick="memTab('facts')">Факты</button>
-        <button class="mt" id="mtImages" onclick="memTab('images')">Изображения</button>
+        <button class="mt active" id="mtFacts" onclick="memTab('facts')" data-i18n="memory.facts">Facts</button>
+        <button class="mt" id="mtImages" onclick="memTab('images')" data-i18n="memory.images">Images</button>
       </div>
       <div class="modal-body" id="memBody"></div>
     </div>
@@ -893,8 +1014,8 @@ document.addEventListener("visibilitychange", function(){ try{ loadModels(); }ca
       <img class="lb-img" id="lbImg" src="" alt="">
       <button class="lb-nav lb-next" onclick="nextImage()">›</button>
       <div class="lb-bar">
-        <button class="lb-act" onclick="downloadImage(lbIndex)">⤓ Скачать</button>
-        <button class="lb-act danger" onclick="deleteImage(lbIndex)">🗑 Удалить</button>
+        <button class="lb-act" data-i18n="lb.download" onclick="downloadImage(lbIndex)">⤓ Download</button>
+        <button class="lb-act danger" data-i18n="lb.delete" onclick="deleteImage(lbIndex)">🗑 Delete</button>
       </div>
       <div class="lb-caption" id="lbCaption"></div>
     </div>

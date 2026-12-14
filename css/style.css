@@ -1388,3 +1388,29 @@ pre.code-live {
 /* === CHAT IMAGES: click to zoom === */
 .msg .bubble img { cursor: zoom-in; }
 .msg .bubble img:hover { filter: brightness(1.05); }
+
+/* === LANGUAGE SWITCH === */
+.lang {
+  display: flex; gap: 3px; padding: 3px;
+  border-radius: 9px;
+  background: rgba(34, 211, 238, 0.06);
+  border: 1px solid rgba(34, 211, 238, 0.18);
+}
+.lang button {
+  padding: 4px 9px; border: 0; border-radius: 6px; cursor: pointer;
+  background: none; color: #7d8da4;
+  font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 1.2px;
+  transition: color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.lang button:hover { color: #d9f6ff; }
+.lang button.active {
+  color: #05070c;
+  background: linear-gradient(135deg, #22d3ee, #8b5cf6);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.40);
+}
+
+@media (max-width: 860px) {
+  .lang { margin-left: auto; }
+  .lang button { padding: 5px 8px; font-size: 10px; }
+  .topbar { gap: 6px; }
+}

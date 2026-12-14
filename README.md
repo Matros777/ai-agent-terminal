@@ -7,7 +7,7 @@ and a ready toolset — web search, crypto analytics, SEO research, SVG/image ge
 No accounts, no telemetry, no vendor lock-in: any OpenAI-compatible provider works, including local
 models via Ollama, LM Studio or vLLM.
 
-![AI Agent Terminal](assets/ai-agent-16x9.png)
+![AI Agent Terminal](assets/ui.png)
 
 ## Why
 
@@ -23,7 +23,9 @@ your model provider key.
 
 ## Screenshots
 
-![Interface]()
+![Interface](assets/ui.png)
+
+The UI is English by default; the `EN | RU` switch in the top bar changes the interface language and is remembered per browser.
 
 ## Tools
 
