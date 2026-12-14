@@ -2048,3 +2048,110 @@ pre.code-live {
   .box-foot .send { flex: 0 0 38px; }
   .box-foot .mic-btn { flex: 0 0 38px; }
 }
+
+
+/* === NEUTRAL DARK PANELS: no blue tint — same dark colour as the chat === */
+/* sidebar + chats */
+.sidebar { background: #070707; border-right-color: rgba(255,255,255,.06); }
+.brand { border-bottom-color: rgba(255,255,255,.06); }
+.new-chat { background: linear-gradient(180deg, #0d0d0d, #090909); }
+.new-chat:hover { background: linear-gradient(180deg, #121212, #0d0d0d); }
+.chat-search { background: #0a0a0a; color: #cdbba4; border-color: rgba(255,255,255,.10); }
+.chat-search:focus { border-color: rgba(34,211,238,.55); box-shadow: 0 0 12px rgba(34,211,238,.15); }
+.chat-item { background: #0d0d0d; border-color: rgba(255,255,255,.06); }
+.chat-item:hover { background: #141414; border-color: rgba(255,255,255,.16); }
+.chat-item.active { background: #191919; }
+.chat-res { background: #111; }
+.chat-res:hover { background: #171717; }
+.tools .tool { background: #0e0e0e; border-color: rgba(255,255,255,.06); }
+.tools .tool:hover { background: #151515; }
+.sec.acc:hover { background: #111; border-color: rgba(255,255,255,.10); }
+.side-foot { background: #070707; border-top-color: rgba(255,255,255,.06); }
+.side-foot button { background: #0f0f0f; border-color: rgba(255,255,255,.08); color: #b9aa93; }
+.side-foot button:hover { background: #161616; color: #eafdff; }
+
+/* topbar */
+.topbar { background: rgba(5,5,5,.85); }
+.lang { background: #101010; border-color: rgba(255,255,255,.08); }
+.gear { background: #101010; }
+
+/* modals: settings, memory */
+.modal { background: rgba(0,0,0,.84); }
+.modal-box { background: #0b0b0b; box-shadow: 0 0 45px rgba(0,0,0,.75); }
+.modal-tabs .mt { background: #141414; border-color: rgba(255,255,255,.10); color: #b9aa93; }
+.modal-tabs .mt.active { background: #1d1d1d; }
+.mem-fact { background: #111; }
+.mem-img { background: #0c0c0c; }
+.mem-cap { background: rgba(8,8,8,.86); }
+
+/* lightbox + file viewer */
+.lb-img { background: #0a0a0a; }
+.lb-close { background: rgba(16,16,16,.9); }
+.lb-close:hover { background: #222; }
+.lb-nav { background: rgba(16,16,16,.85); }
+.lb-nav:hover { background: #222; }
+.lb-caption { background: rgba(8,8,8,.9); }
+.mem-act, .lb-act { background: rgba(12,12,12,.94); }
+.file-view { background: rgba(0,0,0,.8); }
+.fv-box { background: #0b0b0b; box-shadow: 0 20px 60px rgba(0,0,0,.75); }
+.fv-btn { background: #151515; border-color: rgba(255,255,255,.10); color: #cdbba4; }
+.fv-btn:hover { background: #1f1f1f; }
+
+/* settings internals */
+.set-form { border-bottom-color: rgba(255,255,255,.07); }
+.set-row input, .set-row select, .set-row textarea { background: #0a0a0a; color: #e6d7c0; border-color: rgba(255,255,255,.12); }
+.set-row input:focus, .set-row select:focus, .set-row textarea:focus { border-color: rgba(34,211,238,.55); box-shadow: 0 0 12px rgba(34,211,238,.12); }
+.set-btn { background: #151515; color: #d9c9b0; border-color: rgba(255,255,255,.12); }
+.set-btn:hover { background: #1e1e1e; }
+.set-item { background: #101010; border-color: rgba(255,255,255,.08); }
+.set-model, .set-tool { background: #101010; border-color: rgba(255,255,255,.08); }
+.guide-item { background: #101010; border-color: rgba(255,255,255,.08); }
+.sp-default { background: #0a0a0a; border-color: rgba(255,255,255,.10); }
+
+/* chat content */
+.msg .bubble pre { background: #0b0b0b; }
+.tool-chip { background: #111; }
+.tool-chip.bad { background: #121010; }
+.msg .bubble .img-fallback { background: #151515; }
+
+/* composer menus: model picker, attach (+), voice panel */
+.model-menu, .attach-menu, .voice-panel { background: #0b0b0b; box-shadow: 0 14px 44px rgba(0,0,0,.75); }
+.mm-item:hover { background: #161616; }
+.mm-item.active { background: #1c1c1c; }
+.am-head button, .fm-toolbar button { background: #141414; border-color: rgba(255,255,255,.10); color: #d6c4ab; }
+.am-head button:hover, .fm-toolbar button:hover { background: #1c1c1c; border-color: rgba(34,211,238,.45); }
+.am-item:hover { background: #161616; }
+.am-item.active { background: #1c1c1c; }
+#memBody .am-item.sel { background: #161616; }
+.attach-chip { background: #101010; }
+.vp-lang { background: #161616; border-color: rgba(255,255,255,.12); color: #cdbba4; }
+.vp-lang:hover { background: #1f1f1f; }
+
+/* === DARK NEUTRAL SCROLLBARS (chat colour) === */
+* { scrollbar-width: thin; scrollbar-color: #2c2c2c #0a0a0a; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: #0a0a0a; border-radius: 8px; }
+*::-webkit-scrollbar-thumb {
+  background: #2c2c2c; border-radius: 8px;
+  border: 2px solid transparent; background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: #3d3d3d; background-clip: padding-box; }
+*::-webkit-scrollbar-corner { background: #0a0a0a; }
+.chat { scrollbar-color: #2c2c2c #070707; }
+.chat::-webkit-scrollbar-track { background: #070707; }
+.chat::-webkit-scrollbar-thumb { background: #2e2e2e; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.chat::-webkit-scrollbar-thumb:hover { background: #454545; background-clip: padding-box; }
+.tools, .chat-list, .chat-results, .modal-body, .set-models, .model-menu, .am-list, .fv-body, .sp-default {
+  scrollbar-color: #333 #0c0c0c;
+}
+pre { scrollbar-color: #333 #0b0b0b; }
+pre::-webkit-scrollbar { width: 6px; height: 6px; }
+pre::-webkit-scrollbar-track { background: #0b0b0b; }
+pre::-webkit-scrollbar-thumb { background: #303030; border-radius: 6px; border: 1px solid transparent; background-clip: padding-box; }
+pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: padding-box; }
+#input { scrollbar-color: #333 transparent; }
+#input::-webkit-scrollbar { width: 6px; }
+#input::-webkit-scrollbar-track { background: transparent; }
+#input::-webkit-scrollbar-thumb { background: #303030; border-radius: 6px; border: 1px solid transparent; background-clip: padding-box; }
+#input::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: padding-box; }
+.modal-tabs::-webkit-scrollbar-thumb { background: #3a3a3a; }
