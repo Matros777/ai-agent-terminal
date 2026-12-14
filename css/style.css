@@ -2023,3 +2023,28 @@ pre.code-live {
   .voice-panel { padding: 8px 10px 8px 11px; }
   .vp-text { max-width: 190px; }
 }
+
+
+/* === FIX: long model name must not push mic/send out of the box === */
+.box-foot { min-width: 0; flex-wrap: nowrap; }
+.box-foot .model-pick { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 128px); margin-right: auto; }
+.box-foot .model-pick .mp-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box-foot .send { flex: 0 0 36px; }
+.box-foot .mic-btn { flex: 0 0 36px; }
+
+.vp-lang {
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  color: #8fd9ea; border-radius: 6px; cursor: pointer;
+  font-family: 'Share Tech Mono', monospace; font-size: 10px; line-height: 1;
+  padding: 4px 5px; min-width: 28px;
+}
+.vp-lang:hover { background: rgba(34, 211, 238, 0.18); color: #eafdff; }
+.vp-lang:focus { outline: none; }
+
+@media (max-width: 860px) {
+  .box-foot { gap: 6px; }
+  .box-foot .model-pick { max-width: calc(100% - 146px); font-size: 11px; padding: 0 4px; }
+  .box-foot .send { flex: 0 0 38px; }
+  .box-foot .mic-btn { flex: 0 0 38px; }
+}

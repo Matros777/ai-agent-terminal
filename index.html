@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215w">
+<link rel="stylesheet" href="css/style.css?v=20261215x">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -151,6 +151,7 @@
           <div class="voice-panel" id="voicePanel" hidden>
             <span class="vp-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8.5" y1="21" x2="15.5" y2="21"/></svg></span>
             <span class="vp-text" id="voiceText">Listening…</span>
+            <button type="button" class="vp-lang" id="voiceLangBtn" title="Language" data-i18n-title="voice.lang" onclick="toggleVoiceLang()">RU</button>
             <button type="button" class="vp-stop" id="voiceStop" title="Stop" data-i18n-title="voice.stop" onclick="stopVoice()">✕</button>
           </div>
         </div>
@@ -223,6 +224,7 @@ const I18N = {
     "voice.nosupport": "Voice input is not supported in this browser",
     "voice.https": "Voice input requires HTTPS",
     "voice.error": "Voice error: ",
+    "voice.lang": "Recognition language (tap to switch)",
     "memory.loading": "Loading…",
     "memory.empty": "Memory is empty",
     "memory.noImages": "No images yet",
@@ -378,6 +380,7 @@ const I18N = {
     "voice.nosupport": "Голосовой ввод не поддерживается в этом браузере",
     "voice.https": "Голосовой ввод работает только по HTTPS",
     "voice.error": "Ошибка голоса: ",
+    "voice.lang": "Язык распознавания (нажми, чтобы переключить)",
     "memory.loading": "Загрузка…",
     "memory.empty": "Память пуста",
     "memory.noImages": "Изображений нет",
@@ -1732,11 +1735,18 @@ async function loadModels(){
  }catch(e){}
 }
 
+function shortModelName(n){
+ const s = String(n || '');
+ if(s.length <= 22) return s;
+ return s.slice(0, 12) + '…' + s.slice(-8);
+}
 function updateModelInfo(){
  const cur = modelList.find(function(m){ return m.current; }) || modelList[0];
  if(cur){
   const nm = document.getElementById('mpName');
-  if(nm) nm.textContent = cur.name;
+  if(nm) nm.textContent = shortModelName(cur.name);
+  const pick = document.getElementById('modelPick');
+  if(pick) pick.title = cur.name + ' · ' + cur.ctx;
   const info = document.getElementById('modelInfo');
   if(info) info.textContent = cur.icon + ' ' + cur.name + ' · ' + cur.ctx;
  }
@@ -1755,6 +1765,30 @@ function renderModelMenu(){
 
 /* === ГОЛОСОВОЙ ВВОД (Web Speech API / SpeechRecognition) === */
 let voiceRecog = null, voiceOn = false, voiceBase = '', voiceFinal = '';
+let voiceLang = null;
+
+function defaultVoiceLang(){
+  try{
+    const saved = localStorage.getItem('ai_voice_lang');
+    if(saved === 'ru-RU' || saved === 'en-US') return saved;
+  }catch(e){}
+  const nav = String(navigator.language || 'en-US').toLowerCase();
+  if((typeof LANG !== 'undefined' && LANG === 'ru') || nav.indexOf('ru') === 0) return 'ru-RU';
+  return 'en-US';
+}
+function updateVoiceLangUi(){
+  const b = document.getElementById('voiceLangBtn');
+  if(b) b.textContent = (voiceLang || 'ru-RU').slice(0, 2).toUpperCase();
+}
+function toggleVoiceLang(){
+  const next = ((voiceLang || 'ru-RU').indexOf('ru') === 0) ? 'en-US' : 'ru-RU';
+  const was = voiceOn;
+  if(was) stopVoice();
+  voiceLang = next;
+  try{ localStorage.setItem('ai_voice_lang', next); }catch(e){}
+  updateVoiceLangUi();
+  if(was) startVoice(true);
+}
 
 function setMicState(on){
   const b = document.getElementById('micBtn');
@@ -1781,8 +1815,9 @@ function stopVoice(){
   setMicState(false);
   showVoicePanel(false);
 }
-function startVoice(){
-  if(voiceOn){ stopVoice(); return; }
+function startVoice(force){
+  if(voiceOn && force !== true){ stopVoice(); return; }
+  if(!voiceLang) voiceLang = defaultVoiceLang();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ setAttachStatus(t('voice.nosupport'), true); return; }
   if(window.isSecureContext === false){ setAttachStatus(t('voice.https'), true); return; }
@@ -1791,11 +1826,11 @@ function startVoice(){
   voiceRecog = rec;
   voiceBase = input.value || '';
   voiceFinal = '';
-  rec.lang = (typeof LANG !== 'undefined' && LANG === 'ru') ? 'ru-RU' : 'en-US';
+  rec.lang = voiceLang;
   rec.interimResults = true;
   rec.continuous = true;
   rec.maxAlternatives = 1;
-  rec.onstart = function(){ voiceOn = true; setMicState(true); showVoicePanel(true); };
+  rec.onstart = function(){ voiceOn = true; setMicState(true); updateVoiceLangUi(); showVoicePanel(true); };
   rec.onresult = function(ev){
     let interim = '', fin = '';
     try{
