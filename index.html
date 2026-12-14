@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215z">
+<link rel="stylesheet" href="css/style.css?v=20261216a">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -878,7 +878,7 @@ async function submit(){
  let text=input.value.trim();
  if(!text && atts.length) text=t('msg.withAttach');
  if((!text && !atts.length)||busy)return;
- input.value='';input.style.height='';
+ input.value='';input.style.height='';input.classList.remove('has-scroll');
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
  if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
@@ -986,7 +986,15 @@ async function submit(){
 }
 
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
-input.addEventListener('input',()=>{if(!input.value){input.style.height='';return;}input.style.height='auto';input.style.height=Math.min(input.scrollHeight,92)+'px';});
+function growInput(){
+ if(!input.value){ input.style.height=''; input.classList.remove('has-scroll'); return; }
+ input.style.height='auto';
+ const need=input.scrollHeight, max=92;
+ input.style.height=Math.min(need,max)+'px';
+ input.classList.toggle('has-scroll', need>max+1);
+}
+input.addEventListener('input', growInput);
+try{ growInput(); }catch(e){}
 
 /* === ВЛОЖЕНИЯ: "+" в поле ввода, загрузка файлов/скриншотов, рабочая папка workspace === */
 let pendingAttachments = [];   // [{name, path, kind, url, size}]

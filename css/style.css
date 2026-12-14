@@ -2155,3 +2155,13 @@ pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: paddi
 #input::-webkit-scrollbar-thumb { background: #303030; border-radius: 6px; border: 1px solid transparent; background-clip: padding-box; }
 #input::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: padding-box; }
 .modal-tabs::-webkit-scrollbar-thumb { background: #3a3a3a; }
+
+
+/* === INPUT: scrollbar only when the field reached max height (with long text) === */
+#input { overflow-y: hidden; scrollbar-width: none; }
+#input::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#input.has-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+#input.has-scroll::-webkit-scrollbar { width: 6px; height: 6px; display: block; }
+#input.has-scroll::-webkit-scrollbar-track { background: transparent; }
+#input.has-scroll::-webkit-scrollbar-thumb { background: #303030; border-radius: 6px; border: 1px solid transparent; background-clip: padding-box; }
+#input.has-scroll::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: padding-box; }
