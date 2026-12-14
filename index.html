@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261214f">
+<link rel="stylesheet" href="css/style.css?v=20261214h">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -242,6 +242,13 @@ function applyI18n(){
   document.querySelectorAll('[data-i18n-aria]').forEach(function(el){ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
   document.querySelectorAll('#langSwitch [data-lang]').forEach(function(b){
     b.classList.toggle('active', b.getAttribute('data-lang') === LANG);
+  });
+  document.querySelectorAll('.msg[data-who-key]').forEach(function(m){
+    const w = m.querySelector('.who');
+    if(!w) return;
+    const key = m.getAttribute('data-who-key');
+    if(w.firstChild && w.firstChild.nodeType === 3) w.firstChild.nodeValue = t(key);
+    else w.insertBefore(document.createTextNode(t(key)), w.firstChild);
   });
   if (typeof busy !== 'undefined'){
     const sb = document.getElementById('send');
@@ -474,9 +481,10 @@ function makeDots(){
   return d;
 }
 
-function bubble(cls,whoClass,who,text,anchorTop,msgId){
+function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  const m=document.createElement('div');m.className='msg '+cls;
  if(msgId) m.dataset.mid=msgId;
+ if(whoKey) m.dataset.whoKey=whoKey;
  m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
    `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
@@ -492,7 +500,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId){
  return m;
 }
 function typing(on){
- if(on){const box=document.createElement('div');box.className='msg bot';box.id='typing';
+ if(on){const box=document.createElement('div');box.className='msg bot';box.id='typing';box.dataset.whoKey='who.agent';
   box.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><i></i><i></i><i></i></div>';
   chat.appendChild(box);chat.scrollTop=chat.scrollHeight;}
  else document.getElementById('typing')?.remove();
@@ -528,7 +536,7 @@ function stopRequest(){
   }
   typing(false);
   setBusy(false);
-  bubble('bot','bot-who',t('who.system'), t('msg.stopped'));
+  bubble('bot','bot-who',t('who.system'), t('msg.stopped'), false, null, 'who.system');
   currentController = null;
 }
 function stats(){
@@ -539,7 +547,7 @@ async function ask(chip){input.value=chip.textContent;submit();}
 async function submit(){
  const text=input.value.trim();if(!text||busy)return;
  input.value='';input.style.height='auto';
- const um=bubble('user','user-who','Вы',text);msgCount++;typing(true);setBusy(true);
+ const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');msgCount++;typing(true);setBusy(true);
  currentController = new AbortController();
 
  try{
@@ -547,9 +555,9 @@ async function submit(){
   const d=await r.json();typing(false);
   if(d.chat_id){ currentChatId = d.chat_id; }
   if(d.message_ids && d.message_ids.user){ um.dataset.mid = d.message_ids.user; }
-  if(d.error){const m=bubble('bot','bot-who',t('who.agent'),'⚠ SYSTEM ERROR: '+d.error);m.querySelector('.bubble').classList.add('err-b');}
+  if(d.error){const m=bubble('bot','bot-who',t('who.agent'),'⚠ SYSTEM ERROR: '+d.error,false,null,'who.agent');m.querySelector('.bubble').classList.add('err-b');}
   else{
-   const m=bubble('bot','bot-who',t('who.agent'),'',true);const b=m.querySelector('.bubble');
+   const m=bubble('bot','bot-who',t('who.agent'),'',true,null,'who.agent');const b=m.querySelector('.bubble');
    b.innerHTML='<div class="tool-flow"></div><div class="answer"></div>';
    const flow=b.querySelector('.tool-flow');
    const answer=b.querySelector('.answer');
@@ -583,7 +591,7 @@ async function submit(){
     if(e && e.name==='AbortError'){
       // остановлено пользователем — stopRequest уже сказал «Запрос остановлен»
     }else{
-      const m=bubble('bot','bot-who',t('who.agent'),'⚠ CONNECTION LOST: '+e);
+      const m=bubble('bot','bot-who',t('who.agent'),'⚠ CONNECTION LOST: '+e,false,null,'who.agent');
       m.querySelector('.bubble').classList.add('err-b');
     }
  }
@@ -638,7 +646,7 @@ input.addEventListener('input',()=>{input.style.height='auto';input.style.height
 async function clearMem(){
  if(!confirm(t('confirm.purgeMem')))return;
  await fetch('/api/memory/clear',{method:'POST'});
- const m=bubble('bot','bot-who',t('who.system'), t('msg.memPurged'));
+ const m=bubble('bot','bot-who',t('who.system'), t('msg.memPurged'), false, null, 'who.system');
 }
 /* --- ПАМЯТЬ: факты + изображения --- */
 let memCurrent = 'facts';
@@ -878,7 +886,7 @@ async function openChat(id){
     for(const m of (d.messages || [])){
       const isUser = m.role === 'user';
       const el = bubble(isUser ? 'user' : 'bot', isUser ? 'user-who' : 'bot-who',
-                        isUser ? t('who.you') : t('who.agent'), '', false, m.id);
+                        isUser ? t('who.you') : t('who.agent'), '', false, m.id, isUser ? 'who.you' : 'who.agent');
       el.querySelector('.bubble').innerHTML = renderMarkdown(m.content || '');
       el.querySelectorAll('pre code').forEach(function(b){ try{ hljs.highlightElement(b); }catch(e){} });
     }
@@ -982,11 +990,11 @@ async function switchModel(id){
   const r=await(await fetch('/api/model/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:id})})).json();
   if(r.ok){
    updateModelInfo();
-   bubble('bot','bot-who',t('who.system'),'✅ '+r.message);
+   bubble('bot','bot-who',t('who.system'),'✅ '+r.message,false,null,'who.system');
   }else{
-   bubble('bot','bot-who',t('who.system'),'⚠ '+r.error);
+   bubble('bot','bot-who',t('who.system'),'⚠ '+r.error,false,null,'who.system');
   }
- }catch(e){bubble('bot','bot-who',t('who.system'),'⚠ '+t('msg.modelError')+e);}
+ }catch(e){bubble('bot','bot-who',t('who.system'),'⚠ '+t('msg.modelError')+e,false,null,'who.system');}
 }
 try{document.documentElement.setAttribute("mk3","before-boot");}catch(e){}
 function bootModels(){ try{ loadModels(); }catch(e){} setTimeout(function(){ try{ loadModels(); }catch(e){} }, 700); }

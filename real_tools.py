@@ -1012,6 +1012,95 @@ def tool_svg_create(args: dict) -> str:
     )
 
 
+def tool_art_search(args: dict) -> str:
+    """
+    Поиск работ художника в Met Museum одним вызовом:
+    search (artistOrCulture) + проверка карточек по artistDisplayName.
+    """
+    query = (args.get("query") or args.get("artist") or "").strip()
+    artist = (args.get("artist") or query).strip()
+    if not query:
+        return "ОШИБКА: нужен query (имя художника или тема)"
+    try:
+        limit = int(args.get("limit") or 5)
+    except Exception:
+        limit = 5
+    limit = max(1, min(12, limit))
+
+    base = "https://collectionapi.metmuseum.org/public/collection/v1.1"
+    obj_base = "https://collectionapi.metmuseum.org/public/collection/v1"
+
+    def get_json(url):
+        req = urllib.request.Request(url, headers=API_HEADERS)
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace"))
+
+    def search_ids(extra: str, pages: int = 2):
+        ids = []
+        for page in range(pages):
+            url = (f"{base}/search?q={urllib.parse.quote(query)}&hasImages=true"
+                   f"&offset={page * 40}&limit=40{extra}")
+            try:
+                data = get_json(url)
+            except Exception as e:
+                if page == 0:
+                    raise
+                break
+            chunk = data.get("objectIDs") or []
+            ids.extend(chunk)
+            if len(chunk) < 40:
+                break
+        return ids
+
+    try:
+        ids = search_ids("&artistOrCulture=true") if artist else []
+        if not ids:
+            ids = search_ids("")
+    except Exception as e:
+        return f"ОШИБКА поиска Met: {e}"
+
+    if not ids:
+        return f"Met: по «{query}» ничего не найдено"
+
+    found, others = [], []
+    alow = artist.lower()
+    for oid in ids[:80]:
+        if len(found) >= limit:
+            break
+        try:
+            obj = get_json(f"{obj_base}/objects/{oid}")
+        except Exception:
+            continue
+        name = (obj.get("artistDisplayName") or "").strip()
+        item = {
+            "title": (obj.get("title") or "").strip(),
+            "date": (obj.get("objectDate") or "").strip(),
+            "artist": name,
+            "image": obj.get("primaryImageSmall") or obj.get("primaryImage") or "",
+            "link": obj.get("objectURL") or "",
+        }
+        if alow and alow in name.lower():
+            found.append(item)
+        elif len(others) < 5:
+            others.append(item)
+
+    if not found:
+        lines = [f"Met: работ, где artistDisplayName содержит «{artist}», не нашлось.",
+                 "Ближайшие результаты поиска (другие авторы):"]
+        for it in others:
+            lines.append(f"- {it['title']} ({it['date']}) — {it['artist'] or 'автор не указан'}")
+        return "\n".join(lines)
+
+    lines = [f"Met Museum · {artist}: найдено {len(found)} работ"]
+    for i, it in enumerate(found, 1):
+        lines.append(f"{i}. {it['title']} — {it['date'] or 'дата не указана'}")
+        if it["image"]:
+            lines.append(f"   ![]({it['image']})")
+        if it["link"]:
+            lines.append(f"   {it['link']}")
+    return "\n".join(lines)
+
+
 # ----------------------------------------------------------------------------
 # Реестр инструментов
 # ----------------------------------------------------------------------------
@@ -1135,6 +1224,11 @@ TOOLS: dict[str, dict[str, Any]] = {
         "fn": tool_calculate,
         "description": "Вычислить выражение",
         "args": '{"expression": "2+2*2"}',
+    },
+    "art_search": {
+        "fn": tool_art_search,
+        "description": "Поиск работ художника в Met Museum одним вызовом (с фильтром по автору)",
+        "args": '{"query": "Ribera", "artist": "Ribera", "limit": 5}',
     },
     "generate_image": {
         "fn": tool_generate_image,

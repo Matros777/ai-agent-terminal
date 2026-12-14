@@ -140,6 +140,8 @@ SYSTEM_PROMPT = """Ты — автономный ИИ-агент. Отвечай
 {"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент
 {"final": "ответ"} — дать финальный ответ
 
+ГЛАВНОЕ ПРАВИЛО: если вопрос требует внешних или проверяемых данных (курсы, цены, новости, версии, картины и музеи, API, документы, «последний/свежий/актуальный»), ТЫ ОБЯЗАН сначала вызвать подходящий инструмент и отвечать по его результату. Ответ без вызова инструмента в таких случаях считается ошибкой. Сначала инструмент — потом final.
+
 Валидность JSON обязательна: ответ должен парситься json.loads. Внутри строк экранируй
 переводы строк как \\n, кавычки как \\", обратные слэши как \\\\. Никакого текста до или после JSON.
 НИКОГДА не используй {"tool": "final"} — финальный ответ даётся только ключом final: {"final": "текст"}.
@@ -226,7 +228,8 @@ Met Museum: поиск — https://collectionapi.metmuseum.org/public/collection
   карточка объекта — https://collectionapi.metmuseum.org/public/collection/v1/objects/<objectID>
 Art Institute of Chicago (api.artic.edu) закрыт Cloudflare-челленджем (403) — не трать попытки на него.
 Для картин, дат и авторства используй:
-  Wikimedia Commons: https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=<запрос>&srlimit=5&format=json
+  ЖЁСТКО: любые запросы про картины, музеи, художников — сначала вызывай art_search (query + artist), затем отвечай по его результатам. Не выдумывай ссылки, номера объектов и названия: только то, что вернул инструмент. Если инструмент ничего не нашёл — так и скажи.
+Wikimedia Commons: https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=<запрос>&srlimit=5&format=json
   Wikipedia: https://en.wikipedia.org/api/rest_v1/page/summary/<Название_статьи>
   Wikidata: https://www.wikidata.org/w/api.php?action=wbsearchentities&search=<запрос>&language=en&format=json
 
@@ -448,7 +451,7 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
     steps, final = [], None
     fallback_note = None
     seen = {}
-    for step_i in range(1, 6):
+    for step_i in range(1, 11):
         try:
             raw, used_model, fell_back = _llm_chat_safe(messages, log)
             if fell_back and not fallback_note:
@@ -516,7 +519,7 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
         # шаги кончились — просим финальный ответ без инструментов
         try:
             messages.append({"role": "user", "content":
-                "Лимит инструментов исчерпан. Сейчас дай финальный ответ {\"final\": \"...\"} "
+                "Лимит шагов (10) исчерпан. Сейчас дай финальный ответ {\"final\": \"...\"} "
                 "по тому, что уже известно. Без новых вызовов инструментов."})
             raw, used_model, fell_back = _llm_chat_safe(messages, log)
             if fell_back and not fallback_note:
@@ -528,8 +531,8 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
             except Exception:
                 final = raw.strip()
         except Exception:
-            final = "Лимит шагов исчерпан."
-    result_final = final or "Лимит шагов исчерпан."
+            final = "Лимит шагов (10) исчерпан."
+    result_final = final or "Лимит шагов (10) исчерпан."
     if fallback_note:
         result_final = fallback_note + "\n\n" + result_final
     return {"steps": steps, "final": result_final}
