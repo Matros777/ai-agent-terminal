@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215s">
+<link rel="stylesheet" href="css/style.css?v=20261215t">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -283,6 +283,8 @@ const I18N = {
     "settings.security": "Security & access",
     "settings.workspaceOnly": "Workspace only",
     "settings.isolateShell": "Shell isolation",
+    "settings.fullAccess": "Full access",
+    "settings.fullAccessHint": "Full access turns off both protections: the agent can read and change any files available to the process (inside Docker — the whole container; without Docker — your whole machine as your user) and shell runs as a normal user. Off by default — turn it on only if you trust the agent and need to fix something outside the workspace.",
     "settings.securityHint": "Workspace only: file tools (read / write / list / search / edit / glob) work only inside the agent workspace folder. Shell isolation: shell commands run as a separate sandbox user that cannot read .env or the data folder (works in the Docker image; when running without Docker turn it off, otherwise shell is unavailable). Both are on by default — you decide.",
     "settings.promptTab": "Prompt",
     "settings.promptField": "System prompt",
@@ -426,6 +428,8 @@ const I18N = {
     "settings.security": "Безопасность и доступ",
     "settings.workspaceOnly": "Только рабочая папка",
     "settings.isolateShell": "Изоляция shell",
+    "settings.fullAccess": "Полный доступ",
+    "settings.fullAccessHint": "«Полный доступ» снимает обе защиты: агент может читать и менять любые файлы, доступные процессу (в Docker — весь контейнер; без Docker — вся машина пользователя), shell работает от обычного пользователя. По умолчанию выключено — включай только если доверяешь агенту и нужно править файлы вне рабочей папки.",
     "settings.securityHint": "«Только рабочая папка» — файловые инструменты (чтение / запись / список / поиск / правка / glob) работают только внутри папки workspace. «Изоляция shell» — shell-команды выполняются от отдельного пользователя sandbox, у которого нет доступа к .env и папке data (работает в Docker-образе; при обычном запуске без Docker выключи, иначе shell будет недоступен). Обе включены по умолчанию — решаешь ты.",
     "settings.promptTab": "Промпт",
     "settings.promptField": "Системный промпт",
@@ -2061,10 +2065,27 @@ async function renderGeneral(){
     + '<div class="set-row"><label>' + t('settings.isolateShell') + '</label><select id="sgIsolateShell">'
     + '<option value="1"' + (cfg.isolate_shell !== false ? ' selected' : '') + '>' + t('settings.on') + '</option>'
     + '<option value="0"' + (cfg.isolate_shell === false ? ' selected' : '') + '>' + t('settings.off') + '</option>'
+    + '</select></div>'
+    + '<div class="set-row"><label>' + t('settings.fullAccess') + '</label><select id="sgFullAccess" onchange="syncFullAccessUI()">'
+    + '<option value="0"' + (cfg.full_access !== true ? ' selected' : '') + '>' + t('settings.off') + '</option>'
+    + '<option value="1"' + (cfg.full_access === true ? ' selected' : '') + '>' + t('settings.on') + '</option>'
     + '</select></div></div>'
     + '<div class="set-hint">' + t('settings.securityHint') + '</div>'
+    + '<div class="set-hint">' + t('settings.fullAccessHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
+  syncFullAccessUI();
+}
+
+function syncFullAccessUI(){
+  const fa = document.getElementById('sgFullAccess');
+  const ws = document.getElementById('sgWorkspaceOnly');
+  const iso = document.getElementById('sgIsolateShell');
+  if(!fa || !ws || !iso) return;
+  const on = fa.value === '1';
+  ws.disabled = on; iso.disabled = on;
+  ws.style.opacity = on ? '.45' : '';
+  iso.style.opacity = on ? '.45' : '';
 }
 
 async function saveGeneral(){
@@ -2081,6 +2102,7 @@ async function saveGeneral(){
     approvals: ((document.getElementById('sgApprovals') || {}).value || '1') === '1',
     workspace_only: ((document.getElementById('sgWorkspaceOnly') || {}).value || '1') === '1',
     isolate_shell: ((document.getElementById('sgIsolateShell') || {}).value || '1') === '1',
+    full_access: ((document.getElementById('sgFullAccess') || {}).value || '0') === '1',
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim()
   };

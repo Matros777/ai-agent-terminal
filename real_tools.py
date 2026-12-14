@@ -52,11 +52,19 @@ def _setting_flag(key: str, default: bool) -> bool:
         return default
 
 
+def _full_access() -> bool:
+    return _setting_flag("full_access", False)
+
+
 def _workspace_only() -> bool:
+    if _full_access():
+        return False
     return _setting_flag("workspace_only", True)
 
 
 def _isolate_shell_on() -> bool:
+    if _full_access():
+        return False
     return _setting_flag("isolate_shell", True)
 
 

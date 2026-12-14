@@ -22,6 +22,7 @@ DEFAULTS = {
     "approvals": True,
     "workspace_only": True,
     "isolate_shell": True,
+    "full_access": False,
     "exa_api_key": "",
     "image_api_key": "",
     "image_api_url": "",
@@ -76,6 +77,8 @@ def save(patch: dict) -> dict:
         cur["workspace_only"] = bool(patch.get("workspace_only"))
     if "isolate_shell" in patch:
         cur["isolate_shell"] = bool(patch.get("isolate_shell"))
+    if "full_access" in patch:
+        cur["full_access"] = bool(patch.get("full_access"))
     if "image_api_key" in patch:
         cur["image_api_key"] = str(patch.get("image_api_key") or "").strip()[:200]
     if "image_api_url" in patch:
