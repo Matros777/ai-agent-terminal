@@ -24,6 +24,7 @@ import chats as chat_store
 from domino import DominoGame
 from agent import llm_chat_as
 import auth
+import providers
 
 SESSION_COOKIE = "ai_session"
 
@@ -394,6 +395,26 @@ class Handler(SimpleHTTPRequestHandler):
             auth.revoke(self._cookie(SESSION_COOKIE))
             return self._json_cookie({"ok": True}, clear=True)
 
+        if self.path.startswith("/api/providers/"):
+            data = self._body()
+            action = self.path.split("/api/providers/", 1)[1].strip("/")
+            if action == "save":
+                return self._json(providers.upsert_provider(data))
+            if action == "delete":
+                return self._json(providers.delete_provider((data.get("id") or "").strip()))
+            if action == "test":
+                return self._json(providers.test_provider(
+                    data.get("base_url") or "", data.get("api_key") or ""))
+            if action == "models":
+                return self._json(providers.fetch_models((data.get("id") or "").strip()))
+            if action == "model/add":
+                return self._json(providers.add_model(
+                    (data.get("id") or "").strip(), data.get("model") or ""))
+            if action == "model/remove":
+                return self._json(providers.remove_model(
+                    (data.get("id") or "").strip(), data.get("model") or ""))
+            return self._json({"ok": False, "error": "unknown action"}, 404)
+
         if self.path == "/api/images/delete":
             data = self._body()
             res = _images_delete(data.get("name") or "")
@@ -539,6 +560,9 @@ class Handler(SimpleHTTPRequestHandler):
                 "pin_set": auth.pin_is_set(),
                 "expires": (s or {}).get("expires"),
             })
+
+        if _path == "/api/providers":
+            return self._json({"providers": providers.list_providers()})
 
         if _path == "/api/images/download":
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)

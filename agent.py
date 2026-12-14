@@ -19,6 +19,7 @@ import urllib.error
 
 from real_tools import TOOLS, run_tool, append_chat_log, load_chat_log
 from planner import plan_and_execute
+import providers
 
 
 def _load_dotenv():
@@ -85,14 +86,24 @@ _MODEL_INDEX = {m["id"]: m for m in AVAILABLE_MODELS}
 
 def _provider_config(model_id: str) -> dict:
     """Вернуть baseUrl/apiKey/maxTokens для модели по её провайдеру."""
+    # пользовательский провайдер (добавлен в настройках)
+    prov, real_model = providers.find_by_model(model_id)
+    if prov:
+        return {"baseUrl": (prov.get("base_url") or "").rstrip("/"),
+                "apiKey": prov.get("api_key") or "",
+                "maxTokens": 4000, "extraBody": {},
+                "model": real_model or model_id}
+
     m = _MODEL_INDEX.get(model_id, {})
     if m.get("provider") == "farm":
         return {"baseUrl": FARM_BASE_URL, "apiKey": FARM_API_KEY,
-                "maxTokens": 3000, "extraBody": {"reasoning_effort": "none"}}
+                "maxTokens": 3000, "extraBody": {"reasoning_effort": "none"},
+                "model": model_id}
     # по умолчанию — ASI1 (reasoning на минимум: экономия токенов и времени)
     return {"baseUrl": ASI1_BASE_URL, "apiKey": ASI1_API_KEY,
             "maxTokens": 8000,
-            "extraBody": {"reasoning_effort": "low", "enable_thinking": False}}
+            "extraBody": {"reasoning_effort": "low", "enable_thinking": False},
+            "model": model_id}
 
 
 def llm_chat_as(model_id: str, messages, timeout: int = 120) -> str:
@@ -101,7 +112,7 @@ def llm_chat_as(model_id: str, messages, timeout: int = 120) -> str:
     if not cfg["baseUrl"]:
         raise RuntimeError("У модели не задан baseUrl")
     payload = {
-        "model": model_id,
+        "model": cfg.get("model") or model_id,
         "messages": messages,
         "temperature": 0.2,
         "max_tokens": cfg["maxTokens"],
@@ -125,6 +136,10 @@ def set_model(model_id: str) -> dict:
         if m["id"] == model_id:
             CURRENT_MODEL = model_id
             return {"ok": True, "model": m}
+    for m in _custom_models():
+        if m["id"] == model_id:
+            CURRENT_MODEL = model_id
+            return {"ok": True, "model": m}
     return {"ok": False, "model": None}
 
 
@@ -132,9 +147,26 @@ def get_model() -> str:
     return CURRENT_MODEL
 
 
+def _custom_models() -> list:
+    """Модели пользовательских провайдеров в формате списка моделей."""
+    out = []
+    for p in providers.list_providers():
+        for mid in p.get("models") or []:
+            out.append({
+                "id": f"{p['id']}::{mid}",
+                "name": mid,
+                "ctx": "—",
+                "icon": "🔌",
+                "provider": "custom",
+                "desc": f"Пользовательский провайдер: {p['name']}",
+            })
+    return out
+
+
 def get_models_list() -> list:
     """Список моделей с пометкой текущей."""
-    return [dict(m, current=(m["id"] == CURRENT_MODEL)) for m in AVAILABLE_MODELS]
+    models = list(AVAILABLE_MODELS) + _custom_models()
+    return [dict(m, current=(m["id"] == CURRENT_MODEL)) for m in models]
 
 SYSTEM_PROMPT = """Ты — автономный ИИ-агент. Отвечай ТОЛЬКО одним JSON-объектом:
 {"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент
@@ -307,7 +339,7 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
     last = None
     for attempt in range(1, retries + 1):
         payload = {
-            "model": model_id,
+            "model": cfg.get("model") or model_id,
             "messages": messages,
             "temperature": 0.2,
             "max_tokens": cfg["maxTokens"],
@@ -442,6 +474,19 @@ def _llm_available() -> bool:
         return False
 
 
+
+_TOOL_TOPIC_RE = re.compile(
+    r"(картин|художник|музе|галере|арт[\s-]?искусств|artwork|painting|artist|museum|"
+    r"рибера|ribera|тициан|titian|рембрандт|rembrandt|веласкес|velazquez|"
+    r"картина|полотно|экспонат)",
+    re.IGNORECASE,
+)
+
+
+def _needs_tool(text: str) -> bool:
+    return bool(_TOOL_TOPIC_RE.search(text or ""))
+
+
 def _run_llm_cycle(user_message: str, log=print) -> dict:
     messages = [
         {"role": "system", "content": _system_prompt()},
@@ -449,6 +494,7 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
         {"role": "user", "content": user_message},
     ]
     steps, final = [], None
+    nudged = False
     fallback_note = None
     seen = {}
     for step_i in range(1, 11):
@@ -477,6 +523,15 @@ def _run_llm_cycle(user_message: str, log=print) -> dict:
             final = raw.strip()
             break
         if "final" in decision:
+            # модель решила ответить без инструмента, хотя тема требует данных
+            if (not steps) and (not nudged) and _needs_tool(user_message):
+                nudged = True
+                log("  ↺ ответ без инструмента по фактической теме — прошу вызвать art_search")
+                messages.append({"role": "assistant", "content": raw})
+                messages.append({"role": "user", "content":
+                    "Ты не вызвал ни одного инструмента. Без него данные будут выдуманными. "
+                    "Сейчас вызови art_search с полями query и artist и ответь по его результату."})
+                continue
             final = decision["final"]
             break
         tool, args = decision.get("tool", ""), decision.get("args", {})

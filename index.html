@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261214h">
+<link rel="stylesheet" href="css/style.css?v=20261214j">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -110,6 +110,7 @@
         <button class="burger" id="burger" aria-label="Menu" data-i18n-aria="aria.menu" onclick="toggleSidebar()">☰</button>
         <span class="path">~/<b>ai-agent</b></span>
         <span style="flex:1"></span>
+        <button class="gear" id="gearBtn" title="Settings" aria-label="Settings" data-i18n-aria="settings.title" onclick="openSettings()">⚙</button>
         <div class="lang" id="langSwitch" role="group" aria-label="Language">
           <button type="button" data-lang="en" onclick="setLang('en')">EN</button>
           <button type="button" data-lang="ru" onclick="setLang('ru')">RU</button>
@@ -181,7 +182,38 @@ const I18N = {
     "confirm.delImage": "Delete \"{name}\"?",
     "confirm.delChat": "Delete this chat and all its history?",
     "confirm.delMsg": "Delete this message?",
-    "msg.modelError": "Model switch failed: "
+    "msg.modelError": "Model switch failed: ",
+    "settings.title": "⚙ Settings",
+    "settings.providers": "Providers",
+    "settings.models": "Models",
+    "settings.preset": "Preset",
+    "settings.custom": "Custom (OpenAI-compatible)",
+    "settings.name": "Name",
+    "settings.test": "Test",
+    "settings.save": "Save",
+    "settings.loading": "Loading…",
+    "settings.modelsCount": "models: {n}",
+    "settings.fetch": "Fetch models",
+    "settings.delete": "Delete",
+    "settings.none": "No providers yet — add one above.",
+    "settings.testing": "Testing…",
+    "settings.testOk": "Connection OK, models: {n}",
+    "settings.testFail": "Connection failed:",
+    "settings.needBase": "base URL is required",
+    "settings.saving": "Saving…",
+    "settings.saved": "Provider saved",
+    "settings.saveFail": "Save failed:",
+    "settings.confirmDelete": "Delete this provider?",
+    "settings.loadingModels": "Loading models…",
+    "settings.found": "Found models: {n}",
+    "settings.add": "Add",
+    "settings.back": "Back",
+    "settings.added": "Added: {m}",
+    "settings.noModels": "No models added yet",
+    "settings.use": "Use",
+    "settings.remove": "Remove",
+    "settings.useFail": "Could not switch model",
+    "settings.inUse": "Current model: {m}"
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -221,7 +253,38 @@ const I18N = {
     "confirm.delImage": "Удалить «{name}»?",
     "confirm.delChat": "Удалить этот чат и всю его историю?",
     "confirm.delMsg": "Удалить это сообщение?",
-    "msg.modelError": "Ошибка переключения: "
+    "msg.modelError": "Ошибка переключения: ",
+    "settings.title": "⚙ Настройки",
+    "settings.providers": "Провайдеры",
+    "settings.models": "Модели",
+    "settings.preset": "Пресет",
+    "settings.custom": "Свой (OpenAI-совместимый)",
+    "settings.name": "Название",
+    "settings.test": "Проверить",
+    "settings.save": "Сохранить",
+    "settings.loading": "Загрузка…",
+    "settings.modelsCount": "моделей: {n}",
+    "settings.fetch": "Загрузить модели",
+    "settings.delete": "Удалить",
+    "settings.none": "Провайдеров пока нет — добавь выше.",
+    "settings.testing": "Проверяю…",
+    "settings.testOk": "Соединение есть, моделей: {n}",
+    "settings.testFail": "Ошибка соединения:",
+    "settings.needBase": "нужен base URL",
+    "settings.saving": "Сохраняю…",
+    "settings.saved": "Провайдер сохранён",
+    "settings.saveFail": "Ошибка сохранения:",
+    "settings.confirmDelete": "Удалить этого провайдера?",
+    "settings.loadingModels": "Загружаю модели…",
+    "settings.found": "Найдено моделей: {n}",
+    "settings.add": "Добавить",
+    "settings.back": "Назад",
+    "settings.added": "Добавлено: {m}",
+    "settings.noModels": "Модели ещё не добавлены",
+    "settings.use": "Использовать",
+    "settings.remove": "Убрать",
+    "settings.useFail": "Не удалось переключить модель",
+    "settings.inUse": "Текущая модель: {m}"
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -1020,11 +1083,244 @@ try{
 /* restore desktop sidebar state */
 try{ if(localStorage.getItem('side_collapsed') === '1' && window.matchMedia('(min-width: 861px)').matches) document.body.classList.add('side-collapsed'); }catch(e){}
 
+
+/* ===================== НАСТРОЙКИ: ПРОВАЙДЕРЫ И МОДЕЛИ ===================== */
+let setTabName = 'providers';
+let provData = [];
+
+function openSettings(){
+  const m = document.getElementById('setModal');
+  if(!m) return;
+  m.classList.add('show');
+  if(!m.dataset.wired){
+    m.dataset.wired = '1';
+    m.addEventListener('click', function(e){ if(e.target && e.target.id === 'setModal') closeSettings(); });
+  }
+  setTab(setTabName || 'providers');
+}
+function closeSettings(){ document.getElementById('setModal').classList.remove('show'); }
+
+function setStatus(text, kind){
+  const el = document.getElementById('setStatus');
+  if(!el) return;
+  el.textContent = text || '';
+  el.className = 'set-status' + (kind ? ' ' + kind : '');
+}
+
+function setTab(name){
+  setTabName = name;
+  const p = document.getElementById('stTabProviders');
+  const m = document.getElementById('stTabModels');
+  if(p) p.classList.toggle('active', name === 'providers');
+  if(m) m.classList.toggle('active', name === 'models');
+  if(name === 'models') renderModels(); else renderProviders();
+}
+
+const PRESETS = {
+  custom:     { name: '', base: '' },
+  asi1:       { name: 'ASI1', base: 'https://api.asi1.ai/v1' },
+  openrouter: { name: 'OpenRouter', base: 'https://openrouter.ai/api/v1' },
+  ollama:     { name: 'Ollama (local)', base: 'http://127.0.0.1:11434/v1' },
+  lmstudio:   { name: 'LM Studio', base: 'http://127.0.0.1:1234/v1' },
+  groq:       { name: 'Groq', base: 'https://api.groq.com/openai/v1' },
+  deepseek:   { name: 'DeepSeek', base: 'https://api.deepseek.com/v1' }
+};
+
+function applyPreset(key){
+  const p = PRESETS[key] || PRESETS.custom;
+  const n = document.getElementById('prName');
+  const b = document.getElementById('prBase');
+  if(n) n.value = p.name;
+  if(b) b.value = p.base;
+  const k = document.getElementById('prKey');
+  if(k && key === 'ollama') k.value = 'ollama';
+}
+
+async function renderProviders(){
+  const body = document.getElementById('setBody');
+  if(!body) return;
+  body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
+  try{
+    const d = await (await fetch('/api/providers')).json();
+    provData = d.providers || [];
+  }catch(e){ provData = []; }
+
+  let html = '<div class="set-form">'
+    + '<div class="set-row"><label>' + t('settings.preset') + '</label>'
+    + '<select id="prPreset" onchange="applyPreset(this.value)">'
+    + '<option value="custom">' + t('settings.custom') + '</option>'
+    + '<option value="asi1">ASI1</option><option value="openrouter">OpenRouter</option>'
+    + '<option value="ollama">Ollama (local)</option><option value="lmstudio">LM Studio</option>'
+    + '<option value="groq">Groq</option><option value="deepseek">DeepSeek</option>'
+    + '</select></div>'
+    + '<div class="set-row"><label>' + t('settings.name') + '</label>'
+    + '<input id="prName" placeholder="OpenRouter"></div>'
+    + '<div class="set-row"><label>base URL</label>'
+    + '<input id="prBase" placeholder="https://openrouter.ai/api/v1"></div>'
+    + '<div class="set-row"><label>API key</label>'
+    + '<input id="prKey" type="password" placeholder="sk-..."></div>'
+    + '<div class="set-actions">'
+    + '<button class="set-btn" onclick="testProv()">' + t('settings.test') + '</button>'
+    + '<button class="set-btn primary" onclick="saveProv()">' + t('settings.save') + '</button>'
+    + '</div><div class="set-status" id="setStatus"></div></div>';
+
+  if(provData.length){
+    html += '<div class="set-list">';
+    provData.forEach(function(p){
+      html += '<div class="set-item"><div class="set-item-main">'
+        + '<b>' + escapeHtml(p.name) + '</b>'
+        + '<span class="set-dim">' + escapeHtml(p.base_url) + '</span>'
+        + '<span class="set-dim">' + t('settings.modelsCount', {n: p.models.length}) + ' · '
+        + escapeHtml(p.api_key_mask || '—') + '</span></div>'
+        + '<div class="set-item-acts">'
+        + '<button class="set-btn" onclick="fetchProvModels(\'' + p.id + '\')">' + t('settings.fetch') + '</button>'
+        + '<button class="set-btn danger" onclick="delProv(\'' + p.id + '\')">' + t('settings.delete') + '</button>'
+        + '</div></div>';
+    });
+    html += '</div>';
+  } else {
+    html += '<div class="mem-empty">' + t('settings.none') + '</div>';
+  }
+  body.innerHTML = html;
+}
+
+async function testProv(){
+  const base = (document.getElementById('prBase') || {}).value || '';
+  const key = (document.getElementById('prKey') || {}).value || '';
+  setStatus(t('settings.testing'));
+  try{
+    const d = await (await fetch('/api/providers/test', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({base_url: base, api_key: key})})).json();
+    if(d.ok) setStatus(t('settings.testOk', {n: d.count || 0}), 'ok');
+    else setStatus(t('settings.testFail') + ' ' + (d.error || ''), 'err');
+  }catch(e){ setStatus(t('settings.testFail') + ' ' + e, 'err'); }
+}
+
+async function saveProv(){
+  const name = (document.getElementById('prName') || {}).value || '';
+  const base = (document.getElementById('prBase') || {}).value || '';
+  const key = (document.getElementById('prKey') || {}).value || '';
+  if(!base){ setStatus(t('settings.needBase'), 'err'); return; }
+  setStatus(t('settings.saving'));
+  try{
+    const d = await (await fetch('/api/providers/save', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name: name, base_url: base, api_key: key})})).json();
+    if(!d.ok){ setStatus(d.error || t('settings.saveFail'), 'err'); return; }
+    setStatus(t('settings.saved'), 'ok');
+    await renderProviders();
+    try { loadModels(); } catch(e) {}
+  }catch(e){ setStatus(t('settings.saveFail') + ' ' + e, 'err'); }
+}
+
+async function delProv(id){
+  if(!confirm(t('settings.confirmDelete'))) return;
+  try{
+    const d = await (await fetch('/api/providers/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({id: id})})).json();
+    if(!d.ok){ setStatus(d.error || 'error', 'err'); return; }
+    await renderProviders();
+    try { loadModels(); } catch(e) {}
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function fetchProvModels(id){
+  setStatus(t('settings.loadingModels'));
+  try{
+    const d = await (await fetch('/api/providers/models', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({id: id})})).json();
+    if(!d.ok){ setStatus(d.error || 'error', 'err'); return; }
+    const body = document.getElementById('setBody');
+    let html = '<div class="set-sub">' + t('settings.found', {n: (d.models || []).length}) + '</div><div class="set-models">';
+    (d.models || []).slice(0, 200).forEach(function(m){
+      html += '<div class="set-model"><span>' + escapeHtml(m) + '</span>'
+        + '<button class="set-btn" onclick="addModel(\'' + id + '\',\'' + encodeURIComponent(m) + '\')">'
+        + t('settings.add') + '</button></div>';
+    });
+    html += '</div><button class="set-btn" style="margin-top:10px" onclick="renderProviders()">'
+      + t('settings.back') + '</button>';
+    body.innerHTML = html;
+    setStatus('');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function addModel(id, modelEnc){
+  const model = decodeURIComponent(modelEnc);
+  try{
+    const d = await (await fetch('/api/providers/model/add', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({id: id, model: model})})).json();
+    if(!d.ok){ setStatus(d.error || 'error', 'err'); return; }
+    setStatus(t('settings.added', {m: model}), 'ok');
+    try { loadModels(); } catch(e) {}
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function renderModels(){
+  const body = document.getElementById('setBody');
+  body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
+  let list = [];
+  try{ list = (await (await fetch('/api/providers')).json()).providers || []; }catch(e){}
+  if(!list.length){ body.innerHTML = '<div class="mem-empty">' + t('settings.none') + '</div>'; return; }
+
+  let html = '<div class="set-status" id="setStatus"></div>';
+  list.forEach(function(p){
+    html += '<div class="set-sub">' + escapeHtml(p.name) + '</div>';
+    if(!p.models.length){ html += '<div class="mem-empty" style="padding:6px 0">' + t('settings.noModels') + '</div>'; }
+    html += '<div class="set-models">';
+    p.models.forEach(function(m){
+      const mid = p.id + '::' + m;
+      html += '<div class="set-model"><span>' + escapeHtml(m) + '</span><span class="set-model-acts">'
+        + '<button class="set-btn" onclick="useModel(\'' + encodeURIComponent(mid) + '\')">' + t('settings.use') + '</button>'
+        + '<button class="set-btn danger" onclick="removeModel(\'' + p.id + '\',\'' + encodeURIComponent(m) + '\')">'
+        + t('settings.remove') + '</button></span></div>';
+    });
+    html += '</div>';
+  });
+  body.innerHTML = html;
+}
+
+async function useModel(midEnc){
+  const mid = decodeURIComponent(midEnc);
+  try{
+    const d = await (await fetch('/api/model/set', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model: mid})})).json();
+    if(!d.ok){ alert(t('settings.useFail')); return; }
+    setStatus(t('settings.inUse', {m: mid}), 'ok');
+    try { loadModels(); } catch(e) {}
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function removeModel(id, modelEnc){
+  const model = decodeURIComponent(modelEnc);
+  try{
+    const d = await (await fetch('/api/providers/model/remove', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({id: id, model: model})})).json();
+    if(!d.ok){ setStatus(d.error || 'error', 'err'); return; }
+    await renderModels();
+    try { loadModels(); } catch(e) {}
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
 /* init language (EN by default) */
 try{ applyI18n(); }catch(e){}
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <!-- ===================== MEMORY MODAL ===================== -->
+
+  <!-- ===================== SETTINGS ===================== -->
+  <div class="modal" id="setModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span data-i18n="settings.title">⚙ Settings</span>
+        <button onclick="closeSettings()">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="mt active" id="stTabProviders" onclick="setTab('providers')" data-i18n="settings.providers">Providers</button>
+        <button class="mt" id="stTabModels" onclick="setTab('models')" data-i18n="settings.models">Models</button>
+      </div>
+      <div class="modal-body" id="setBody"></div>
+    </div>
+  </div>
+
   <div class="modal" id="memModal">
     <div class="modal-box">
       <div class="modal-head">
