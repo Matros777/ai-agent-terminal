@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215r">
+<link rel="stylesheet" href="css/style.css?v=20261215s">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -130,7 +130,7 @@
         <div class="box" id="composerBox">
           <div class="attach-chips" id="attachChips" hidden></div>
           <div class="attach-status" id="attachStatus" hidden></div>
-          <textarea id="input" rows="2" placeholder="Give the agent a task... (markdown code supported)" data-i18n-ph="input.ph" autofocus></textarea>
+          <textarea id="input" rows="1" placeholder="Give the agent a task... (markdown code supported)" data-i18n-ph="input.ph" autofocus></textarea>
           <div class="box-foot">
             <button class="attach-btn" id="attachBtn" type="button" title="Attach files" data-i18n-title="attach.title" onclick="toggleAttachMenu(event)">+</button>
             <button class="model-pick" id="modelPick" type="button" title="Model" onclick="toggleModelMenu(event)">
@@ -181,6 +181,7 @@ const I18N = {
     "msg.stopped": "⏹ Request stopped.",
     "msg.memPurged": "🧹 MEMORY BANKS PURGED.",
     "msg.copy": "Copy",
+    "msg.copyCode": "Copy code",
     "msg.delete": "Delete",
     "memory.title": "🧠 AGENT MEMORY",
     "memory.facts": "Facts",
@@ -323,6 +324,7 @@ const I18N = {
     "msg.stopped": "⏹ Запрос остановлен.",
     "msg.memPurged": "🧹 ПАМЯТЬ ОЧИЩЕНА.",
     "msg.copy": "Копировать",
+    "msg.copyCode": "Копировать код",
     "msg.delete": "Удалить",
     "memory.title": "🧠 ПАМЯТЬ АГЕНТА",
     "memory.facts": "Факты",
@@ -548,6 +550,47 @@ function renderInline(t){
   return s;
 }
 
+function copyTextFallback(text){
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }catch(e){}
+}
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    return navigator.clipboard.writeText(text).catch(function(){ copyTextFallback(text); });
+  }
+  copyTextFallback(text);
+  return Promise.resolve();
+}
+function addCopyButtons(root){
+  if(!root) return;
+  root.querySelectorAll('pre').forEach(function(pre){
+    if(pre.parentElement && pre.parentElement.classList && pre.parentElement.classList.contains('code-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy';
+    btn.title = t('msg.copyCode');
+    btn.setAttribute('aria-label', t('msg.copyCode'));
+    btn.textContent = '⧉';
+    btn.addEventListener('click', function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      const codeEl = pre.querySelector('code');
+      const txt = codeEl ? codeEl.innerText : pre.innerText;
+      copyText(txt);
+      btn.textContent = '✓'; btn.classList.add('done');
+      setTimeout(function(){ btn.textContent = '⧉'; btn.classList.remove('done'); }, 1200);
+    });
+    wrap.appendChild(btn);
+  });
+}
+
 function renderMarkdown(text, streaming){
   if(!text) return '';
   const src = String(text);
@@ -624,6 +667,7 @@ function streamText(msg,el,markdown,done){
         // остановлено вручную — оставляем уже напечатанный текст
         el.innerHTML=renderMarkdown(markdown.slice(0,i));
       }
+      try { addCopyButtons(el); } catch(e){}
       activeStreamMsg=null;
       streamState=null;
       if(done)done();
@@ -782,7 +826,7 @@ async function submit(){
  let text=input.value.trim();
  if(!text && atts.length) text=t('msg.withAttach');
  if((!text && !atts.length)||busy)return;
- input.value='';input.style.height='auto';
+ input.value='';input.style.height='';
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
  if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
@@ -816,6 +860,7 @@ async function submit(){
    if(!answerEl) return;
    answerEl.innerHTML = renderMarkdown(text || '');
    try { answerEl.querySelectorAll('pre code').forEach(function(block){ hljs.highlightElement(block); }); } catch(e){}
+   try { addCopyButtons(answerEl); } catch(e){}
  }
 
  try{
@@ -889,7 +934,7 @@ async function submit(){
 }
 
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
-input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,92)+'px';});
+input.addEventListener('input',()=>{if(!input.value){input.style.height='';return;}input.style.height='auto';input.style.height=Math.min(input.scrollHeight,92)+'px';});
 
 /* === ВЛОЖЕНИЯ: "+" в поле ввода, загрузка файлов/скриншотов, рабочая папка workspace === */
 let pendingAttachments = [];   // [{name, path, kind, url, size}]
@@ -1559,6 +1604,7 @@ async function openChat(id){
                         isUser ? t('who.you') : t('who.agent'), '', false, m.id, isUser ? 'who.you' : 'who.agent');
       el.querySelector('.bubble').innerHTML = renderMarkdown(m.content || '');
       el.querySelectorAll('pre code').forEach(function(b){ try{ hljs.highlightElement(b); }catch(e){} });
+      try { addCopyButtons(el.querySelector('.bubble')); } catch(e){}
     }
     chat.scrollTop = chat.scrollHeight;
   }catch(e){}
