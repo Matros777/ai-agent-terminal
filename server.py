@@ -10,6 +10,7 @@ server.py — веб-сервер агента на порту 8020.
 """
 
 import json
+import os
 import re
 import subprocess
 import urllib.parse
@@ -223,6 +224,7 @@ PUBLIC_PATHS = {
     "/login", "/login.html", "/auth/request", "/auth/verify", "/auth/pin",
     "/auth/logout", "/auth/state", "/favicon.ico", "/robots.txt",
     "/assets/ai-agent-16x9.png",
+    "/assets/og-cover.jpg",
     "/manifest.webmanifest", "/assets/icon-192.png", "/assets/icon-512.png",
 }
 
@@ -246,6 +248,25 @@ class Handler(SimpleHTTPRequestHandler):
         print(f"[{datetime.now().strftime('%H:%M:%S')}] {fmt % args}", file=sys.stderr)
 
     # ---------------- API ----------------
+
+    def _base_url(self):
+        env = (os.environ.get("SITE_URL") or "").strip().rstrip("/")
+        if env.startswith("http"):
+            return env
+        proto = (self.headers.get("X-Forwarded-Proto") or "http").lower()
+        host = self.headers.get("Host") or "localhost"
+        return f"{proto}://{host}"
+
+    def _serve_html_dynamic(self, name: str):
+        p = BASE_DIR / name
+        if not p.exists():
+            return self._json({"error": f"{name} missing"}, 500)
+        body = p.read_text(encoding="utf-8").replace("{{BASE_URL}}", self._base_url()).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -592,6 +613,10 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         _path = urllib.parse.urlparse(self.path).path
+        if _path in ("/", "/index.html"):
+            return self._serve_html_dynamic("index.html")
+        if _path == "/domino.html":
+            return self._serve_html_dynamic("domino.html")
         if _path in ("/login", "/login.html"):
             return self._serve_login()
         if _path == "/auth/state":
