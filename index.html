@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216d">
+<link rel="stylesheet" href="css/style.css?v=20261216e">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -161,6 +161,21 @@
     </main>
   </div>
 
+  <!-- Тематическое окно подтверждения (вместо браузерного confirm) -->
+  <div class="modal" id="confirmModal" onclick="if(event.target===this)closeConfirm(false)">
+    <div class="modal-box confirm-box">
+      <div class="modal-head">
+        <span id="confirmTitle">Confirm</span>
+        <button type="button" onclick="closeConfirm(false)">✕</button>
+      </div>
+      <div class="confirm-body" id="confirmText"></div>
+      <div class="confirm-actions">
+        <button type="button" class="set-btn" id="confirmCancel" onclick="closeConfirm(false)">Cancel</button>
+        <button type="button" class="set-btn danger-solid" id="confirmOk" onclick="closeConfirm(true)">OK</button>
+      </div>
+    </div>
+  </div>
+
   <input type="file" id="fileInput" multiple hidden>
   <input type="file" id="imageInput" multiple hidden>
 
@@ -232,6 +247,10 @@ const I18N = {
     "lb.download": "⤓ Download",
     "lb.delete": "🗑 Delete",
     "confirm.purgeMem": "PURGE ALL MEMORY?",
+    "confirm.purgeTitle": "Purge memory",
+    "confirm.purgeOk": "Purge",
+    "common.cancel": "Cancel",
+    "common.ok": "Confirm",
     "confirm.delImage": "Delete \"{name}\"?",
     "confirm.delChat": "Delete this chat and all its history?",
     "confirm.delMsg": "Delete this message?",
@@ -404,6 +423,10 @@ const I18N = {
     "lb.download": "⤓ Скачать",
     "lb.delete": "🗑 Удалить",
     "confirm.purgeMem": "ОЧИСТИТЬ ВСЮ ПАМЯТЬ?",
+    "confirm.purgeTitle": "Очистка памяти",
+    "confirm.purgeOk": "Очистить",
+    "common.cancel": "Отмена",
+    "common.ok": "Подтвердить",
     "confirm.delImage": "Удалить «{name}»?",
     "confirm.delChat": "Удалить этот чат и всю его историю?",
     "confirm.delMsg": "Удалить это сообщение?",
@@ -1427,10 +1450,43 @@ function memFilesPreview(path){
   }catch(e){}
 })();
 
+let confirmResolve = null;
+function askConfirm(opts){
+  return new Promise(function(resolve){
+    const m = document.getElementById('confirmModal');
+    if(!m){ resolve(false); return; }
+    confirmResolve = resolve;
+    const set = function(id, val){ const el = document.getElementById(id); if(el) el.textContent = val || ''; };
+    set('confirmTitle', opts && opts.title);
+    set('confirmText', opts && opts.text);
+    set('confirmCancel', (opts && opts.cancel) || t('common.cancel'));
+    set('confirmOk', (opts && opts.ok) || t('common.ok'));
+    m.classList.add('show');
+  });
+}
+function closeConfirm(v){
+  const m = document.getElementById('confirmModal');
+  if(m) m.classList.remove('show');
+  const r = confirmResolve; confirmResolve = null;
+  if(r) r(!!v);
+}
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape'){
+    const cm = document.getElementById('confirmModal');
+    if(cm && cm.classList.contains('show')) closeConfirm(false);
+  }
+});
+
 async function clearMem(){
- if(!confirm(t('confirm.purgeMem')))return;
- await fetch('/api/memory/clear',{method:'POST'});
- const m=bubble('bot','bot-who',t('who.system'), t('msg.memPurged'), false, null, 'who.system');
+  const ok = await askConfirm({
+    title: t('confirm.purgeTitle'),
+    text: t('confirm.purgeMem'),
+    ok: t('confirm.purgeOk'),
+    cancel: t('common.cancel')
+  });
+  if(!ok) return;
+  await fetch('/api/memory/clear',{method:'POST'});
+  const m=bubble('bot','bot-who',t('who.system'), t('msg.memPurged'), false, null, 'who.system');
 }
 /* --- ПАМЯТЬ: факты + изображения --- */
 let memCurrent = 'facts';
@@ -1583,7 +1639,6 @@ function downloadImage(i){
 async function deleteImage(i){
   const it = memImages[i];
   if(!it) return;
-  if(!confirm(t('confirm.delImage', {name: it.name}))) return;
   try{
     const r = await fetch('/api/images/delete', {
       method:'POST',
@@ -1749,7 +1804,6 @@ async function deleteMsg(btn){
   if(!m) return;
   const mid = m.dataset.mid;
   if(!mid) return;
-  if(!confirm(t('confirm.delMsg'))) return;
   await fetch('/api/messages/delete', {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({id: Number(mid)})});
   m.remove();
@@ -2106,7 +2160,6 @@ async function saveProv(){
 }
 
 async function delProv(id){
-  if(!confirm(t('settings.confirmDelete'))) return;
   try{
     const d = await (await fetch('/api/providers/delete', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({id: id})})).json();
@@ -2408,7 +2461,6 @@ async function savePrompt(){
 }
 
 async function resetPrompt(){
-  if(!confirm(t('settings.promptResetConfirm'))) return;
   const el = document.getElementById('spPrompt');
   if(el) el.value = '';
   await savePrompt();
