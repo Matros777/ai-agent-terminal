@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261215g">
+<link rel="stylesheet" href="css/style.css?v=20261215h">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -74,15 +74,14 @@
         </div>
       </div>
 
-      <div class="stats">
+      <div class="stats" hidden>
         <div class="stat"><div class="v" id="stTools">—</div><div class="k" data-i18n="stat.tools">Tools</div></div>
         <div class="stat"><div class="v" id="stFacts">—</div><div class="k" data-i18n="stat.facts">In memory</div></div>
         <div class="stat"><div class="v" id="stMsgs">0</div><div class="k" data-i18n="stat.msgs">Messages</div></div>
         <div class="stat"><div class="v" id="stSteps">0</div><div class="k" data-i18n="stat.steps">Operations</div></div>
       </div>
 
-      <div class="sec" data-i18n="nav.model">// Model</div>
-      <div class="model-select">
+      <div class="model-select" hidden>
         <select id="modelSelect" onchange="switchModel(this.value)"></select>
         <div class="model-info" id="modelInfo">—</div>
       </div>
@@ -129,9 +128,13 @@
 
       <div class="composer">
         <div class="box">
+          <button class="model-pick" id="modelPick" type="button" title="Model" onclick="toggleModelMenu(event)">
+            <span class="mp-ic" id="mpIcon">🧠</span><span class="mp-name" id="mpName">ASI1</span><span class="mp-chev">▲</span>
+          </button>
           <textarea id="input" rows="1" placeholder="Give the agent a task... (markdown code supported)" data-i18n-ph="input.ph" autofocus></textarea>
           <button class="send" id="send" title="Send" aria-label="Send" data-i18n-title="btn.send"
                   onclick="submitOrStop()">➤</button>
+          <div class="model-menu" id="modelMenu" hidden></div>
         </div>
         <div class="hint">SYSTEM LOCAL · <b>DATA NEVER LEAVES CONTAINER</b></div>
       </div>
@@ -1183,34 +1186,80 @@ async function deleteMsg(btn){
 }
 
 /* --- МОДЕЛИ --- */
+let modelList = [];
+
 async function loadModels(){
- const dt = document.documentElement;
  try{
-  dt.setAttribute('dm','1');
-  const res = await fetch('/api/models', {cache:'no-store'});
-  dt.setAttribute('dm','2:status'+res.status);
-  const r = await res.json();
-  dt.setAttribute('dm','3:count'+((r.models||[]).length));
-  const sel=document.getElementById('modelSelect');
-  if(!sel){ dt.setAttribute('dm','ERR:nosel'); return; }
-  sel.innerHTML=(r.models||[]).map(function(m){
-    return '<option value="'+m.id+'"'+(m.current?' selected':'')+'>'+m.icon+' '+m.name+' · '+m.ctx+'</option>';
-  }).join('');
-  dt.setAttribute('dm','4:opts'+sel.options.length);
+  const r = await (await fetch('/api/models', {cache:'no-store'})).json();
+  modelList = r.models || [];
+  const sel = document.getElementById('modelSelect');
+  if(sel){
+    sel.innerHTML = modelList.map(function(m){
+      return '<option value="'+m.id+'"'+(m.current?' selected':'')+'>'+m.icon+' '+m.name+' · '+m.ctx+'</option>';
+    }).join('');
+  }
+  renderModelMenu();
   updateModelInfo();
-  dt.setAttribute('dm','5:ok');
- }catch(e){ dt.setAttribute('dm','ERR:'+e); }
+ }catch(e){}
 }
+
 function updateModelInfo(){
- const sel=document.getElementById('modelSelect');
- const opt=sel.options[sel.selectedIndex];
- document.getElementById('modelInfo').textContent=opt?opt.textContent:'—';
+ const cur = modelList.find(function(m){ return m.current; }) || modelList[0];
+ if(cur){
+  const ic = document.getElementById('mpIcon'), nm = document.getElementById('mpName');
+  if(ic) ic.textContent = cur.icon;
+  if(nm) nm.textContent = cur.name + ' · ' + cur.ctx;
+  const info = document.getElementById('modelInfo');
+  if(info) info.textContent = cur.icon + ' ' + cur.name + ' · ' + cur.ctx;
+ }
 }
+
+function renderModelMenu(){
+ const menu = document.getElementById('modelMenu');
+ if(!menu) return;
+ menu.innerHTML = modelList.map(function(m){
+  return '<button type="button" class="mm-item'+(m.current?' active':'')+'" onclick="pickModel(\''+m.id+'\')">'
+   + '<span class="mm-ic">'+m.icon+'</span>'
+   + '<span class="mm-name">'+escapeHtml(m.name)+'</span>'
+   + '<span class="mm-ctx">'+escapeHtml(m.ctx)+'</span></button>';
+ }).join('');
+}
+
+function toggleModelMenu(ev){
+ if(ev) ev.stopPropagation();
+ const menu = document.getElementById('modelMenu');
+ const pick = document.getElementById('modelPick');
+ if(!menu) return;
+ const open = menu.hasAttribute('hidden');
+ if(open){ menu.removeAttribute('hidden'); if(pick) pick.classList.add('open'); }
+ else { menu.setAttribute('hidden',''); if(pick) pick.classList.remove('open'); }
+}
+
+function closeModelMenu(){
+ const menu = document.getElementById('modelMenu');
+ const pick = document.getElementById('modelPick');
+ if(menu) menu.setAttribute('hidden','');
+ if(pick) pick.classList.remove('open');
+}
+
+function pickModel(id){
+ closeModelMenu();
+ switchModel(id);
+}
+
+document.addEventListener('click', function(e){
+ const menu = document.getElementById('modelMenu');
+ if(!menu || menu.hasAttribute('hidden')) return;
+ if(menu.contains(e.target)) return;
+ if(e.target.closest && e.target.closest('#modelPick')) return;
+ closeModelMenu();
+});
+
 async function switchModel(id){
  try{
   const r=await(await fetch('/api/model/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:id})})).json();
   if(r.ok){
-   updateModelInfo();
+   await loadModels();
    bubble('bot','bot-who',t('who.system'),'✅ '+r.message,false,null,'who.system');
   }else{
    bubble('bot','bot-who',t('who.system'),'⚠ '+r.error,false,null,'who.system');

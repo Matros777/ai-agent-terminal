@@ -1637,3 +1637,54 @@ pre.code-live {
 @media (max-width: 860px) {
   .tabs-break { display: block; flex: 0 0 100%; width: 100%; height: 0; }
 }
+
+
+/* === MODEL PICKER INSIDE COMPOSER === */
+.model-pick {
+  display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
+  max-width: 200px; height: 42px; padding: 0 12px;
+  border-radius: var(--radius-sm); cursor: pointer;
+  background: rgba(34, 211, 238, 0.07);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  color: #cdbba4; font-family: 'Share Tech Mono', monospace; font-size: 11.5px;
+  transition: background .15s, border-color .15s, box-shadow .15s;
+}
+.model-pick:hover { background: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.5); }
+.model-pick.open { border-color: var(--neon-blue); box-shadow: 0 0 14px rgba(34, 211, 238, 0.3); }
+.model-pick .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-pick .mp-chev { font-size: 9px; opacity: .65; }
+
+.model-menu {
+  position: absolute; left: 0; bottom: calc(100% + 8px);
+  min-width: 270px; max-width: min(420px, 88vw); max-height: 46vh; overflow-y: auto;
+  background: rgba(6, 12, 22, 0.98);
+  border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 10px;
+  padding: 6px; z-index: 60;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.65);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
+}
+.model-menu[hidden] { display: none; }
+.mm-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 10px; background: none; border: 0; border-radius: 8px;
+  cursor: pointer; color: #cdbba4; text-align: left;
+  font-family: 'Share Tech Mono', monospace; font-size: 12px;
+}
+.mm-item:hover { background: rgba(34, 211, 238, 0.12); }
+.mm-item.active { background: rgba(34, 211, 238, 0.16); color: #eafdff; }
+.mm-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-ctx { font-size: 10px; color: #7d8da4; flex: 0 0 auto; }
+
+@media (max-width: 860px) {
+  .box { gap: 6px; padding: 8px; }
+  .model-pick { max-width: 118px; height: 40px; padding: 0 9px; font-size: 10.5px; }
+  .model-pick .mp-name { max-width: 70px; }
+  #input { min-height: 44px; padding-top: 11px; padding-bottom: 11px; }
+  .model-menu { left: 0; right: auto; min-width: 240px; max-width: 86vw; bottom: calc(100% + 10px); }
+}
+
+
+/* hidden-??????? ?????? ????????? display ?? ??????? */
+.stats[hidden], .model-select[hidden] { display: none !important; }
+.box { position: relative; }
