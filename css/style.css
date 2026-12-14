@@ -1688,3 +1688,48 @@ pre.code-live {
 /* hidden-??????? ?????? ????????? display ?? ??????? */
 .stats[hidden], .model-select[hidden] { display: none !important; }
 .box { position: relative; }
+
+
+/* === COMPOSER LAYOUT (OpenCode style): textarea on top full width, model chip + send in bottom row === */
+.box {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 10px 8px;
+  position: relative;
+}
+#input {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 78px;
+  max-height: 130px;
+  padding: 8px 6px 4px;
+}
+.box-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; min-height: 32px;
+}
+.model-pick {
+  display: inline-flex; align-items: center; gap: 5px; flex: 0 1 auto;
+  max-width: 62%; height: 30px; padding: 0 6px; margin-left: -2px;
+  border: 0; border-radius: 7px; cursor: pointer;
+  background: transparent; box-shadow: none;
+  color: #9fb0c4; font-family: 'Share Tech Mono', monospace; font-size: 12px;
+  transition: background .15s, color .15s;
+}
+.model-pick:hover { background: rgba(255, 255, 255, 0.06); color: #cdbba4; border-color: transparent; box-shadow: none; }
+.model-pick.open { background: rgba(255, 255, 255, 0.05); color: #eafdff; border: 0; box-shadow: none; }
+.model-pick:focus, .model-pick:focus-visible { outline: none; }
+.model-pick .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-pick .mp-chev { font-size: 9px; opacity: .6; }
+.box-foot .send { width: 36px; height: 36px; min-width: 36px; font-size: 15px; }
+.model-menu { left: 0; bottom: calc(100% + 8px); }
+
+@media (max-width: 860px) {
+  .box { padding: 8px 8px 6px; gap: 2px; }
+  #input { min-height: 86px; padding: 10px 4px 4px; font-size: 15px; }
+  .box-foot { min-height: 34px; }
+  .model-pick { max-width: 64%; height: 32px; font-size: 11.5px; padding: 0 6px; }
+  .model-pick .mp-name { max-width: none; }
+  .box-foot .send { width: 38px; height: 38px; min-width: 38px; }
+}
