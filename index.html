@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261214t">
+<link rel="stylesheet" href="css/style.css?v=20261214u">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -222,7 +222,9 @@ const I18N = {
     "settings.timeout": "Model timeout, sec",
     "settings.maxTokens": "Max tokens (0 = default)",
     "settings.toolsHint": "Uncheck a tool to hide it from the model and block its calls.",
-    "settings.noTools": "No tools available"
+    "settings.noTools": "No tools available",
+    "settings.exaKey": "Exa API key (web search)",
+    "settings.exaHint": "Free key: exa.ai → Dashboard → API Keys. The free plan gives $10 of credits every month (about 1,400 searches)."
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -302,7 +304,9 @@ const I18N = {
     "settings.timeout": "Таймаут модели, сек",
     "settings.maxTokens": "Макс. токенов (0 = по умолчанию)",
     "settings.toolsHint": "Сними галочку — инструмент скрыт от модели и его вызовы блокируются.",
-    "settings.noTools": "Инструменты недоступны"
+    "settings.noTools": "Инструменты недоступны",
+    "settings.exaKey": "Ключ Exa (веб-поиск)",
+    "settings.exaHint": "Бесплатный ключ: exa.ai → Dashboard → API Keys. Бесплатный тариф даёт $10 кредитов каждый месяц (≈1400 поисков)."
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -1389,6 +1393,9 @@ async function renderGeneral(){
     + '<div class="set-row"><label>' + t('settings.maxTokens') + '</label>'
     + '<input id="sgMaxTokens" type="number" min="0" max="32000" value="' + (cfg.max_tokens || 0) + '"></div>'
     + '</div>'
+    + '<div class="set-row"><label>' + t('settings.exaKey') + '</label>'
+    + '<input id="sgExa" type="password" placeholder="exa-..." value="' + escapeHtml(cfg.exa_api_key || '') + '"></div>'
+    + '<div class="set-hint">' + t('settings.exaHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
 }
@@ -1398,7 +1405,8 @@ async function saveGeneral(){
     prompt_extra: (document.getElementById('sgPrompt') || {}).value || '',
     steps_limit: parseInt((document.getElementById('sgSteps') || {}).value || '10', 10),
     timeout: parseInt((document.getElementById('sgTimeout') || {}).value || '180', 10),
-    max_tokens: parseInt((document.getElementById('sgMaxTokens') || {}).value || '0', 10)
+    max_tokens: parseInt((document.getElementById('sgMaxTokens') || {}).value || '0', 10),
+    exa_api_key: ((document.getElementById('sgExa') || {}).value || '').trim()
   };
   setStatus(t('settings.saving'));
   try{

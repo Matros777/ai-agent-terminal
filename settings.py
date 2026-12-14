@@ -15,6 +15,7 @@ DEFAULTS = {
     "max_tokens": 0,     # 0 = по умолчанию провайдера
     "timeout": 180,
     "tools_disabled": [],
+    "exa_api_key": "",
 }
 
 
@@ -51,6 +52,8 @@ def save(patch: dict) -> dict:
             cur["timeout"] = max(10, min(600, int(patch["timeout"])))
         except Exception:
             pass
+    if "exa_api_key" in patch:
+        cur["exa_api_key"] = str(patch.get("exa_api_key") or "").strip()[:200]
     if "tools_disabled" in patch and isinstance(patch["tools_disabled"], list):
         cur["tools_disabled"] = [str(x) for x in patch["tools_disabled"]][:200]
     tmp = PATH.with_suffix(".tmp")

@@ -901,6 +901,12 @@ def tool_exa_search(args: dict) -> str:
     """
     key = (os.environ.get("EXA_API_KEY") or "").strip()
     if not key:
+        try:
+            import settings as _st
+            key = (_st.load().get("exa_api_key") or "").strip()
+        except Exception:
+            key = ""
+    if not key:
         return ("Exa не настроен: нет EXA_API_KEY. Добавь строку EXA_API_KEY=... в .env "
                 "рядом с agent.py и перезапусти сервер.")
     query = (args.get("query") or "").strip()
