@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216e">
+<link rel="stylesheet" href="css/style.css?v=20261216f">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -104,7 +104,7 @@
         <button onclick="location.href='/domino.html'">🎲 <span data-i18n="foot.domino">Domino</span></button>
         <button onclick="openMemory()">🧠 <span data-i18n="foot.memory">Memory</span></button>
         <button onclick="clearMem()">🧹 <span data-i18n="foot.purge">Purge</span></button>
-        <button onclick="location.reload()">🔄 <span data-i18n="foot.reboot">Reboot</span></button>
+        <button onclick="askReboot()">🔄 <span data-i18n="foot.reboot">Reboot</span></button>
       </div>
     </aside>
 
@@ -248,6 +248,9 @@ const I18N = {
     "lb.delete": "🗑 Delete",
     "confirm.purgeMem": "PURGE ALL MEMORY?",
     "confirm.purgeTitle": "Purge memory",
+    "confirm.rebootTitle": "Reboot",
+    "confirm.rebootText": "Reload the page now?",
+    "confirm.rebootOk": "Reload",
     "confirm.purgeOk": "Purge",
     "common.cancel": "Cancel",
     "common.ok": "Confirm",
@@ -424,6 +427,9 @@ const I18N = {
     "lb.delete": "🗑 Удалить",
     "confirm.purgeMem": "ОЧИСТИТЬ ВСЮ ПАМЯТЬ?",
     "confirm.purgeTitle": "Очистка памяти",
+    "confirm.rebootTitle": "Перезагрузка",
+    "confirm.rebootText": "Перезагрузить страницу сейчас?",
+    "confirm.rebootOk": "Перезагрузить",
     "confirm.purgeOk": "Очистить",
     "common.cancel": "Отмена",
     "common.ok": "Подтвердить",
@@ -1476,6 +1482,16 @@ document.addEventListener('keydown', function(e){
     if(cm && cm.classList.contains('show')) closeConfirm(false);
   }
 });
+
+async function askReboot(){
+  const ok = await askConfirm({
+    title: t('confirm.rebootTitle'),
+    text: t('confirm.rebootText'),
+    ok: t('confirm.rebootOk'),
+    cancel: t('common.cancel')
+  });
+  if(ok) location.reload();
+}
 
 async function clearMem(){
   const ok = await askConfirm({
