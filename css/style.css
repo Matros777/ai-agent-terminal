@@ -1769,3 +1769,19 @@ pre.code-live {
   0%, 100% { box-shadow: 0 0 12px rgba(205, 187, 164, 0.42), 0 0 24px rgba(205, 187, 164, 0.18); }
   50%      { box-shadow: 0 0 24px rgba(255, 236, 210, 0.85), 0 0 46px rgba(205, 187, 164, 0.45); }
 }
+
+
+/* === SEND BUTTON: subtle metallic outline (default) === */
+.send {
+  border: 1px solid rgba(186, 190, 200, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+.send:hover {
+  border-color: rgba(214, 218, 228, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 14px rgba(205, 187, 164, 0.22);
+}
+.send.working {
+  border-color: rgba(255, 240, 218, 0.70);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+              0 0 16px rgba(205, 187, 164, 0.55), 0 0 34px rgba(205, 187, 164, 0.28);
+}
