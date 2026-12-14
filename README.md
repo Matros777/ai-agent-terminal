@@ -22,7 +22,9 @@ your model provider key.
 - **Any provider** — ASI1, OpenAI, OpenRouter, Groq, DeepSeek, Ollama, LM Studio, vLLM, custom gateways
 - **Local-first** — conversations, memory, keys and generated files stay on your machine
 - **Terminal-style UI** — dark, keyboard-friendly, mobile-ready PWA
-- **Real artifacts** — code, SVG files, images, reports — not just chat bubbles
+- **Voice input** — mic button next to Send (browser Web Speech API, free, no keys; RU/EN switch in the panel, works on mobile over HTTPS)
+- **Attachments & vision** — `+` next to the model picker: upload images and files, paste a screenshot (Ctrl+V) or drag-and-drop; images go to vision models; workspace file manager in Memory (double-click to open)
+- **Real artifacts** — code, SVG files, images, reports — not just chat bubbles; every markdown code block has a one-tap copy button
 
 ## Screenshots
 
@@ -31,7 +33,7 @@ your model provider key.
 The UI is English by default; the `EN | RU` switch in the top bar changes the interface language and is remembered per browser.
 
 
-The agent runs shell and file operations in `/app/workspace` (Docker volume `aat-workspace`), so it never touches application code.
+By default the agent works in `/app/workspace` (Docker volume `aat-workspace`), file tools are limited to workspace and shell runs as an unprivileged `sandbox` user (see Security notes; all three restrictions can be changed in Settings → General).
 
 ## Tools
 
