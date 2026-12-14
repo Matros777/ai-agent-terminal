@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261214w">
+<link rel="stylesheet" href="css/style.css?v=20261214y">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -239,7 +239,14 @@ const I18N = {
     "settings.imgModel": "Image model",
     "settings.imgKey": "Image API key (optional)",
     "settings.imgKeyPh": "leave empty to use the ASI1 key",
-    "settings.imgHint": "Works out of the box with ASI1: leave these empty and the agent uses your ASI1 key. Any OpenAI-compatible image endpoint also works — set URL, model and its own key."
+    "settings.imgHint": "Works out of the box with ASI1: leave these empty and the agent uses your ASI1 key. Any OpenAI-compatible image endpoint also works — set URL, model and its own key.",
+    "settings.mode": "Agent mode",
+    "settings.modeChat": "Chat",
+    "settings.modeCode": "Code",
+    "settings.approvals": "Command guard",
+    "settings.on": "On",
+    "settings.off": "Off",
+    "settings.modeHint": "Code mode: read files first, patch with edit_file, run checks after edits (temperature 0.1). Guard blocks dangerous shell commands (rm -rf, git push --force, curl | sh, ssh, docker rm)."
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -336,7 +343,14 @@ const I18N = {
     "settings.imgModel": "Модель изображений",
     "settings.imgKey": "Ключ для изображений (необязательно)",
     "settings.imgKeyPh": "пусто = использовать ключ ASI1",
-    "settings.imgHint": "С ASI1 работает сразу: оставь поля пустыми — агент возьмёт твой ключ ASI1. Подойдёт и любой OpenAI-совместимый сервис изображений: укажи URL, модель и отдельный ключ."
+    "settings.imgHint": "С ASI1 работает сразу: оставь поля пустыми — агент возьмёт твой ключ ASI1. Подойдёт и любой OpenAI-совместимый сервис изображений: укажи URL, модель и отдельный ключ.",
+    "settings.mode": "Режим агента",
+    "settings.modeChat": "Чат",
+    "settings.modeCode": "Код",
+    "settings.approvals": "Защита команд",
+    "settings.on": "Вкл",
+    "settings.off": "Выкл",
+    "settings.modeHint": "Режим «Код»: сначала читает файлы, правит через edit_file, после правок запускает проверки (temperature 0.1). Защита блокирует опасные shell-команды (rm -rf, git push --force, curl | sh, ssh, docker rm)."
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -562,7 +576,13 @@ const TOOL_META = {
   forget:       {i:'🗑️', en:'Forgetting',      ru:'Забываю'},
   datetime:     {i:'🕐', en:'Time',            ru:'Время'},
   calculate:    {i:'🧮', en:'Calculating',     ru:'Вычисляю'},
-  generate_image:{i:'🎨', en:'Drawing image',  ru:'Рисую картинку'}
+  generate_image:{i:'🎨', en:'Drawing image',  ru:'Рисую картинку'},
+  ssh_tunnel:   {i:'🔗', en:'SSH tunnel',     ru:'SSH-туннель'},
+  edit_file:    {i:'✏️', en:'Edit file',      ru:'Правка файла'},
+  glob:         {i:'🗂️', en:'Find files',     ru:'Поиск файлов'},
+  git_status:   {i:'🌿', en:'Git status',     ru:'Git статус'},
+  git_diff:     {i:'📑', en:'Git diff',       ru:'Git diff'},
+  git_commit:   {i:'💾', en:'Git commit',     ru:'Git коммит'}
 };
 
 function toolArg(s){
@@ -1437,6 +1457,16 @@ async function renderGeneral(){
     + '<input id="sgImgKey" type="password" placeholder="' + t('settings.imgKeyPh') + '" value="' + escapeHtml(cfg.image_api_key || '') + '"></div>'
     + '</div>'
     + '<div class="set-hint">' + t('settings.imgHint') + '</div>'
+    + '<div class="set-grid">'
+    + '<div class="set-row"><label>' + t('settings.mode') + '</label><select id="sgMode">'
+    + '<option value="chat"' + ((cfg.mode || 'chat') !== 'code' ? ' selected' : '') + '>' + t('settings.modeChat') + '</option>'
+    + '<option value="code"' + (cfg.mode === 'code' ? ' selected' : '') + '>' + t('settings.modeCode') + '</option>'
+    + '</select></div>'
+    + '<div class="set-row"><label>' + t('settings.approvals') + '</label><select id="sgApprovals">'
+    + '<option value="1"' + (cfg.approvals !== false ? ' selected' : '') + '>' + t('settings.on') + '</option>'
+    + '<option value="0"' + (cfg.approvals === false ? ' selected' : '') + '>' + t('settings.off') + '</option>'
+    + '</select></div></div>'
+    + '<div class="set-hint">' + t('settings.modeHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
 }
@@ -1450,7 +1480,9 @@ async function saveGeneral(){
     exa_api_key: ((document.getElementById('sgExa') || {}).value || '').trim(),
     image_api_url: ((document.getElementById('sgImgUrl') || {}).value || '').trim(),
     image_model: ((document.getElementById('sgImgModel') || {}).value || '').trim(),
-    image_api_key: ((document.getElementById('sgImgKey') || {}).value || '').trim()
+    image_api_key: ((document.getElementById('sgImgKey') || {}).value || '').trim(),
+    mode: ((document.getElementById('sgMode') || {}).value || 'chat'),
+    approvals: ((document.getElementById('sgApprovals') || {}).value || '1') === '1'
   };
   setStatus(t('settings.saving'));
   try{

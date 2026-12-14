@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        librsvg2-bin imagemagick ca-certificates \
+        librsvg2-bin imagemagick ca-certificates git openssh-client curl jq \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 app
 

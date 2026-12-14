@@ -7,6 +7,8 @@ shell, файлы, поиск, HTTP, память. Никаких заглуше
 """
 
 import subprocess
+import time
+import shutil
 import json
 import os
 import re
@@ -45,12 +47,38 @@ MEMORY_FILE = BASE_DIR / "memory.json"
 # Инструменты
 # ----------------------------------------------------------------------------
 
+DANGEROUS_CMD = (
+    r"\brm\s+-(rf|fr)\b",
+    r"git\s+push\s+.*--force",
+    r"\bcurl\b[^|]*\|\s*(sh|bash)\b",
+    r"\bwget\b[^|]*\|\s*(sh|bash)\b",
+    r"\bmkfs\b",
+    r"\bdd\s+if=",
+    r"\bdocker\s+(rm|rmi|system)\b",
+    r"\bchmod\s+777\b",
+    r"\bshutdown\b|\breboot\b",
+)
+
+
 def tool_shell(args: dict) -> str:
     """Выполнить shell-команду и вернуть вывод."""
     cmd = args.get("command", "").strip()
     if not cmd:
         return "ОШИБКА: пустая команда"
     timeout = min(int(args.get("timeout", 30)), 120)
+
+    # защита опасных команд
+    try:
+        import settings as _st
+        approvals = bool(_st.load().get("approvals", True))
+    except Exception:
+        approvals = True
+    if approvals:
+        for _pat in DANGEROUS_CMD:
+            if re.search(_pat, cmd, re.IGNORECASE):
+                return ("ЗАБЛОКИРОВАНО (Approvals): команда выглядит опасной — "
+                        "нужно подтверждение пользователя. Попроси подтвердить вручную "
+                        "или отключи Approvals в Настройках → Общие.")
     try:
         r = subprocess.run(
             cmd, shell=True, capture_output=True, text=True, timeout=timeout,
@@ -1133,6 +1161,254 @@ def tool_art_search(args: dict) -> str:
     return "\n".join(lines)
 
 
+TUNNEL_STATE = BASE_DIR / "data" / "tunnel.json"
+TUNNEL_LOG = BASE_DIR / "data" / "tunnel.log"
+TUNNEL_HOSTS = {
+    "localhost.run": "nokey@localhost.run",
+    "serveo.net": "serveo.net",
+}
+TUNNEL_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+TUNNEL_URL_RE = re.compile(
+    r"https://([a-z0-9]+(?:-[a-z0-9]+)*\.(?:lhr\.life|serveo\.net|serveousercontent\.com))", re.I)
+TUNNEL_BAD_HOSTS = ("admin.", "console.", "www.", "api.", "docs.", "blog.")
+
+
+def _tunnel_state() -> dict:
+    try:
+        return json.loads(TUNNEL_STATE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _tunnel_save(state: dict):
+    TUNNEL_STATE.parent.mkdir(exist_ok=True)
+    TUNNEL_STATE.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+
+
+def _pid_alive(pid: int) -> bool:
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except Exception:
+        return False
+
+
+def tool_ssh_tunnel(args: dict) -> str:
+    """
+    Публичный SSH-туннель к локальному порту: start / status / stop.
+    Если основной провайдер занят — пробует второй автоматически.
+    """
+    action = (args.get("action") or "status").strip().lower()
+    provider = (args.get("provider") or "localhost.run").strip()
+    try:
+        port = int(args.get("port") or 8020)
+    except Exception:
+        port = 8020
+    if not (1 <= port <= 65535):
+        return "ОШИБКА: неверный порт"
+    if provider not in TUNNEL_HOSTS:
+        return f"ОШИБКА: провайдер {provider} не поддерживается (есть: {', '.join(TUNNEL_HOSTS)})"
+
+    state = _tunnel_state()
+    running = bool(_pid_alive(int(state.get("pid") or 0)) and state.get("url"))
+
+    if action == "status":
+        if not running:
+            return "Туннель не запущен. Действие start поднимет его."
+        return (f"Туннель работает: {state.get('url')} → 127.0.0.1:{state.get('port')}\n"
+                f"провайдер: {state.get('provider')}, pid: {state.get('pid')}, "
+                f"запущен: {state.get('started')}")
+
+    if action == "stop":
+        if not running:
+            return "Туннель и не был запущен."
+        try:
+            os.killpg(os.getpgid(int(state["pid"])), 15)
+        except Exception:
+            try:
+                os.kill(int(state["pid"]), 15)
+            except Exception:
+                pass
+        _tunnel_save({})
+        return "Туннель остановлен."
+
+    if action != "start":
+        return "ОШИБКА: action должен быть start, status или stop"
+
+    if running:
+        return f"Туннель уже работает: {state.get('url')}"
+
+    if not shutil.which("ssh"):
+        return ("ОШИБКА: ssh не установлен в этом окружении — туннель невозможен. "
+                "В Docker-образе он есть по умолчанию (openssh-client).")
+
+    order = [provider] + [p for p in TUNNEL_HOSTS if p != provider]
+    errors = []
+    TUNNEL_STATE.parent.mkdir(exist_ok=True)
+
+    for prov in order[:2]:
+        host = TUNNEL_HOSTS[prov]
+        log = open(TUNNEL_LOG, "w", encoding="utf-8")
+        cmd = [
+            "ssh", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=20",
+            "-o", "ServerAliveCountMax=3", "-o", "ExitOnForwardFailure=yes", "-T",
+            "-R", f"80:127.0.0.1:{port}", host,
+        ]
+        try:
+            proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT,
+                                    stdin=subprocess.DEVNULL, start_new_session=True)
+        except Exception as e:
+            errors.append(f"{prov}: {e}")
+            continue
+
+        url = ""
+        for _ in range(35):
+            time.sleep(1)
+            try:
+                text = TUNNEL_ANSI_RE.sub("", TUNNEL_LOG.read_text(encoding="utf-8", errors="replace"))
+            except Exception:
+                text = ""
+            for m in TUNNEL_URL_RE.finditer(text):
+                host = m.group(1).lower()
+                if any(host.startswith(bad) for bad in TUNNEL_BAD_HOSTS):
+                    continue
+                url = "https://" + host
+                break
+            if url:
+                break
+            if proc.poll() is not None:
+                break
+
+        if url:
+            _tunnel_save({
+                "pid": proc.pid, "url": url, "port": port, "provider": prov,
+                "started": datetime.now().strftime("%d.%m %H:%M"),
+            })
+            return (f"Туннель поднят: {url} → 127.0.0.1:{port} (провайдер: {prov})\n"
+                    "Проверь ссылку в браузере. Остановить: action=stop.")
+
+        try:
+            if proc.poll() is None:
+                os.killpg(os.getpgid(proc.pid), 15)
+        except Exception:
+            pass
+        try:
+            tail = TUNNEL_ANSI_RE.sub("", TUNNEL_LOG.read_text(encoding="utf-8", errors="replace")).strip()[-200:]
+        except Exception:
+            tail = ""
+        errors.append(f"{prov}: {tail or 'нет ответа'}")
+
+    return "ОШИБКА: туннель не поднялся.\n" + "\n".join(errors)
+
+
+def _resolve_path(path: str) -> Path:
+    p = Path(path)
+    if not p.is_absolute():
+        p = WORKSPACE_DIR / p
+    return p
+
+
+def tool_edit_file(args: dict) -> str:
+    """Точечная правка файла: заменить old на new."""
+    path = (args.get("path") or "").strip()
+    old = args.get("old")
+    new = args.get("new")
+    if not path:
+        return "ОШИБКА: нужен path"
+    if old is None or new is None:
+        return "ОШИБКА: нужны поля old и new"
+    p = _resolve_path(path)
+    if not p.exists():
+        return f"ОШИБКА: файла нет: {p}"
+    try:
+        text = p.read_text(encoding="utf-8")
+    except Exception as e:
+        return f"ОШИБКА чтения: {e}"
+
+    old = str(old)
+    new = str(new)
+    count = text.count(old)
+    if count == 0:
+        return ("ОШИБКА: фрагмент не найден. Скопируй его из файла точно, "
+                "включая отступы, или используй write_file для полной перезаписи.")
+    if count > 1 and not args.get("all"):
+        return (f"ОШИБКА: фрагмент встречается {count} раз. Уточни контекст "
+                "или передай all=true для замены всех вхождений.")
+    text = text.replace(old, new) if args.get("all") else text.replace(old, new, 1)
+    p.write_text(text, encoding="utf-8")
+    return f"OK: изменён {p} (заменено вхождений: {count if args.get('all') else 1})"
+
+
+def tool_glob(args: dict) -> str:
+    """Список файлов по маске (например **/*.py)."""
+    pattern = (args.get("pattern") or "**/*").strip()
+    root = _resolve_path((args.get("path") or ".").strip())
+    try:
+        limit = int(args.get("limit") or 200)
+    except Exception:
+        limit = 200
+    if not root.exists():
+        return f"ОШИБКА: папки нет: {root}"
+    files = []
+    try:
+        for p in root.glob(pattern):
+            if p.is_file():
+                files.append(str(p.relative_to(root)))
+                if len(files) >= limit:
+                    break
+    except Exception as e:
+        return f"ОШИБКА: {e}"
+    if not files:
+        return f"Ничего не найдено по маске {pattern} в {root}"
+    return f"{root}: найдено {len(files)} файлов\n" + "\n".join(sorted(files))
+
+
+def _git(args_list, cwd=None):
+    try:
+        res = subprocess.run(["git", *args_list], cwd=str(cwd or WORKSPACE_DIR),
+                             capture_output=True, text=True, timeout=60)
+        out = (res.stdout or "").strip()
+        err = (res.stderr or "").strip()
+        return out + (("\n" + err) if err else "") + f"\n[код {res.returncode}]"
+    except FileNotFoundError:
+        return "ОШИБКА: git не установлен в этом окружении"
+    except Exception as e:
+        return f"ОШИБКА git: {e}"
+
+
+def tool_git_status(args: dict) -> str:
+    """git status --short в репозитории (path — папка от workspace)."""
+    return _git(["status", "--short", "--branch"], _resolve_path((args.get("path") or ".").strip()))
+
+
+def tool_git_diff(args: dict) -> str:
+    """git diff в репозитории. path — папка репозитория, file — конкретный файл."""
+    repo = _resolve_path((args.get("path") or ".").strip())
+    a = ["diff"]
+    if args.get("staged"):
+        a.append("--cached")
+    if args.get("file"):
+        a += ["--", str(args["file"])]
+    return _git(a, repo)
+
+
+def tool_git_commit(args: dict) -> str:
+    """Закоммитить изменения в репозитории (push не делает)."""
+    msg = (args.get("message") or "").strip()
+    if not msg:
+        return "ОШИБКА: нужен message"
+    repo = _resolve_path((args.get("path") or ".").strip())
+    ident = []
+    em = _git(["config", "user.email"], repo)
+    if "[код 0]" not in em or not em.split("\n")[0].strip():
+        ident = ["-c", "user.name=AI Agent Terminal", "-c", "user.email=agent@localhost"]
+    add = _git(["add", "-A"], repo)
+    res = _git(ident + ["commit", "-m", msg], repo)
+    return f"{add}\n\n{res}"
+
+
 # ----------------------------------------------------------------------------
 # Реестр инструментов
 # ----------------------------------------------------------------------------
@@ -1261,6 +1537,36 @@ TOOLS: dict[str, dict[str, Any]] = {
         "fn": tool_art_search,
         "description": "Поиск работ художника в Met Museum одним вызовом (с фильтром по автору)",
         "args": '{"query": "Ribera", "artist": "Ribera", "limit": 5}',
+    },
+    "ssh_tunnel": {
+        "fn": tool_ssh_tunnel,
+        "description": "SSH-туннель: поднять/остановить публичный доступ к локальному порту (start / status / stop)",
+        "args": '{"action": "start", "port": 8020, "provider": "localhost.run"}',
+    },
+    "edit_file": {
+        "fn": tool_edit_file,
+        "description": "Точная правка файла: заменить фрагмент old на new (не перезаписывает файл целиком)",
+        "args": '{"path": "file.py", "old": "старый фрагмент", "new": "новый фрагмент", "all": false}',
+    },
+    "glob": {
+        "fn": tool_glob,
+        "description": "Список файлов по маске (например **/*.py) — быстро увидеть структуру проекта",
+        "args": '{"pattern": "**/*.py", "path": ".", "limit": 200}',
+    },
+    "git_status": {
+        "fn": tool_git_status,
+        "description": "git status --short в workspace",
+        "args": '{"path": "."}',
+    },
+    "git_diff": {
+        "fn": tool_git_diff,
+        "description": "git diff в workspace (staged=true — проиндексированные изменения)",
+        "args": '{"staged": false}',
+    },
+    "git_commit": {
+        "fn": tool_git_commit,
+        "description": "git add -A и git commit -m (без push)",
+        "args": '{"message": "что изменено"}',
     },
     "generate_image": {
         "fn": tool_generate_image,

@@ -43,7 +43,7 @@ The agent runs shell and file operations in `/app/workspace` (Docker volume `aat
 | Media | `generate_image`, `svg_create` (code → SVG → PNG preview) |
 | Local files | `read_file`, `write_file`, `list_dir`, `search_text`, `shell` |
 | Agent state | `remember`, `recall`, `forget`, `chat_history` |
-| Utility | `datetime`, `calculate` |
+| Utility | `datetime`, `calculate`, `tunnel` (public SSH tunnel to a local port) |
 
 Tools that need credentials say so honestly instead of failing silently: `exa_search` requires
 `EXA_API_KEY`, image generation uses your provider, BTC tools talk to a public observer worker.

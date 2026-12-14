@@ -289,8 +289,19 @@ def _system_prompt() -> str:
         for n, s in TOOLS.items() if n not in disabled
     )
     extra = (cfg.get("prompt_extra") or "").strip()
+    mode_block = ""
+    if cfg.get("mode") == "code":
+        mode_block = (
+            "\n\n=== РЕЖИМ CODE ===\n"
+            "Ты работаешь как кодовый агент. Порядок строгий: 1) прочитай нужные файлы "
+            "(glob, read_file, search_text) — не правь вслепую; "
+            "2) меняй код точечно через edit_file (old/new), не перезаписывай файл целиком; "
+            "3) после правок проверь результат (shell: тесты/линт/запуск) и исправь ошибки; "
+            "4) в final покажи короткий дифф (что изменено) и результат проверки. "
+            "Не трогай файлы вне workspace без явной просьбы."
+        )
     tail = ("\n\n=== ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ ПОЛЬЗОВАТЕЛЯ ===\n" + extra) if extra else ""
-    return SYSTEM_PROMPT + hint + tail
+    return SYSTEM_PROMPT + hint + mode_block + tail
 
 
 OVERLOAD_HTTP = {429, 500, 502, 503, 504}
@@ -347,7 +358,7 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
         payload = {
             "model": cfg.get("model") or model_id,
             "messages": messages,
-            "temperature": 0.2,
+            "temperature": (0.1 if settings.load().get("mode") == "code" else 0.2),
             "max_tokens": cfg["maxTokens"],
         }
         payload.update(cfg["extraBody"])  # например reasoning_effort для farm-моделей

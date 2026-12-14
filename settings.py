@@ -15,6 +15,8 @@ DEFAULTS = {
     "max_tokens": 0,     # 0 = по умолчанию провайдера
     "timeout": 180,
     "tools_disabled": [],
+    "mode": "chat",
+    "approvals": True,
     "exa_api_key": "",
     "image_api_key": "",
     "image_api_url": "",
@@ -55,6 +57,10 @@ def save(patch: dict) -> dict:
             cur["timeout"] = max(10, min(600, int(patch["timeout"])))
         except Exception:
             pass
+    if "mode" in patch:
+        cur["mode"] = "code" if str(patch.get("mode")) == "code" else "chat"
+    if "approvals" in patch:
+        cur["approvals"] = bool(patch.get("approvals"))
     if "image_api_key" in patch:
         cur["image_api_key"] = str(patch.get("image_api_key") or "").strip()[:200]
     if "image_api_url" in patch:

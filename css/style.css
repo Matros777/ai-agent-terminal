@@ -1588,3 +1588,24 @@ pre.code-live {
 .guide-b { font-size: 13.5px; line-height: 1.55; color: #cdbba4; }
 .guide-b a { color: #22d3ee; text-decoration: underline; text-underline-offset: 2px; }
 .guide-b a:hover { color: #7ff0ff; }
+
+/* === MOBILE: settings modal scroll === */
+@media (max-width: 860px) {
+  .modal-box { width: 94vw; max-height: 90dvh; }
+  .modal-tabs {
+    display: flex; flex-wrap: nowrap; gap: 6px;
+    overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .modal-tabs .mt { flex: 0 0 auto; }
+  .modal-tabs::-webkit-scrollbar { height: 4px; }
+  .modal-tabs::-webkit-scrollbar-thumb { background: rgba(34,211,238,.35); border-radius: 4px; }
+  .modal-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .set-models { max-height: none; }
+  .set-grid { grid-template-columns: 1fr; }
+}
