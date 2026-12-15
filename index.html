@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216v">
+<link rel="stylesheet" href="css/style.css?v=20261216w">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -410,6 +410,12 @@ const I18N = {
     "mcp.autoOn": "Without confirmation (model installs itself)",
     "mcp.autoHint": "With confirmation the model only proposes an MCP server and shows a card in the chat — nothing starts until you press Connect. Without confirmation the model saves and starts the MCP server immediately (less safe).",
     "settings.promptTab": "Prompt",
+    "settings.tgTitle": "Telegram bot",
+    "settings.tgToken": "Bot token (@BotFather)",
+    "settings.tgChat": "Owner Chat ID (@userinfobot)",
+    "settings.tgHint": "Set the bot token and your chat ID and save — the bot starts automatically (no restart). Write to the bot in Telegram: the agent runs with all tools (Playwright, image generation, MCP, skills, crypto, SEO) and replies with formatted Markdown and images. Each Telegram session is saved in History with a Telegram badge. Only this chat ID can use the bot. Bot status messages are in English.",
+    "guide.s15t": "15. Telegram bot — full agent in your messenger",
+    "guide.s15b": "Settings → General → Telegram bot: paste the token from @BotFather and your Owner Chat ID (get it from @userinfobot after sending /start to the bot), press Save. The bot starts automatically — no restart needed. Write any task to the bot: it runs the same agent with all tools; tools are shown as a compact <b>🛠 Tools</b> summary (no raw args/results), the answer is sent with Markdown formatting, and images from image generation, Playwright screenshots and local files are sent as photos. You can send a photo to the bot — it is attached for vision models. Every Telegram conversation is stored in the web History chat list with a <b>Telegram</b> badge (source = telegram). Commands: /new — start a new session, /id — show chat ID, /help — help. Only the configured Chat ID is allowed to use the bot. Bot status messages are in English; the agent answers in the language of your message. The same token and chat ID are used for scheduled task reports in Settings → Tasks.",
     "settings.cronTab": "Tasks",
     "cron.tgTitle": "Telegram bot (for reports)",
     "cron.tgToken": "Bot token",
@@ -694,6 +700,12 @@ const I18N = {
     "mcp.autoOn": "Без подтверждения (модель ставит сама)",
     "mcp.autoHint": "С подтверждением модель только предлагает MCP-сервер и показывает карточку в чате — ничего не запускается до нажатия «Подключить». Без подтверждения модель сразу сохраняет и запускает MCP-сервер (менее безопасно).",
     "settings.promptTab": "Промпт",
+    "settings.tgTitle": "Telegram-бот",
+    "settings.tgToken": "Токен бота (@BotFather)",
+    "settings.tgChat": "Chat ID владельца (@userinfobot)",
+    "settings.tgHint": "Укажи токен бота и свой chat ID и сохрани — бот запустится автоматически, без перезапуска. Напиши боту в Telegram: агент выполнит задачу со всеми инструментами (Playwright, генерация изображений, MCP, скиллы, крипта, SEO) и ответит с markdown-форматированием и картинками. Каждая Telegram-сессия сохраняется в Истории с пометкой Telegram. Пользоваться ботом может только указанный chat ID. Статусные сообщения бота — на английском.",
+    "guide.s15t": "15. Telegram-бот — полноценный агент в мессенджере",
+    "guide.s15b": "Настройки → Общие → Telegram-бот: вставь токен от @BotFather и Chat ID владельца (узнать в @userinfobot после /start боту), нажми «Сохранить». Бот запускается сам, перезапуск не нужен. Напиши боту любую задачу — работает тот же агент со всеми инструментами; инструменты показываются компактной сводкой <b>🛠 Tools</b> (без сырых args/result), ответ приходит с Markdown-форматированием, а картинки (генерация, скриншоты Playwright, локальные файлы) отправляются как фото. Боту можно прислать фото — оно прикрепится для vision-модели. Каждый Telegram-диалог сохраняется в веб-Истории с пометкой <b>Telegram</b> (source = telegram). Команды: /new — новая сессия, /id — показать chat ID, /help — справка. Пользоваться ботом может только указанный Chat ID. Статусные сообщения бота на английском; агент отвечает на языке твоего сообщения. Этот же токен и chat ID используются для отчётов задач в Настройки → Задачи.",
     "settings.cronTab": "Задачи",
     "cron.tgTitle": "Telegram-бот (для отчётов)",
     "cron.tgToken": "Токен бота",
@@ -2225,7 +2237,7 @@ async function loadChats(){
     if(!chats.length){ list.innerHTML = '<div class="chat-empty">Чатов пока нет</div>'; return; }
     list.innerHTML = chats.map(c =>
       '<div class="chat-item' + (c.id === currentChatId ? ' active' : '') + '" onclick="openChat(\'' + c.id + '\')">' +
-        '<div class="ci-body"><b>' + escapeHtml(c.title || 'Новый чат') + '</b>' +
+        '<div class="ci-body"><div class="ci-top">' + (c.source === 'telegram' ? '<span class="ci-badge">Telegram</span>' : '') + '<b>' + escapeHtml(c.title || 'Новый чат') + '</b></div>' +
         '<span>' + fmtChatDate(c.updated_at) + ' · ' + (c.cnt || 0) + '</span></div>' +
         '<button class="ci-del" title="Удалить чат" onclick="deleteChat(event,\'' + c.id + '\')">🗑</button>' +
       '</div>').join('');
@@ -2808,6 +2820,12 @@ async function renderGeneral(){
     + '<input id="sgImgKey" type="password" placeholder="' + t('settings.imgKeyPh') + '" value="' + escapeHtml(cfg.image_api_key || '') + '"></div>'
     + '</div>'
     + '<div class="set-hint">' + t('settings.imgHint') + '</div>'
+    + '<div class="set-sub">' + t('settings.tgTitle') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.tgToken') + '</label>'
+    + '<input id="sgTgToken" type="password" placeholder="123456:ABC..." value="' + escapeHtml(cfg.telegram_bot_token || '') + '"></div>'
+    + '<div class="set-row"><label>' + t('settings.tgChat') + '</label>'
+    + '<input id="sgTgChat" placeholder="123456789" value="' + escapeHtml(cfg.telegram_chat_id || '') + '"></div>'
+    + '<div class="set-hint">' + t('settings.tgHint') + '</div>'
     + '<div class="set-sub">' + t('settings.authTitle') + '</div>'
     + '<div class="set-row"><label>' + t('settings.authEmail') + '</label>'
     + '<input id="sgAuthEmail" placeholder="you@gmail.com" value="' + escapeHtml(cfg.auth_email || '') + '"></div>'
@@ -2885,7 +2903,9 @@ async function saveGeneral(){
     context_limit: parseInt((document.getElementById('sgCtxLimit') || {}).value || '2', 10),
     context_scope: ((document.getElementById('sgCtxScope') || {}).value || 'all'),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
-    resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim()
+    resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim(),
+    telegram_bot_token: ((document.getElementById('sgTgToken') || {}).value || '').trim(),
+    telegram_chat_id: ((document.getElementById('sgTgChat') || {}).value || '').trim()
   };
   setStatus(t('settings.saving'));
   try{
@@ -2964,6 +2984,8 @@ function renderGuide(){
     + '<div class="guide-b">' + t('guide.s13b') + '</div></div>'
     + '<div class="guide-item"><div class="guide-h">' + t('guide.s14t') + '</div>'
     + '<div class="guide-b">' + t('guide.s14b') + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s15t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s15b') + '</div></div>'
     + '</div>';
 }
 

@@ -2414,3 +2414,13 @@ body.files-open .files-panel { margin-right: 0; }
 .cron-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cron-actions .set-btn { padding: 5px 10px; font-size: 11.5px; }
 @media (max-width: 560px){ .cron-head { flex-direction: column; gap: 2px; } }
+
+/* === TELEGRAM BADGE IN CHAT LIST === */
+.ci-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.ci-top b { flex: 1 1 auto; min-width: 0; }
+.ci-badge {
+  flex: 0 0 auto; display: inline-block; padding: 1px 5px; border-radius: 4px;
+  font-family: 'Share Tech Mono', monospace; font-size: 8.5px; font-weight: 600;
+  letter-spacing: 0.3px; color: #8fd9ea; background: rgba(34,211,238,0.10);
+  border: 1px solid rgba(34,211,238,0.25); line-height: 1.35;
+}

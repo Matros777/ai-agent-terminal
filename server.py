@@ -33,6 +33,7 @@ import mcp_client
 import providers
 import settings
 import cronjobs
+import telegram_bot
 
 SESSION_COOKIE = "ai_session"
 
@@ -927,6 +928,10 @@ def main():
         cronjobs.start()
     except Exception as e:
         print("[cron] start error:", e, file=sys.stderr)
+    try:
+        telegram_bot.start()
+    except Exception as e:
+        print("[telegram] start error:", e, file=sys.stderr)
     try:
         providers.refresh_contexts_async()
     except Exception as e:

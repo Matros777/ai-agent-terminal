@@ -37,7 +37,8 @@ def init():
                 id TEXT PRIMARY KEY,
                 title TEXT,
                 created_at REAL,
-                updated_at REAL
+                updated_at REAL,
+                source TEXT DEFAULT 'web'
             );
             CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,6 +57,9 @@ def init():
         cols = [r[1] for r in c.execute("PRAGMA table_info(messages)").fetchall()]
         if "steps" not in cols:
             c.execute("ALTER TABLE messages ADD COLUMN steps TEXT")
+        ccols = [r[1] for r in c.execute("PRAGMA table_info(chats)").fetchall()]
+        if "source" not in ccols:
+            c.execute("ALTER TABLE chats ADD COLUMN source TEXT DEFAULT 'web'")
 
 
 def _short_title(text: str, limit: int = 56) -> str:
@@ -63,15 +67,22 @@ def _short_title(text: str, limit: int = 56) -> str:
     return (t[:limit] + "…") if len(t) > limit else (t or "Новый чат")
 
 
-def new_chat(title: str = "") -> dict:
+def new_chat(title: str = "", source: str = "web") -> dict:
     cid = uuid.uuid4().hex[:12]
     now = time.time()
+    src = "telegram" if str(source or "").lower() == "telegram" else "web"
     with _conn() as c:
         c.execute(
-            "INSERT INTO chats(id, title, created_at, updated_at) VALUES (?,?,?,?)",
-            (cid, title or "Новый чат", now, now),
+            "INSERT INTO chats(id, title, created_at, updated_at, source) VALUES (?,?,?,?,?)",
+            (cid, title or "Новый чат", now, now, src),
         )
-    return {"id": cid, "title": title or "Новый чат", "created_at": now, "updated_at": now}
+    return {"id": cid, "title": title or "Новый чат", "created_at": now, "updated_at": now, "source": src}
+
+
+def chat_exists(chat_id: str) -> bool:
+    with _conn() as c:
+        row = c.execute("SELECT 1 FROM chats WHERE id=?", (chat_id,)).fetchone()
+    return bool(row)
 
 
 def add_message(chat_id: str, role: str, content: str, steps=None) -> int:
@@ -108,7 +119,7 @@ def list_chats(limit: int = 100) -> list:
     with _conn() as c:
         rows = c.execute(
             """
-            SELECT ch.id, ch.title, ch.created_at, ch.updated_at,
+            SELECT ch.id, ch.title, ch.created_at, ch.updated_at, COALESCE(ch.source, 'web') AS source,
                    (SELECT COUNT(*) FROM messages m WHERE m.chat_id = ch.id) AS cnt,
                    (SELECT content FROM messages m WHERE m.chat_id = ch.id
                      ORDER BY m.id DESC LIMIT 1) AS last
