@@ -13,8 +13,6 @@
 скиллы. Без аккаунтов и телеметрии, без привязки к вендору: работает с любым OpenAI-совместимым
 провайдером, включая локальные модели через Ollama, LM Studio или vLLM.
 
-Страница проекта: [x402-ai-agent.space](https://x402-ai-agent.space/)
-
 ![AI Agent Terminal](assets/og-cover.jpg)
 
 ## Зачем
