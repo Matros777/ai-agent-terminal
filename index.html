@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216l">
+<link rel="stylesheet" href="css/style.css?v=20261216m">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -115,6 +115,7 @@
         <button class="burger" id="burger" aria-label="Menu" data-i18n-aria="aria.menu" onclick="toggleSidebar()">☰</button>
         <span class="path">~/<b>ai-agent</b></span>
         <span style="flex:1"></span>
+        <button class="gear files-btn" id="filesBtn" title="Files" aria-label="Files" data-i18n-title="files.title" onclick="toggleFilesPanel()">📁</button>
         <button class="gear" id="gearBtn" title="Settings" aria-label="Settings" data-i18n-aria="settings.title" onclick="openSettings()">⚙</button>
         <div class="lang" id="langSwitch" role="group" aria-label="Language">
           <button type="button" data-lang="en" onclick="setLang('en')">EN</button>
@@ -159,6 +160,22 @@
       </div>
 
     </main>
+
+    <div class="files-overlay" id="filesOverlay" onclick="toggleFilesPanel(false)"></div>
+    <aside class="files-panel" id="filesPanel" aria-label="Files">
+      <div class="fp-head">
+        <span class="fp-title">🗂 <span data-i18n="files.title">Files</span></span>
+        <button type="button" class="fp-btn" title="Refresh" data-i18n-title="attach.refresh" onclick="loadPanelFiles(panelDir)">⟳</button>
+        <button type="button" class="fp-btn" title="Close" onclick="toggleFilesPanel(false)">✕</button>
+      </div>
+      <div class="fp-tools">
+        <button type="button" onclick="pickFiles('fileInput', false)">📎 <span data-i18n="attach.uploadFile">Upload file</span></button>
+        <button type="button" onclick="pickFiles('imageInput', false)">🖼 <span data-i18n="attach.uploadImage">Upload image</span></button>
+      </div>
+      <div class="fp-path" id="panelPath"></div>
+      <div class="fp-list" id="panelList"></div>
+      <div class="fp-hint" data-i18n="files.hint">Click — preview · 📎 attach · 🗑 delete</div>
+    </aside>
   </div>
 
   <!-- Тематическое окно подтверждения (вместо браузерного confirm) -->
@@ -215,6 +232,8 @@ const I18N = {
     "memory.facts": "Facts",
     "memory.images": "Images",
     "memory.files": "Files",
+    "files.title": "Files",
+    "files.hint": "Click — preview · 📎 attach to message · 🗑 delete",
     "attach.title": "Attach files",
     "attach.uploadFile": "Upload file",
     "attach.uploadImage": "Upload image",
@@ -410,7 +429,7 @@ const I18N = {
     "guide.s7t": "7. Voice input — microphone next to Send",
     "guide.s7b": "Tap the microphone button (left of Send): the browser asks for microphone access once, the button starts pulsing and a small panel appears above the input with a blinking mic and “Listening…”. Speech is transcribed straight into the message field, so you can edit and send it. The <b>RU / EN</b> button in the panel switches the recognition language on the fly (also while recording) and is remembered. By default the language follows your phone/interface language (Russian device or RU interface → Russian). It uses the browser Web Speech API — free, no API key: works in Chrome / Edge / Android Chrome and modern iOS Safari, requires HTTPS; Firefox does not support it (a message is shown). Stop with ✕, the mic button again, or by sending the message. Errors (no permission, no microphone) appear as a small line above the input, not pop-ups.",
     "guide.s8t": "8. Attachments, images & workspace files",
-    "guide.s8b": "The <b>+</b> button (left of the model picker) opens a window: <b>Upload file</b>, <b>Upload image</b> and the agent working folder <b>workspace</b> — navigate folders, attach a file with 📎, delete with 🗑. You can also paste a screenshot from the clipboard (Ctrl+V) or drag-and-drop a file onto the input. Attached items appear as chips above the input; remove with ✕. On send: images go to the model as vision input (ASI1 and other vision models — the model sees the screenshot), text files are inserted into the message text, binary files are referenced by path. If the current model cannot see images, the agent tells you to pick a vision model. In <b>Settings → Memory → Files</b> you can browse the whole workspace: upload, delete, and double-click to open — folder opens, image opens in the viewer, text file opens in a reading window with download, binary downloads (on a phone a single tap works). Limit 30 MB per file.",
+    "guide.s8b": "The <b>+</b> button (left of the model picker) opens a window: <b>Upload file</b>, <b>Upload image</b> and the agent working folder <b>workspace</b> — navigate folders, attach a file with 📎, delete with 🗑. You can also paste a screenshot from the clipboard (Ctrl+V) or drag-and-drop a file onto the input. Attached items appear as chips above the input; remove with ✕. On send: images go to the model as vision input (ASI1 and other vision models — the model sees the screenshot), text files are inserted into the message text, binary files are referenced by path. If the current model cannot see images, the agent tells you to pick a vision model. In <b>Settings → Memory → Files</b> you can browse the whole workspace: upload, delete, and double-click to open — folder opens, image opens in the viewer, text file opens in a reading window with download, binary downloads (on a phone a single tap works). Limit 30 MB per file. The same files are also available in the right-hand Files panel (📁 button in the top bar): quick list with breadcrumbs, preview, attach to message and delete.",
     "guide.s9t": "9. Chat & interface tips",
     "guide.s9b": "Model picker lives in the input field (bottom left, next to +): tap it to open the list upward; long model names are shortened so mic and Send always fit. Every markdown code block has a transparent <b>⧉</b> button in the top-right corner — copies the code in one tap. Next to the sender name each message has copy and delete icons. The sidebar has chats, the tool list, Memory, Purge, Reboot; the robot logo is in the header, on the loading screen and in the favicon. On a phone the app installs as a PWA and launches with the original logo splash.",
     "guide.s10t": "10. Dialog context — how much history the model sees",
@@ -450,6 +469,8 @@ const I18N = {
     "memory.facts": "Факты",
     "memory.images": "Изображения",
     "memory.files": "Файлы",
+    "files.title": "Файлы",
+    "files.hint": "Клик — просмотр · 📎 прикрепить к сообщению · 🗑 удалить",
     "attach.title": "Прикрепить файлы",
     "attach.uploadFile": "Загрузить файл",
     "attach.uploadImage": "Загрузить изображение",
@@ -645,7 +666,7 @@ const I18N = {
     "guide.s7t": "7. Голосовой ввод — микрофон рядом с «Отправить»",
     "guide.s7b": "Нажми кнопку микрофона (слева от «Отправить»): браузер один раз спросит доступ к микрофону, кнопка начнёт пульсировать, а над полем появится панель с мигающим микрофоном и надписью «Говорите…». Речь сразу печатается в поле ввода — можно поправить и отправить. Кнопка <b>RU / EN</b> в панели переключает язык распознавания на лету (даже во время записи) и запоминается. По умолчанию язык берётся по языку телефона/интерфейса (русский телефон или RU-интерфейс → русский). Работает через Web Speech API браузера — бесплатно, без ключей: Chrome / Edge / Android Chrome и современный iOS Safari, нужен HTTPS; Firefox не поддерживает (покажет сообщение). Остановить — ✕, повторное нажатие на микрофон или отправка сообщения. Ошибки (нет доступа, нет микрофона) показываются маленькой строкой над полем, без всплывающих окон.",
     "guide.s8t": "8. Вложения, изображения и файлы рабочей папки",
-    "guide.s8b": "Кнопка <b>+</b> (слева от выбора модели) открывает окно: <b>Загрузить файл</b>, <b>Загрузить изображение</b> и рабочая папка агента <b>workspace</b> — ходи по папкам, прикрепляй файл кнопкой 📎, удаляй 🗑. Также можно вставить скриншот из буфера (Ctrl+V) или перетащить файл прямо в поле ввода. Вложения видны чипами над полем, убрать — ✕. При отправке: изображения уходят модели как зрение (ASI1 и другие vision-модели — модель видит скриншот), текстовые файлы вставляются в текст сообщения, бинарные — передаются путём. Если текущая модель не видит картинки, агент скажет выбрать модель со зрением. В <b>Настройки → Память → Файлы</b> видна вся рабочая папка: загрузка, удаление и двойной клик — папка открывается, картинка — в просмотрщике, текстовый файл — в окне чтения со скачиванием, бинарный — скачивается (на телефоне работает одиночный тап). Лимит 30 МБ на файл.",
+    "guide.s8b": "Кнопка <b>+</b> (слева от выбора модели) открывает окно: <b>Загрузить файл</b>, <b>Загрузить изображение</b> и рабочая папка агента <b>workspace</b> — ходи по папкам, прикрепляй файл кнопкой 📎, удаляй 🗑. Также можно вставить скриншот из буфера (Ctrl+V) или перетащить файл прямо в поле ввода. Вложения видны чипами над полем, убрать — ✕. При отправке: изображения уходят модели как зрение (ASI1 и другие vision-модели — модель видит скриншот), текстовые файлы вставляются в текст сообщения, бинарные — передаются путём. Если текущая модель не видит картинки, агент скажет выбрать модель со зрением. В <b>Настройки → Память → Файлы</b> видна вся рабочая папка: загрузка, удаление и двойной клик — папка открывается, картинка — в просмотрщике, текстовый файл — в окне чтения со скачиванием, бинарный — скачивается (на телефоне работает одиночный тап). Лимит 30 МБ на файл. Те же файлы доступны в правой панели «Файлы» (кнопка 📁 в верхней панели): быстрый список с хлебными крошками, просмотр, прикрепить к сообщению и удалить.",
     "guide.s9t": "9. Полезное в чате и интерфейсе",
     "guide.s9b": "Выбор модели — в самом поле ввода (внизу слева, рядом с +): меню открывается вверх; длинные названия моделей укорачиваются, чтобы микрофон и «Отправить» всегда помещались. У каждого блока кода в markdown — прозрачная кнопка <b>⧉</b> в правом верхнем углу: копирует код одним нажатием. У сообщений рядом с именем отправителя — копировать и удалить. В сайдбаре: чаты, арсенал инструментов, Память, Очистить, Перезапуск; логотип-робот стоит в шапке, на экране загрузки и в фавиконе. На телефоне приложение ставится как PWA: запускается с оригинальным логотипом на экране загрузки.",
     "guide.s10t": "10. Контекст диалога — сколько истории видит модель",
@@ -1282,6 +1303,7 @@ async function uploadFiles(fileList, attachToChat){
   }
   await loadAttachList(attachDir);
   if(memCurrent === 'files') await loadMemFiles(memFilesDir);
+  if(document.getElementById('panelList')) await loadPanelFiles(panelDir);
 }
 
 function attachPathHtml(path, mode){
@@ -1404,6 +1426,83 @@ async function fileDelete(path){
   renderAttachChips();
   await loadAttachList(attachDir);
   if(memCurrent === 'files') await loadMemFiles(memFilesDir);
+  if(document.getElementById('panelList')) await loadPanelFiles(panelDir);
+}
+
+/* === RIGHT FILES PANEL === */
+let panelDir = '';
+let panelEntries = [];
+let panelImages = [];
+function panelPathHtml(path){
+  let html = '<span class="am-crumb" ' + jsCall('panelEnterDir', '') + '>workspace</span>';
+  let cur = '';
+  (path ? path.split('/') : []).forEach(function(p){
+    cur = cur ? cur + '/' + p : p;
+    html += '<span class="am-sep">/</span><span class="am-crumb" ' + jsCall('panelEnterDir', cur) + '>' + escapeHtml(p) + '</span>';
+  });
+  return html;
+}
+function panelRowHtml(f){
+  const isDir = f.type === 'dir';
+  let thumb;
+  if(f.type === 'file' && f.kind === 'image' && f.url) thumb = '<img class="am-thumb" src="' + escapeHtml(f.url) + '" alt="">';
+  else thumb = '<span class="am-ic">' + (isDir ? '📁' : (ATT_ICONS[f.kind] || '📎')) + '</span>';
+  let acts = '';
+  if(!isDir){
+    acts += '<button type="button" class="am-act" title="' + escapeHtml(t('attach.attach')) + '" onclick="event.stopPropagation();panelAttachClick(\'' + attrJs(f.path) + '\')">📎</button>';
+  }
+  acts += '<button type="button" class="am-del" title="' + escapeHtml(t('attach.delete')) + '" onclick="event.stopPropagation();fileDelete(\'' + attrJs(f.path) + '\')">🗑</button>';
+  const click = jsCall(isDir ? 'panelEnterDir' : 'panelFileClick', f.path);
+  return '<div class="am-item" ' + click + '>' + thumb +
+    '<span class="am-name">' + escapeHtml(f.name) + '</span>' +
+    (f.type === 'file' ? '<span class="am-size">' + fmtSize(f.size) + '</span>' : '') + acts + '</div>';
+}
+async function loadPanelFiles(dir){
+  if(typeof dir === 'string') panelDir = dir;
+  const list = document.getElementById('panelList');
+  if(!list) return;
+  try{
+    const d = await (await fetch('/api/files?path=' + encodeURIComponent(panelDir || ''))).json();
+    if(!d.ok){ if(panelDir){ panelDir = ''; return loadPanelFiles(''); } list.innerHTML = '<div class="am-empty">' + escapeHtml(t('attach.empty')) + '</div>'; return; }
+    panelDir = d.path || '';
+    panelEntries = d.entries || [];
+    panelImages = panelEntries.filter(function(f){ return f.type === 'file' && f.kind === 'image'; })
+      .map(function(f){ return { url: f.url, name: f.name, size: f.size, mtime: f.mtime, path: f.path }; });
+    const pathEl = document.getElementById('panelPath');
+    if(pathEl) pathEl.innerHTML = panelPathHtml(panelDir);
+    list.innerHTML = panelEntries.map(panelRowHtml).join('') || '<div class="am-empty">' + escapeHtml(t('attach.empty')) + '</div>';
+  }catch(e){ list.innerHTML = '<div class="am-empty">' + escapeHtml(String(e)) + '</div>'; }
+}
+function panelEnterDir(path){ panelDir = path || ''; loadPanelFiles(panelDir); }
+function panelFileClick(path){
+  const f = panelEntries.find(function(x){ return x.path === path; });
+  if(!f) return;
+  if(f.type === 'dir'){ panelEnterDir(f.path); return; }
+  if(f.kind === 'image'){
+    const idx = panelImages.findIndex(function(x){ return x.path === f.path; });
+    if(idx >= 0){ memImages = panelImages; openViewer(idx); }
+    return;
+  }
+  if(f.kind === 'text'){ openFileViewer(f); return; }
+  window.open('/api/files/raw?path=' + encodeURIComponent(f.path) + '&download=1', '_blank');
+}
+function panelAttachClick(path){
+  const f = panelEntries.find(function(x){ return x.path === path; });
+  if(!f) return;
+  addAttachment(f);
+  if(window.matchMedia && window.matchMedia('(max-width: 860px)').matches) toggleFilesPanel(false);
+}
+function toggleFilesPanel(force){
+  const open = (typeof force === 'boolean') ? force : !document.body.classList.contains('files-open');
+  document.body.classList.toggle('files-open', open);
+  const btn = document.getElementById('filesBtn');
+  if(btn) btn.classList.toggle('active', open);
+  if(open){
+    if(window.matchMedia && window.matchMedia('(max-width: 860px)').matches){
+      try{ toggleSidebar(false); }catch(e){}
+    }
+    loadPanelFiles(panelDir);
+  }
 }
 
 /* --- Файлы в окне памяти (вкладка Files) --- */
@@ -1850,6 +1949,9 @@ function toggleSidebar(force){
   sb.classList.toggle('open', open);
   if(ov) ov.classList.toggle('show', open);
   document.body.classList.toggle('sidebar-open', open);
+  if(open && document.body.classList.contains('files-open') && window.matchMedia('(max-width: 860px)').matches){
+    try{ toggleFilesPanel(false); }catch(e){}
+  }
 }
 function closeSidebarMobile(){
   if(window.matchMedia('(max-width: 860px)').matches) toggleSidebar(false);
