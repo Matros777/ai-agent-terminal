@@ -1457,6 +1457,16 @@ def tool_glob(args: dict) -> str:
     return f"{root}: найдено {len(files)} файлов\n" + "\n".join(sorted(files))
 
 
+def tool_mcp_propose(args: dict) -> str:
+    """Предложить подключить MCP-сервер (карточка подтверждения в чате)."""
+    try:
+        import mcp_client
+        res = mcp_client.propose_mcp(args or {})
+        return res.get("text") or "ОШИБКА mcp_propose"
+    except Exception as e:
+        return f"ОШИБКА mcp_propose: {e}"
+
+
 def _git(args_list, cwd=None):
     try:
         res = subprocess.run(["git", *args_list], cwd=str(cwd or WORKSPACE_DIR),
@@ -1665,6 +1675,18 @@ TOOLS: dict[str, dict[str, Any]] = {
         "fn": tool_generate_image,
         "description": "Сгенерировать изображение по текстовому описанию (ASI1)",
         "args": '{"prompt": "подробное описание картинки (английский лучше)", "aspect_ratio": "1:1 или 16:9"}',
+    },
+    "propose_mcp": {
+        "fn": tool_mcp_propose,
+        "description": ("Предложить пользователю подключить MCP-сервер (пресет filesystem/memory/sequential-thinking/"
+                        "everything/btc-observer или свой: name, transport, command, args, url, env, headers). "
+                        "Сам НЕ устанавливает: в чате появится карточка подтверждения с кнопками Подключить/Отмена "
+                        "(если в настройках MCP не включена автоустановка). Используй, когда пользователь просит "
+                        "установить/подключить MCP-сервер или дать тебе доступ к бирже/файлам через MCP."),
+        "args": ('{"preset": "filesystem|memory|sequential-thinking|everything|btc-observer (необязательно)", '
+                 '"name": "имя сервера", "transport": "stdio|http", "command": "npx или python3 (для stdio)", '
+                 '"args": ["аргументы"], "url": "https://... (для http)", "env": {"KEY": "VAL"}, '
+                 '"headers": {"Name": "value"}, "reason": "зачем подключаем (покажется пользователю)"}'),
     },
 }
 

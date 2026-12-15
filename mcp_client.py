@@ -18,6 +18,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 BASE_DIR = Path(__file__).parent.resolve()
@@ -652,6 +653,126 @@ def toggle_tool(sid: str, tool_name: str, enabled: bool) -> dict:
     _save_raw(obj)
     refresh_registry()
     return {"ok": True, "id": sid, "tool": tool_name, "enabled": bool(enabled)}
+
+
+# ----------------------------------------------------------------------------
+# Предложение MCP-сервера моделью → подтверждение пользователем в чате
+# ----------------------------------------------------------------------------
+
+_pending = {}
+_pending_lock = threading.Lock()
+PENDING_TTL = 3600
+
+
+def _prune_pending():
+    now = time.time()
+    with _pending_lock:
+        for pid in list(_pending.keys()):
+            p = _pending[pid]
+            if now - p.get("created", 0) > PENDING_TTL:
+                _pending.pop(pid, None)
+
+
+def proposal_public(p: dict) -> dict:
+    s = p.get("config") or {}
+    return {
+        "id": p.get("id"),
+        "name": s.get("name") or "",
+        "transport": s.get("transport") or "stdio",
+        "command": s.get("command") or "",
+        "args": list(s.get("args") or []),
+        "url": s.get("url") or "",
+        "env_keys": sorted((s.get("env") or {}).keys()),
+        "header_keys": sorted((s.get("headers") or {}).keys()),
+        "reason": p.get("reason") or "",
+        "update": bool(p.get("update")),
+    }
+
+
+def propose_mcp(args: dict) -> dict:
+    """Модель предлагает подключить MCP-сервер. Без подтверждения НЕ запускает (если выкл. автоустановка)."""
+    data = dict(args or {})
+    preset_id = str(data.get("preset") or data.get("preset_id") or "").strip()
+    cfg = {}
+    if preset_id:
+        pr = next((x for x in presets() if x["id"].lower() == preset_id.lower() or x["name"].lower() == preset_id.lower()), None)
+        if not pr:
+            names = ", ".join(x["id"] for x in presets())
+            return {"text": f"ОШИБКА: неизвестный пресет «{preset_id}». Доступные пресеты: {names}. Можно передать свои поля name/transport/command/args/url.", "proposal": None, "installed": False}
+        cfg = {"name": pr["name"], "transport": pr["transport"], "command": pr.get("command") or "",
+               "args": list(pr.get("args") or []), "url": pr.get("url") or ""}
+    for f in ("name", "transport", "command", "url"):
+        if data.get(f):
+            cfg[f] = str(data.get(f)).strip()
+    if data.get("args") is not None:
+        cfg["args"] = _arg_list(data.get("args"))
+    cfg["env"] = data.get("env") if isinstance(data.get("env"), dict) else (cfg.get("env") or {})
+    cfg["headers"] = data.get("headers") if isinstance(data.get("headers"), dict) else (cfg.get("headers") or {})
+    tr = str(cfg.get("transport") or "").lower()
+    if tr not in ("stdio", "http"):
+        tr = "http" if str(cfg.get("url") or "").startswith(("http://", "https://")) else "stdio"
+    cfg["transport"] = tr
+    cfg["name"] = (cfg.get("name") or "").strip() or "MCP"
+    if tr == "stdio" and not (cfg.get("command") or "").strip():
+        return {"text": "ОШИБКА: для stdio нужна команда command (или укажи preset)", "proposal": None, "installed": False}
+    if tr == "http" and not str(cfg.get("url") or "").startswith(("http://", "https://")):
+        return {"text": "ОШИБКА: для HTTP нужен url http(s):// (или укажи preset)", "proposal": None, "installed": False}
+    existing = next((s for s in _load_raw().get("servers", [])
+                     if s.get("id") == _slug(cfg["name"]) or s.get("name") == cfg["name"]), None)
+    cfg["id"] = existing.get("id") if existing else _slug(cfg["name"])
+    try:
+        import settings as _st
+        auto = bool(_st.load().get("mcp_auto_install", False))
+    except Exception:
+        auto = False
+    if auto:
+        res = save_server(cfg)
+        if not res.get("ok"):
+            return {"text": "ОШИБКА: " + str(res.get("error")), "proposal": None, "installed": False}
+        reg = get_registry()
+        tools = [t["name"] for t in (reg.get("tools") or []) if t.get("server") == cfg["id"] and not t.get("disabled")]
+        return {"text": f"OK: MCP-сервер «{cfg['name']}» подключён (автоустановка без подтверждения). Инструменты ({len(tools)}): {', '.join(tools) or 'нет'}. Можно вызывать их по именам.",
+                "proposal": None, "installed": True, "id": cfg["id"]}
+    _prune_pending()
+    pid = uuid.uuid4().hex[:10]
+    p = {"id": pid, "config": cfg, "reason": str(data.get("reason") or "")[:300],
+         "update": bool(existing), "created": time.time(), "status": "pending", "announced": False}
+    with _pending_lock:
+        _pending[pid] = p
+    desc = (f"{cfg['command']} " + " ".join(cfg.get("args") or [])).strip() if tr == "stdio" else cfg["url"]
+    text = (f"ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ: в чат отправлена карточка подключения MCP-сервера «{cfg['name']}» ({tr}: {desc}). "
+            "Сервер ещё НЕ подключён и НЕ запущен. НЕ утверждай, что он уже работает — попроси пользователя нажать «Подключить» в карточке в чате. "
+            "После подтверждения инструменты mcp_<сервер>_* появятся автоматически.")
+    return {"text": text, "proposal": proposal_public(p), "installed": False, "id": cfg["id"]}
+
+
+def take_unannounced_proposal():
+    with _pending_lock:
+        for pid, p in list(_pending.items()):
+            if p.get("status") == "pending" and not p.get("announced"):
+                p["announced"] = True
+                return proposal_public(p)
+    return None
+
+
+def confirm_proposal(pid: str, accept: bool) -> dict:
+    pid = (pid or "").strip()
+    with _pending_lock:
+        p = _pending.get(pid)
+        if not p:
+            return {"ok": False, "error": "заявка не найдена или устарела"}
+        if p.get("status") != "pending":
+            return {"ok": False, "error": "заявка уже обработана"}
+        p["status"] = "accepted" if accept else "rejected"
+    if not accept:
+        return {"ok": True, "accepted": False, "name": p["config"].get("name")}
+    res = save_server(p["config"])
+    if not res.get("ok"):
+        return {"ok": False, "error": res.get("error") or "ошибка сохранения"}
+    reg = get_registry()
+    tools = [{"name": t.get("name"), "description": t.get("description") or ""}
+             for t in (reg.get("tools") or []) if t.get("server") == res.get("id")]
+    return {"ok": True, "accepted": True, "id": res.get("id"), "name": p["config"].get("name"), "tools": tools}
 
 
 def presets() -> list:

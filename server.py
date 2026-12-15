@@ -506,6 +506,10 @@ class Handler(SimpleHTTPRequestHandler):
                                          (data.get("tool") or "").strip(),
                                          bool(data.get("enabled")))
             return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/mcp/confirm":
+            data = self._body()
+            res = mcp_client.confirm_proposal((data.get("id") or "").strip(), bool(data.get("accept")))
+            return self._json(res, 200 if res.get("ok") else 400)
         if self.path == "/api/mcp/test":
             data = self._body()
             res = mcp_client.test_server(data)

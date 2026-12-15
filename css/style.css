@@ -2228,3 +2228,36 @@ pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: paddi
   accent-color: #22d3ee; width: 14px; height: 14px; flex: 0 0 14px; cursor: pointer;
 }
 .mcp-tool-toggle input[type="checkbox"]:not(:checked) + code { color: #7d8da4; text-decoration: line-through; }
+
+
+/* === MCP PROPOSAL CARD IN CHAT === */
+.mcp-card {
+  margin: 8px 0; padding: 10px 12px;
+  border: 1px solid rgba(34, 211, 238, 0.35); border-radius: 10px;
+  background: #0d0d0d; font-family: 'Rajdhani', sans-serif;
+}
+.mcp-card-head {
+  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #8fd9ea;
+  letter-spacing: .4px; margin-bottom: 6px; text-transform: uppercase;
+}
+.mcp-card-body { font-size: 13px; color: #cdbba4; line-height: 1.45; display: flex; flex-direction: column; gap: 4px; }
+.mcp-card-body b { color: #efdfc6; font-size: 14px; }
+.mcp-card-tr { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; margin-left: 6px; }
+.mcp-card-body code {
+  display: block; font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #e6d7c0;
+  background: #070707; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px;
+  padding: 6px 8px; white-space: pre-wrap; word-break: break-word;
+}
+.mcp-card-keys { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
+.mcp-card-reason { font-size: 12.5px; color: #b8a78f; font-style: italic; }
+.mcp-card-warn { font-size: 11.5px; color: #ffb38a; }
+.mcp-card-actions { display: flex; gap: 8px; margin-top: 8px; }
+.mcp-card-actions .set-btn { min-width: 110px; text-align: center; }
+.mcp-card-status { margin-top: 6px; font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #8fd9ea; word-break: break-word; }
+.mcp-card.accepted { border-color: rgba(0, 255, 65, 0.35); }
+.mcp-card.accepted .mcp-card-status { color: #38e8a6; }
+.mcp-card.rejected { opacity: .75; border-color: rgba(255, 255, 255, 0.12); }
+.mcp-card.rejected .mcp-card-status { color: #9d8e7b; }
+@media (max-width: 860px) {
+  .mcp-card-actions .set-btn { flex: 1; min-width: 0; }
+}

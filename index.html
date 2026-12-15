@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216i">
+<link rel="stylesheet" href="css/style.css?v=20261216j">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -373,6 +373,18 @@ const I18N = {
     "mcp.needUrl": "URL (http/https) is required for HTTP",
     "mcp.testFail": "Connection failed: ",
     "mcp.presetLoaded": "Preset loaded — press Check, then Save",
+    "mcp.cardTitle": "Connect MCP server?",
+    "mcp.cardConnect": "Connect",
+    "mcp.cardCancel": "Cancel",
+    "mcp.cardConnected": "Connected: tools — {n}",
+    "mcp.cardRejected": "Cancelled by user",
+    "mcp.cardWarn": "Third-party code will be launched in the container (as sandbox user with Shell isolation).",
+    "mcp.cardKeys": "Keys/headers",
+    "mcp.cardUpdate": "update existing",
+    "mcp.autoTitle": "Model installs MCP",
+    "mcp.autoOff": "With confirmation in chat (default)",
+    "mcp.autoOn": "Without confirmation (model installs itself)",
+    "mcp.autoHint": "With confirmation the model only proposes an MCP server and shows a card in the chat — nothing starts until you press Connect. Without confirmation the model saves and starts the MCP server immediately (less safe).",
     "settings.promptTab": "Prompt",
     "settings.promptField": "System prompt",
     "settings.promptPh": "Leave empty to use the built-in prompt",
@@ -399,7 +411,9 @@ const I18N = {
     "guide.s10t": "10. Dialog context — how much history the model sees",
     "guide.s10b": "Settings → General → Dialog context. The model receives the last N messages of the history as dialog context (default 2). Off (0) — no history is loaded at all: fastest for weak local models (Ollama). 1…128 — last N messages. Full — all messages with no compression: a model with a huge window (e.g. DeepSeek 1M) handles it, but it burns a lot of tokens — the user decides. Source: All chats (shared history, default — a new chat picks up the tail of previous chats) or Current chat only. Older messages are always searchable by the agent with the chat_history tool.",
     "guide.s11t": "11. MCP servers — connect external tools",
-    "guide.s11b": "Settings → MCP. Add any Model Context Protocol server: <b>stdio</b> (command + args, e.g. npx) or <b>HTTP</b> (URL + headers). Quick presets (filesystem, memory, sequential-thinking, everything, btc-observer) fill the form for you — press Check (initialize + tools/list) and Save. Every MCP tool becomes a separate model tool named <b>mcp_&lt;server&gt;_&lt;tool&gt;</b> and is listed in the system prompt in its own block — it is kept out of the built-in Tools tab. You can switch off a single MCP tool with the checkbox next to it, or the whole server. Keys you put into Environment/Headers go only to that MCP process and are masked in the UI. With Shell isolation ON, stdio MCP servers run as the sandbox user (no access to .env and data). The agent calls an MCP tool when the task needs it — just ask in plain words, e.g. «check my Pionex balance»."
+    "guide.s11b": "Settings → MCP. Add any Model Context Protocol server: <b>stdio</b> (command + args, e.g. npx) or <b>HTTP</b> (URL + headers). Quick presets (filesystem, memory, sequential-thinking, everything, btc-observer) fill the form for you — press Check (initialize + tools/list) and Save. Every MCP tool becomes a separate model tool named <b>mcp_&lt;server&gt;_&lt;tool&gt;</b> and is listed in the system prompt in its own block — it is kept out of the built-in Tools tab. You can switch off a single MCP tool with the checkbox next to it, or the whole server. Keys you put into Environment/Headers go only to that MCP process and are masked in the UI. With Shell isolation ON, stdio MCP servers run as the sandbox user (no access to .env and data). The agent calls an MCP tool when the task needs it — just ask in plain words, e.g. «check my Pionex balance».",
+    "guide.s12t": "12. Model installs MCP — confirmation card in chat",
+    "guide.s12b": "You can simply ask the agent in chat: «connect an MCP server for files» or «install btc-observer». The model calls the tool <b>propose_mcp</b> and a confirmation card appears right in the chat: server name, transport, the exact command/args or URL, key names and a warning. Nothing is saved or started until you press <b>Connect</b> (or <b>Cancel</b> — then nothing happens and the model is told the user declined). After Connect the card turns green, tools mcp_&lt;server&gt;_* appear at once and the agent can use them in the next step. In Settings → MCP you can switch the option «Model installs MCP» to «Without confirmation» — then the model installs immediately (off by default, less safe). The model cannot bypass this: write_file/edit_file are limited to workspace and the sandbox shell cannot write into data/."
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -589,6 +603,18 @@ const I18N = {
     "mcp.needUrl": "для HTTP нужен URL http(s)://",
     "mcp.testFail": "Ошибка подключения: ",
     "mcp.presetLoaded": "Пресет подставлен — нажми «Проверить», затем «Сохранить»",
+    "mcp.cardTitle": "Подключить MCP-сервер?",
+    "mcp.cardConnect": "Подключить",
+    "mcp.cardCancel": "Отмена",
+    "mcp.cardConnected": "Подключён, инструментов: {n}",
+    "mcp.cardRejected": "Отменено пользователем",
+    "mcp.cardWarn": "Будет запущен сторонний код в контейнере (от пользователя sandbox при изоляции shell).",
+    "mcp.cardKeys": "Ключи/заголовки",
+    "mcp.cardUpdate": "обновить существующий",
+    "mcp.autoTitle": "Установка MCP моделью",
+    "mcp.autoOff": "С подтверждением в чате (по умолчанию)",
+    "mcp.autoOn": "Без подтверждения (модель ставит сама)",
+    "mcp.autoHint": "С подтверждением модель только предлагает MCP-сервер и показывает карточку в чате — ничего не запускается до нажатия «Подключить». Без подтверждения модель сразу сохраняет и запускает MCP-сервер (менее безопасно).",
     "settings.promptTab": "Промпт",
     "settings.promptField": "Системный промпт",
     "settings.promptPh": "Оставь пустым — будет встроенный промпт",
@@ -615,7 +641,9 @@ const I18N = {
     "guide.s10t": "10. Контекст диалога — сколько истории видит модель",
     "guide.s10b": "Настройки → Общие → Контекст диалога. В модель как контекст уходят последние N сообщений истории (по умолчанию 2). Выкл (0) — история не грузится вообще: быстрее всего для слабой локальной Ollama. 1…128 — последние N сообщений. Полный — все сообщения без сжатия: модель с огромным окном (например DeepSeek 1M) справится, но это спалит много токенов — решает пользователь. Источник: «Все чаты» (общая история, по умолчанию — новый чат подхватывает хвост прошлых чатов) или «Только текущий чат». Старые сообщения агент всегда может найти инструментом chat_history.",
     "guide.s11t": "11. MCP-серверы — подключаем внешние инструменты",
-    "guide.s11b": "Настройки → MCP. Добавь любой сервер Model Context Protocol: <b>stdio</b> (команда + аргументы, например npx) или <b>HTTP</b> (URL + заголовки). Быстрые пресеты (filesystem, memory, sequential-thinking, everything, btc-observer) сами заполнят форму — нажми «Проверить» (initialize + tools/list) и «Сохранить». Каждый инструмент MCP становится отдельным инструментом модели <b>mcp_&lt;сервер&gt;_&lt;тул&gt;</b> и показывается в системном промпте отдельным блоком — в таблицу встроенных инструментов он не попадает. Отдельный MCP-инструмент можно выключить галочкой рядом с ним или выключить весь сервер. Ключи из Окружения/Заголовков передаются только этому MCP-процессу и маскируются в интерфейсе. При включённой «Изоляции shell» stdio-MCP запускается от пользователя sandbox (без доступа к .env и data). Агент вызывает MCP-инструмент, когда задача этого требует — просто попроси словами, например «проверь баланс на Pionex»."
+    "guide.s11b": "Настройки → MCP. Добавь любой сервер Model Context Protocol: <b>stdio</b> (команда + аргументы, например npx) или <b>HTTP</b> (URL + заголовки). Быстрые пресеты (filesystem, memory, sequential-thinking, everything, btc-observer) сами заполнят форму — нажми «Проверить» (initialize + tools/list) и «Сохранить». Каждый инструмент MCP становится отдельным инструментом модели <b>mcp_&lt;сервер&gt;_&lt;тул&gt;</b> и показывается в системном промпте отдельным блоком — в таблицу встроенных инструментов он не попадает. Отдельный MCP-инструмент можно выключить галочкой рядом с ним или выключить весь сервер. Ключи из Окружения/Заголовков передаются только этому MCP-процессу и маскируются в интерфейсе. При включённой «Изоляции shell» stdio-MCP запускается от пользователя sandbox (без доступа к .env и data). Агент вызывает MCP-инструмент, когда задача этого требует — просто попроси словами, например «проверь баланс на Pionex».",
+    "guide.s12t": "12. Установка MCP моделью — карточка подтверждения в чате",
+    "guide.s12b": "Можно просто попросить агента в чате: «подключи MCP-сервер для файлов» или «поставь btc-observer». Модель вызовет инструмент <b>propose_mcp</b>, и прямо в чате появится карточка подтверждения: имя сервера, транспорт, точная команда/аргументы или URL, имена ключей и предупреждение. Ничего не сохраняется и не запускается, пока ты не нажмёшь <b>Подключить</b> (или <b>Отмена</b> — тогда ничего не происходит, а модель получает «пользователь отклонил»). После подключения карточка зеленеет, инструменты mcp_&lt;сервер&gt;_* сразу доступны, и агент может вызывать их уже на следующем шаге. В Настройки → MCP есть переключатель «Установка MCP моделью»: «Без подтверждения» — модель ставит сразу (по умолчанию выкл, менее безопасно). Обойти это модель не может: write_file/edit_file ограничены workspace, а sandbox-shell не может писать в data/."
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -898,7 +926,8 @@ const TOOL_META = {
   glob:         {i:'🗂️', en:'Find files',     ru:'Поиск файлов'},
   git_status:   {i:'🌿', en:'Git status',     ru:'Git статус'},
   git_diff:     {i:'📑', en:'Git diff',       ru:'Git diff'},
-  git_commit:   {i:'💾', en:'Git commit',     ru:'Git коммит'}
+  git_commit:   {i:'💾', en:'Git commit',     ru:'Git коммит'},
+  propose_mcp:  {i:'🔌', en:'Propose MCP',    ru:'Предлагаю MCP'}
 };
 
 function toolArg(s){
@@ -1069,6 +1098,9 @@ async function submit(){
         if(flowEl && ev.step) flowEl.appendChild(toolChip(ev.step));
         stepCount++;
         chat.scrollTop = chat.scrollHeight;
+      } else if(ev.type === 'propose_mcp'){
+        ensureBot();
+        try { addMcpProposalCard(ev.proposal, flowEl); } catch(e){}
       } else if(ev.type === 'text'){
         ensureBot();
         paint(ev.text || '');
@@ -2553,6 +2585,8 @@ function renderGuide(){
     + '<div class="guide-b">' + t('guide.s10b') + '</div></div>'
     + '<div class="guide-item"><div class="guide-h">' + t('guide.s11t') + '</div>'
     + '<div class="guide-b">' + t('guide.s11b') + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s12t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s12b') + '</div></div>'
     + '</div>';
 }
 
@@ -2560,6 +2594,7 @@ function renderGuide(){
 /* === MCP SERVERS === */
 let mcpServersCache = [];
 let mcpPresetsCache = [];
+let mcpAutoInstall = false;
 let mcpEditId = null;
 function mcpLines(txt){ return String(txt || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean); }
 function mcpMap(txt, sep){
@@ -2597,6 +2632,64 @@ function mcpToolsHtml(tools){
     return '<div class="mcp-tool"><code>' + escapeHtml(x.prefixed || x.name || '') + '</code><span>' + escapeHtml((x.description || '').slice(0, 150)) + '</span></div>';
   }).join('') + '</div>';
 }
+async function mcpSetAuto(v){
+  try{
+    const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({mcp_auto_install: v === '1'})});
+    const d = await r.json();
+    mcpAutoInstall = !!d.mcp_auto_install;
+    setStatus(t('settings.savedSettings'), 'ok');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+function addMcpProposalCard(p, container){
+  if(!p || !p.id) return;
+  if(document.querySelector('.mcp-card[data-pid="' + p.id + '"]')) return;
+  const cmd = (p.transport === 'http') ? (p.url || '') : ((p.command || '') + ' ' + ((p.args || []).join(' '))).trim();
+  const keys = (p.env_keys || []).concat((p.header_keys || []).map(function(k){ return k + ' (header)'; }));
+  const el = document.createElement('div');
+  el.className = 'mcp-card';
+  el.dataset.pid = p.id;
+  el.innerHTML = '<div class="mcp-card-head">🔌 ' + escapeHtml(t('mcp.cardTitle')) + '</div>'
+    + '<div class="mcp-card-body">'
+    + '<b>' + escapeHtml(p.name || '') + '</b> <span class="mcp-card-tr">' + escapeHtml(String(p.transport || 'stdio').toUpperCase())
+    + (p.update ? ' · ' + escapeHtml(t('mcp.cardUpdate')) : '') + '</span>'
+    + '<code>' + escapeHtml(cmd) + '</code>'
+    + (keys.length ? '<div class="mcp-card-keys">' + escapeHtml(t('mcp.cardKeys')) + ': ' + escapeHtml(keys.join(', ')) + '</div>' : '')
+    + (p.reason ? '<div class="mcp-card-reason">' + escapeHtml(p.reason) + '</div>' : '')
+    + '<div class="mcp-card-warn">⚠ ' + escapeHtml(t('mcp.cardWarn')) + '</div>'
+    + '</div>'
+    + '<div class="mcp-card-actions">'
+    + '<button type="button" class="set-btn primary" onclick="mcpConfirm(\'' + escapeHtml(jsStr(p.id)) + '\', true, this)">' + escapeHtml(t('mcp.cardConnect')) + '</button>'
+    + '<button type="button" class="set-btn" onclick="mcpConfirm(\'' + escapeHtml(jsStr(p.id)) + '\', false, this)">' + escapeHtml(t('mcp.cardCancel')) + '</button>'
+    + '</div>'
+    + '<div class="mcp-card-status"></div>';
+  if(container) container.appendChild(el); else chat.appendChild(el);
+  try{ chat.scrollTop = chat.scrollHeight; }catch(e){}
+}
+async function mcpConfirm(pid, accept, btn){
+  const card = document.querySelector('.mcp-card[data-pid="' + pid + '"]');
+  if(!card) return;
+  const btns = Array.from(card.querySelectorAll('.mcp-card-actions button'));
+  btns.forEach(function(b){ b.disabled = true; });
+  const status = card.querySelector('.mcp-card-status');
+  if(status) status.textContent = t('memory.loading');
+  try{
+    const r = await fetch('/api/mcp/confirm', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: pid, accept: !!accept})});
+    const d = await r.json();
+    if(!d.ok){ if(status) status.textContent = d.error || 'error'; btns.forEach(function(b){ b.disabled = false; }); return; }
+    const actions = card.querySelector('.mcp-card-actions');
+    if(actions) actions.style.display = 'none';
+    if(accept){
+      card.classList.add('accepted');
+      const names = (d.tools || []).map(function(x){ return x.name; });
+      if(status) status.textContent = t('mcp.cardConnected', {n: names.length}) + (names.length ? ': ' + names.join(', ') : '');
+    }else{
+      card.classList.add('rejected');
+      if(status) status.textContent = t('mcp.cardRejected');
+    }
+    if(document.getElementById('stTabMcp') && document.getElementById('stTabMcp').classList.contains('active')) renderMcp();
+  }catch(e){ if(status) status.textContent = '' + e; btns.forEach(function(b){ b.disabled = false; }); }
+}
+
 async function renderMcp(){
   const body = document.getElementById('setBody');
   if(!body) return;
@@ -2606,6 +2699,7 @@ async function renderMcp(){
   try { d = await (await fetch('/api/mcp')).json(); } catch(e){}
   mcpServersCache = d.servers || [];
   try { mcpPresetsCache = ((await (await fetch('/api/mcp/presets')).json()).presets) || []; } catch(e){ mcpPresetsCache = []; }
+  try { const _cfg = await (await fetch('/api/settings')).json(); mcpAutoInstall = !!_cfg.mcp_auto_install; } catch(e){ mcpAutoInstall = false; }
   const cards = mcpServersCache.map(function(s){
     const allTools = s.tools || [];
     const cardTools = allTools.length ? ('<div class="mcp-tools">' + allTools.map(function(x){
@@ -2629,6 +2723,11 @@ async function renderMcp(){
   }).join('');
   body.innerHTML = '<div class="set-form">'
     + '<div class="set-hint">' + escapeHtml(t('mcp.hint')) + '</div>'
+    + '<div class="set-row"><label>' + escapeHtml(t('mcp.autoTitle')) + '</label><select id="mcAuto" onchange="mcpSetAuto(this.value)">'
+    + '<option value="0"' + (!mcpAutoInstall ? ' selected' : '') + '>' + escapeHtml(t('mcp.autoOff')) + '</option>'
+    + '<option value="1"' + (mcpAutoInstall ? ' selected' : '') + '>' + escapeHtml(t('mcp.autoOn')) + '</option>'
+    + '</select></div>'
+    + '<div class="set-hint">' + escapeHtml(t('mcp.autoHint')) + '</div>'
     + '<div class="set-sub">' + escapeHtml(t('mcp.title')) + '</div>'
     + (cards || '<div class="mem-empty">' + escapeHtml(t('mcp.noServers')) + '</div>')
     + '<div class="set-sub">' + escapeHtml(t('mcp.add')) + '</div>'

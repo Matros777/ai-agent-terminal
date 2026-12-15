@@ -25,6 +25,7 @@ DEFAULTS = {
     "full_access": False,
     "context_scope": "all",   # all = вся история (все чаты), chat = только текущий чат
     "context_limit": 2,       # 0 = выкл, N = последние N сообщений, -1 = полный контекст
+    "mcp_auto_install": False,  # True = модель может ставить MCP без подтверждения в чате
     "exa_api_key": "",
     "image_api_key": "",
     "image_api_url": "",
@@ -83,6 +84,8 @@ def save(patch: dict) -> dict:
         cur["full_access"] = bool(patch.get("full_access"))
     if "context_scope" in patch:
         cur["context_scope"] = "chat" if str(patch.get("context_scope")) == "chat" else "all"
+    if "mcp_auto_install" in patch:
+        cur["mcp_auto_install"] = bool(patch.get("mcp_auto_install"))
     if "context_limit" in patch:
         v = patch.get("context_limit")
         if str(v) == "-1" or str(v).lower() == "full":

@@ -657,6 +657,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         {"role": "user", "content": user_content},
     ]
     steps, final = [], None
+    proposals = []
     nudged = False
     fallback_note = None
     vision_retry = False
@@ -738,7 +739,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             break
 
         # неизвестный инструмент — просим исправиться, не ломая цикл
-        is_mcp = tool.startswith("mcp_")
+        is_mcp = tool.startswith("mcp_") and tool not in TOOLS
         if is_mcp:
             mcp_all = []
             try:
@@ -792,6 +793,15 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         steps.append({"tool": tool, "args": args, "result": result})
         if emit is not None:
             emit({"type": "step", "step": {"tool": tool, "args": args, "result": result}})
+        if tool == "propose_mcp":
+            try:
+                _prop = mcp_client.take_unannounced_proposal()
+            except Exception:
+                _prop = None
+            if _prop:
+                proposals.append(_prop)
+                if emit is not None:
+                    emit({"type": "mcp_propose", "proposal": _prop})
         log(f"     ↳ {result[:150]}")
         messages.append({"role": "assistant", "content": raw})
         hint = json.dumps({"final": "..."}, ensure_ascii=False)
@@ -822,7 +832,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         result_final = fallback_note + "\n\n" + result_final
     if emit is not None:
         emit({"type": "final", "text": result_final})
-    return {"steps": steps, "final": result_final}
+    return {"steps": steps, "final": result_final, "proposals": proposals}
 
 
 def run_agent(user_message: str, log=print, attachments=None, history=None) -> dict:
