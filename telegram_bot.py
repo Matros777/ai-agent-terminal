@@ -17,7 +17,9 @@ import html
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -182,6 +184,169 @@ def _multipart_api(token: str, method: str, fields: dict, file_field: str,
             return {"ok": False, "error": "HTTP %s" % e.code, "code": e.code}
     except Exception as e:
         return {"ok": False, "error": str(e)[:200]}
+
+
+def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) -> dict:
+    """Multipart-запрос, где значение поля — str (текст) или (filename, bytes, mime) (файл)."""
+    boundary = "----AAT" + uuid.uuid4().hex
+    buf = []
+    for k, v in (fields or {}).items():
+        if isinstance(v, tuple) and len(v) == 3:
+            fname, data, mime = v
+            sname = re.sub(r"[^A-Za-z0-9._-]", "_", fname or "file")
+            buf.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\n"
+                        "Content-Type: %s\r\n\r\n" % (boundary, k, sname, mime or "application/octet-stream")).encode("utf-8"))
+            buf.append(data)
+            buf.append(b"\r\n")
+        else:
+            buf.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
+                        % (boundary, k, v)).encode("utf-8"))
+    buf.append(("--%s--\r\n" % boundary).encode("utf-8"))
+    body = b"".join(buf)
+    req = urllib.request.Request(TG_API % (token, method), data=body, method="POST",
+                                 headers={"Content-Type": "multipart/form-data; boundary=" + boundary,
+                                          "User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return _parse_api_response(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        try:
+            body_s = e.read().decode("utf-8", "replace")
+            d = json.loads(body_s)
+            return {"ok": False, "error": d.get("description") or body_s[:200], "code": e.code}
+        except Exception:
+            return {"ok": False, "error": "HTTP %s" % e.code, "code": e.code}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
+
+
+# ----------------------------------------------------------------------------
+# Bot profile (description / short description / commands / avatar logo)
+# ----------------------------------------------------------------------------
+PROFILE_VERSION = "2"
+BOT_SHORT_DESCRIPTION = (
+    "Self-hosted AI agent: 35 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
+)
+BOT_DESCRIPTION = (
+    "AI Agent Terminal — self-hosted AI agent in Telegram.\n"
+    "• 35 tools: web search, Playwright browser, image generation, MCP, crypto, SEO, skills, cron.\n"
+    "• Text, photos (vision) and voice messages — the agent replies with Markdown and images.\n"
+    "• Sessions are saved to web History with a Telegram badge.\n"
+    "• Token and chat ID are set in Settings → General (not in code); only your chat ID is allowed.\n"
+    "Commands: /new /id /help"
+)
+BOT_COMMANDS = [
+    {"command": "start", "description": "Start the bot"},
+    {"command": "new", "description": "Start a new session"},
+    {"command": "id", "description": "Show this chat ID"},
+    {"command": "help", "description": "How to use the bot"},
+]
+
+
+def _sync_bot_profile(token: str, sig: str) -> None:
+    """Один раз применить описание, short description, команды и аватар (лого) бота."""
+    try:
+        with _LOCK:
+            st = _load_state()
+            if st.get("profile_ver") == PROFILE_VERSION and st.get("profile_token_sig") == sig:
+                return
+        core_ok = True
+        for method, params in (
+            ("setMyDescription", {"description": BOT_DESCRIPTION[:512]}),
+            ("setMyShortDescription", {"short_description": BOT_SHORT_DESCRIPTION[:120]}),
+            ("setMyCommands", {"commands": BOT_COMMANDS}),
+        ):
+            r = api_call(token, method, params, timeout=25)
+            if not r.get("ok"):
+                core_ok = False
+                print("[telegram] %s failed: %s" % (method, str(r.get("error"))[:160]), file=sys.stderr)
+        avatar = BASE_DIR / "assets" / "telegram-avatar.jpg"
+        if avatar.exists():
+            try:
+                data = avatar.read_bytes()
+                r = _multipart_fields(token, "setMyProfilePhoto", {
+                    "photo": json.dumps({"type": "static", "photo": "attach://avatar"}),
+                    "avatar": ("telegram-avatar.jpg", data, "image/jpeg"),
+                }, timeout=60)
+                if not r.get("ok"):
+                    print("[telegram] setMyProfilePhoto failed:", str(r.get("error"))[:160], file=sys.stderr)
+            except Exception as e:
+                print("[telegram] avatar error:", e, file=sys.stderr)
+        if core_ok:
+            with _LOCK:
+                st = _load_state()
+                st["profile_ver"] = PROFILE_VERSION
+                st["profile_token_sig"] = sig
+                _save_state(st)
+            print("[telegram] bot profile synced (description, commands, avatar)", file=sys.stderr)
+    except Exception as e:
+        print("[telegram] profile sync error:", type(e).__name__, str(e)[:200], file=sys.stderr)
+
+
+# ----------------------------------------------------------------------------
+# Voice recognition (pydub + SpeechRecognition)
+# ----------------------------------------------------------------------------
+SR_LANGS = {
+    "ru": "ru-RU", "en": "en-US", "uk": "uk-UA", "kk": "kk-KZ", "de": "de-DE", "fr": "fr-FR",
+    "es": "es-ES", "it": "it-IT", "pt": "pt-BR", "pl": "pl-PL", "tr": "tr-TR", "zh": "zh-CN",
+    "ar": "ar-SA", "hi": "hi-IN", "ja": "ja-JP", "ko": "ko-KR", "nl": "nl-NL", "he": "he-IL",
+    "cs": "cs-CZ", "sv": "sv-SE", "ro": "ro-RO", "bg": "bg-BG", "sr": "sr-RS", "el": "el-GR",
+    "vi": "vi-VN", "id": "id-ID", "fa": "fa-IR", "th": "th-TH",
+}
+
+
+def _sr_lang(lang_code: str) -> str:
+    code = (lang_code or "").lower().replace("_", "-").split("-")[0]
+    return SR_LANGS.get(code, "en-US")
+
+
+def transcribe_voice(data: bytes, lang_code: str = "ru"):
+    """OGG/audio bytes → text. Возвращает (text, err) где err: '' | no_speech | unavailable | network | bad_audio | too_long | error."""
+    try:
+        import speech_recognition as sr
+        from pydub import AudioSegment
+    except Exception as e:
+        print("[telegram] voice libs missing:", e, file=sys.stderr)
+        return "", "unavailable"
+    tmpdir = tempfile.mkdtemp(prefix="tgvoice_")
+    try:
+        src = os.path.join(tmpdir, "voice.oga")
+        wav = os.path.join(tmpdir, "voice.wav")
+        try:
+            with open(src, "wb") as f:
+                f.write(data)
+            seg = AudioSegment.from_file(src)
+        except Exception as e:
+            print("[telegram] voice decode error:", type(e).__name__, str(e)[:160], file=sys.stderr)
+            return "", "bad_audio"
+        try:
+            if seg.duration_seconds > 180:
+                return "", "too_long"
+            seg = seg.set_channels(1).set_frame_rate(16000)
+            seg.export(wav, format="wav")
+        except Exception as e:
+            print("[telegram] voice convert error:", type(e).__name__, str(e)[:160], file=sys.stderr)
+            return "", "bad_audio"
+        try:
+            r = sr.Recognizer()
+            with sr.AudioFile(wav) as source:
+                audio = r.record(source)
+            try:
+                text = r.recognize_google(audio, language=_sr_lang(lang_code))
+                return (text or "").strip(), ""
+            except sr.UnknownValueError:
+                return "", "no_speech"
+            except sr.RequestError as e:
+                print("[telegram] speech api error:", str(e)[:160], file=sys.stderr)
+                return "", "network"
+            except Exception as e:
+                print("[telegram] speech error:", type(e).__name__, str(e)[:160], file=sys.stderr)
+                return "", "error"
+        except Exception as e:
+            print("[telegram] speech audio error:", type(e).__name__, str(e)[:160], file=sys.stderr)
+            return "", "error"
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 # ----------------------------------------------------------------------------
@@ -563,14 +728,17 @@ def _get_session_chat(tg_chat_id: str, first_text: str) -> str:
 # ----------------------------------------------------------------------------
 HELP_TEXT = (
     "AI Agent Terminal bot\n\n"
-    "Send any task as a message — the agent runs with all tools (web search, browser "
-    "(Playwright), image generation, files, crypto, SEO, skills, scheduled tasks) and replies here.\n\n"
-    "You can also send a photo — it will be analysed by a vision model if available.\n\n"
+    "Send a text task, a photo, or a voice message — the agent runs with all tools "
+    "(web search, Playwright browser, image generation, MCP, crypto, SEO, skills, scheduled tasks) "
+    "and replies here with Markdown and images.\n\n"
+    "• Photos are passed to a vision model (if the selected model supports vision).\n"
+    "• Voice messages are transcribed automatically (speech recognition) and executed as text.\n\n"
     "Commands:\n"
-    "/new — start a new session (new chat in history)\n"
+    "/new — start a new session (new chat in History)\n"
     "/id — show this chat ID\n"
     "/help — this message\n\n"
-    "Every Telegram session is saved to the AI Agent Terminal history with a Telegram badge."
+    "Only the configured chat ID can use this bot. Every Telegram session is saved to the AI Agent Terminal "
+    "History with a Telegram badge."
 )
 
 
@@ -629,6 +797,50 @@ def _handle_update(token: str, update: dict) -> None:
         else:
             _send_raw(token, tg_id, "Unknown command. Send a task as text, or use /new, /id, /help.")
         return
+
+    # voice / audio message → speech recognition (pydub + SpeechRecognition)
+    voice = msg.get("voice") or msg.get("audio")
+    if isinstance(voice, dict):
+        file_id = voice.get("file_id") or ""
+        dur = voice.get("duration") or 0
+        lang_code = str((msg.get("from") or {}).get("language_code") or "en")
+        vr = _send_raw(token, tg_id, "🎤 Recognizing voice...")
+        vmid = ((vr.get("result") or {}).get("message_id")) if vr.get("ok") else None
+        tr = ""
+        err_txt = ""
+        if not file_id:
+            err_txt = "⚠ Could not download the voice message."
+        elif dur and int(dur) > 180:
+            err_txt = "Voice message is too long (max 3 minutes)."
+        else:
+            got = _download_tg_file(token, file_id, max_bytes=25 * 1024 * 1024)
+            if not got:
+                err_txt = "⚠ Could not download the voice message."
+            else:
+                tr, verr = transcribe_voice(got[0], lang_code)
+                if verr or not tr:
+                    err_txt = {
+                        "unavailable": "⚠ Voice recognition is not available on this server.",
+                        "no_speech": "🎤 Could not recognize speech in the voice message. Please try again or type the task.",
+                        "network": "⚠ Speech recognition service is temporarily unavailable. Please try again or type the task.",
+                        "too_long": "Voice message is too long (max 3 minutes).",
+                        "bad_audio": "⚠ Could not decode the voice message.",
+                    }.get(verr, "⚠ Could not recognize the voice message. Please try again or type the task.")
+        if err_txt:
+            if vmid:
+                _edit_raw(token, tg_id, vmid, err_txt)
+            else:
+                _send_raw(token, tg_id, err_txt)
+            return
+        tx = "🎤 " + tr[:3800]
+        if vmid:
+            _edit_raw(token, tg_id, vmid, tx)
+        else:
+            _send_raw(token, tg_id, tx)
+        text = tr
+        cap = (msg.get("caption") or "").strip()
+        if cap:
+            text = cap + "\n\n" + tr
 
     image_item = None
     photos = msg.get("photo")
@@ -739,6 +951,9 @@ def _loop():
                         st["token_sig"] = sig
                         _save_state(st)
                 offset = int(st.get("offset") or 0)
+                need_profile = (st.get("profile_ver") != PROFILE_VERSION or st.get("profile_token_sig") != sig)
+            if need_profile:
+                _sync_bot_profile(token, sig)
             r = _get_updates(token, offset, timeout=25)
             if not r.get("ok"):
                 now = time.time()

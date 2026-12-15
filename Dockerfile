@@ -13,8 +13,9 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         librsvg2-bin imagemagick ca-certificates git openssh-client curl jq sudo \
-        chromium fonts-dejavu-core \
+        chromium fonts-dejavu-core ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir pydub SpeechRecognition \
     && useradd -m -u 1000 app \
     && useradd -m -u 1001 -s /bin/sh sandbox \
     && printf 'app ALL=(sandbox) NOPASSWD: ALL\n' > /etc/sudoers.d/agent-sandbox \
