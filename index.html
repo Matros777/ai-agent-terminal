@@ -127,7 +127,7 @@
       <div class="chat" id="chat">
         <div class="welcome">
           <h2>AI <span class="accent">AGENT</span> TERMINAL</h2>
-          <p data-i18n="welcome.sub">Local autonomous agent · 11 tools · long-term memory · markdown code</p>
+          <p data-i18n="welcome.sub">Local autonomous agent · 35 tools · long-term memory · markdown code</p>
           <div class="divider"></div>
         </div>
       </div>
@@ -215,7 +215,7 @@ const I18N = {
     "stat.facts": "In memory",
     "stat.msgs": "Messages",
     "stat.steps": "Operations",
-    "welcome.sub": "Local autonomous agent · 11 tools · long-term memory · markdown code",
+    "welcome.sub": "Local autonomous agent · 35 tools · long-term memory · markdown code",
     "input.ph": "Give the agent a task... (markdown code supported)",
     "btn.send": "Send",
     "btn.stop": "Stop request",
@@ -499,7 +499,7 @@ const I18N = {
     "stat.facts": "В памяти",
     "stat.msgs": "Сообщений",
     "stat.steps": "Операций",
-    "welcome.sub": "Локальный автономный агент · 11 инструментов · долговременная память · markdown-код",
+    "welcome.sub": "Локальный автономный агент · 35 инструментов · долговременная память · markdown-код",
     "input.ph": "Передайте задачу агенту... (поддерживается markdown-код)",
     "btn.send": "Отправить",
     "btn.stop": "Остановить запрос",
@@ -2083,7 +2083,7 @@ async function loadChats(){
     list.innerHTML = chats.map(c =>
       '<div class="chat-item' + (c.id === currentChatId ? ' active' : '') + '" onclick="openChat(\'' + c.id + '\')">' +
         '<div class="ci-body"><b>' + escapeHtml(c.title || 'Новый чат') + '</b>' +
-        '<span>' + fmtChatDate(c.updated_at) + ' · ' + (c.cnt || 0) + ' сообщ.</span></div>' +
+        '<span>' + fmtChatDate(c.updated_at) + ' · ' + (c.cnt || 0) + '</span></div>' +
         '<button class="ci-del" title="Удалить чат" onclick="deleteChat(event,\'' + c.id + '\')">🗑</button>' +
       '</div>').join('');
   }catch(e){ list.innerHTML = '<div class="chat-empty">Ошибка: ' + e + '</div>'; }
