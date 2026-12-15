@@ -678,13 +678,9 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                 raw = ""
                 for _chunk in _llm_chat_stream(messages):
                     raw += _chunk
-                    _stripped = raw.lstrip()
-                    if _stripped.startswith("{"):
-                        _pf = _partial_final(raw)
-                        if _pf is not None:
-                            emit({"type": "text", "text": _pf})
-                    else:
-                        emit({"type": "text", "text": raw})
+                    _pf = _partial_final(raw)
+                    if _pf is not None:
+                        emit({"type": "text", "text": _pf})
                 used_model, fell_back = get_model(), False
             else:
                 raw, used_model, fell_back = _llm_chat_safe(messages, log)
