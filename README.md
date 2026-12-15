@@ -13,8 +13,6 @@ analytics, SEO research, browser automation, Telegram reports, memory, skills. N
 telemetry, no vendor lock-in: any OpenAI-compatible provider works, including local models via
 Ollama, LM Studio or vLLM.
 
-Project page: [x402-ai-agent.space](https://x402-ai-agent.space/)
-
 ![AI Agent Terminal](assets/og-cover.jpg)
 
 ## Why
