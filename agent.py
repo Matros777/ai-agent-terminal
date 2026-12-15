@@ -529,18 +529,20 @@ def _build_user_content(user_message: str, attachments=None):
     return text, text, False
 
 
-def run_agent_stream(user_message: str, emit, log=print, attachments=None, history=None) -> dict:
+def run_agent_stream(user_message: str, emit, log=print, attachments=None, history=None, lang="en") -> dict:
     """Как run_agent, но с событиями: step / text / final."""
     if not (ASI1_API_KEY or FARM_API_KEY):
         result = plan_and_execute(user_message, log)
         emit({"type": "final", "text": result.get("final") or ""})
         return result
     try:
-        result = _run_llm_cycle(user_message, log, emit=emit, attachments=attachments, history=history)
+        result = _run_llm_cycle(user_message, log, emit=emit, attachments=attachments, history=history, lang=lang)
     except Exception as e:
         log(f"  ⚠ stream LLM error: {e}")
         result = plan_and_execute(user_message, log)
-        result["final"] = "⚠ LLM недоступен, отвечаю встроенным планировщиком.\n\n" + result["final"]
+        _en_r = str(lang or "").lower().startswith("en")
+        _pref = "⚠ LLM is unavailable, answering with the built-in planner.\n\n" if _en_r else "⚠ LLM недоступен, отвечаю встроенным планировщиком.\n\n"
+        result["final"] = _pref + result["final"]
         emit({"type": "final", "text": result["final"]})
     return result
 
@@ -675,7 +677,8 @@ def _normalize_history(history) -> list:
     return out
 
 
-def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, history=None) -> dict:
+def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, history=None, lang="en") -> dict:
+    _en = str(lang or "").lower().startswith("en")
     user_content, user_text, has_images = _build_user_content(user_message, attachments)
     hist = _normalize_history(history)
     messages = [
@@ -705,34 +708,54 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             else:
                 raw, used_model, fell_back = _llm_chat_safe(messages, log)
             if fell_back and not fallback_note:
-                fallback_note = (f"_{_model_name(get_model())} был перегружен — "
-                                 f"ответ получен от {_model_name(used_model)}._")
+                if _en:
+                    fallback_note = (f"_{_model_name(get_model())} was overloaded — "
+                                     f"answer received from {_model_name(used_model)}._")
+                else:
+                    fallback_note = (f"_{_model_name(get_model())} был перегружен — "
+                                     f"ответ получен от {_model_name(used_model)}._")
         except LLMCallError as e:
             log(f"  ❌ API {e.code}: {e.body[:200]}")
             if has_images and not vision_retry and e.code and 400 <= e.code < 500:
                 vision_retry = True
                 has_images = False
-                vision_note = (f"⚠ Модель {_model_name(get_model())} не приняла изображение (HTTP {e.code}). "
-                               "Выбери модель с поддержкой зрения (например ASI1) и повтори.")
+                if _en:
+                    vision_note = (f"⚠ Model {_model_name(get_model())} rejected the image (HTTP {e.code}). "
+                                   "Pick a vision-capable model (e.g. ASI1) and retry.")
+                else:
+                    vision_note = (f"⚠ Модель {_model_name(get_model())} не приняла изображение (HTTP {e.code}). "
+                                   "Выбери модель с поддержкой зрения (например ASI1) и повтори.")
                 for _m in messages:
                     if _m.get("role") == "user" and isinstance(_m.get("content"), list):
                         _m["content"] = user_text + "\n\n[Изображение не передано: модель его не приняла.]"
                 log("  ↺ модель не приняла изображение — повторяю без картинок")
                 continue
             if e.retryable:
-                msg = (f"⚠ Провайдер перегружен (HTTP {e.code}). "
-                       f"Повторил {LLM_MAX_ATTEMPTS} раза — не отпустило. "
-                       "Подожди минуту и повтори или выбери другую модель в селекторе.")
+                if _en:
+                    msg = (f"⚠ Provider is overloaded (HTTP {e.code}). "
+                           f"Tried {LLM_MAX_ATTEMPTS} times — still busy. "
+                           "Wait a minute and retry, or pick another model in the selector.")
+                else:
+                    msg = (f"⚠ Провайдер перегружен (HTTP {e.code}). "
+                           f"Повторил {LLM_MAX_ATTEMPTS} раза — не отпустило. "
+                           "Подожди минуту и повтори или выбери другую модель в селекторе.")
             else:
-                msg = (f"⚠ LLM API недоступен (HTTP {e.code}). Ответ модели не получен. "
-                       "Попробуй другую модель из селектора или повтори позже.")
-            _fin = f"{msg}\n\nДетали: {e.body[:200]}"
+                if _en:
+                    msg = (f"⚠ LLM API is unavailable (HTTP {e.code}). "
+                           "Try another model from the selector or retry later.")
+                else:
+                    msg = (f"⚠ LLM API недоступен (HTTP {e.code}). "
+                           "Попробуй другую модель из селектора или повтори позже.")
+            _fin = msg
             if emit is not None:
                 emit({"type": "final", "text": _fin})
             return {"steps": steps, "final": _fin}
         except Exception as e:
             log(f"  ❌ Сеть: {e}")
-            _fin = f"⚠ Не удалось связаться с LLM API ({get_model()}): {e}\nПовтори позже."
+            if _en:
+                _fin = f"⚠ Could not reach the LLM API ({get_model()}). Retry later."
+            else:
+                _fin = f"⚠ Не удалось связаться с LLM API ({get_model()}). Повтори позже."
             if emit is not None:
                 emit({"type": "final", "text": _fin})
             return {"steps": steps, "final": _fin}
@@ -847,16 +870,21 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                 "по тому, что уже известно. Без новых вызовов инструментов."})
             raw, used_model, fell_back = _llm_chat_safe(messages, log)
             if fell_back and not fallback_note:
-                fallback_note = (f"_{_model_name(get_model())} был перегружен — "
-                                 f"ответ получен от {_model_name(used_model)}._")
+                if _en:
+                    fallback_note = (f"_{_model_name(get_model())} was overloaded — "
+                                     f"answer received from {_model_name(used_model)}._")
+                else:
+                    fallback_note = (f"_{_model_name(get_model())} был перегружен — "
+                                     f"ответ получен от {_model_name(used_model)}._")
             try:
                 decision = _parse_json(raw)
                 final = decision.get("final") or raw.strip()
             except Exception:
                 final = raw.strip()
         except Exception:
-            final = "Лимит шагов (10) исчерпан."
-    result_final = final or "Лимит шагов (10) исчерпан."
+            final = ""
+    _step_msg = (f"Step limit ({_steps}) reached." if _en else f"Лимит шагов ({_steps}) исчерпан.")
+    result_final = final or _step_msg
     if mcp_images:
         _add = [lnk for lnk in mcp_images if lnk not in result_final]
         if _add:
@@ -870,7 +898,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     return {"steps": steps, "final": result_final, "proposals": proposals}
 
 
-def run_agent(user_message: str, log=print, attachments=None, history=None) -> dict:
+def run_agent(user_message: str, log=print, attachments=None, history=None, lang="en") -> dict:
     """
     Главная функция агента.
     Если LLM доступна — полноценный ReAct-цикл.
@@ -880,18 +908,22 @@ def run_agent(user_message: str, log=print, attachments=None, history=None) -> d
     if ASI1_API_KEY or FARM_API_KEY:
         log(f"  🧠 Мозг: LLM-цикл ReAct [{get_model()}]")
         try:
-            result = _run_llm_cycle(user_message, log, attachments=attachments, history=history)
+            result = _run_llm_cycle(user_message, log, attachments=attachments, history=history, lang=lang)
             brain = "llm"
         except Exception as e:
             # Любая непредвиденная ошибка LLM — не роняем сервер, отдаём fallback
             log(f"  ⚠ LLM упал: {e} — переключаюсь на планировщик")
             result = plan_and_execute(user_message, log)
-            result["final"] = "⚠ LLM недоступен, отвечаю встроенным планировщиком.\n\n" + result["final"]
+            _en_r = str(lang or "").lower().startswith("en")
+            _pref = "⚠ LLM is unavailable, answering with the built-in planner.\n\n" if _en_r else "⚠ LLM недоступен, отвечаю встроенным планировщиком.\n\n"
+            result["final"] = _pref + result["final"]
             brain = "planner-fallback"
     else:
         log("  🧠 Мозг: встроенный планировщик (провайдер недоступен)")
         result = plan_and_execute(user_message, log)
-        result["final"] = "⚠ Провайдер текущей модели недоступен, отвечаю встроенным планировщиком.\n\n" + result["final"]
+        _en_r = str(lang or "").lower().startswith("en")
+        _pref = "⚠ The current model provider is unavailable, answering with the built-in planner.\n\n" if _en_r else "⚠ Провайдер текущей модели недоступен, отвечаю встроенным планировщиком.\n\n"
+        result["final"] = _pref + result["final"]
         brain = "planner-fallback"
 
     append_chat_log("user", user_message)

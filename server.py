@@ -695,7 +695,10 @@ class Handler(SimpleHTTPRequestHandler):
                 user_mid = chat_store.add_message(chat_id, "user", stored)
                 sse({"type": "start", "chat_id": chat_id, "user_mid": user_mid})
                 history = _context_history(chat_id, user_mid)
-                result = run_agent_stream(msg, sse, attachments=att, history=history)
+                _lang = str(data.get("lang") or "en").lower()
+                if _lang not in ("ru", "en"):
+                    _lang = "en"
+                result = run_agent_stream(msg, sse, attachments=att, history=history, lang=_lang)
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
                 asst_mid = chat_store.add_message(chat_id, "assistant", final)
@@ -718,7 +721,10 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 user_mid = chat_store.add_message(chat_id, "user", msg + _attachments_markdown(att.get("files")))
                 history = _context_history(chat_id, user_mid)
-                result = run_agent(msg, attachments=att, history=history)
+                _lang = str(data.get("lang") or "en").lower()
+                if _lang not in ("ru", "en"):
+                    _lang = "en"
+                result = run_agent(msg, attachments=att, history=history, lang=_lang)
                 result["final"] = _autosave_svg(result.get("final") or "")
                 asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "")
                 result["chat_id"] = chat_id

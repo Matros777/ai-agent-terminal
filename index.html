@@ -1209,7 +1209,7 @@ async function submit(){
   const r = await fetch('/api/agent/stream', {
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({message:text, chat_id:currentChatId, attachments: atts.map(function(a){ return {path:a.path, name:a.name}; })}),
+    body: JSON.stringify({message:text, chat_id:currentChatId, lang:(typeof LANG !== 'undefined' ? LANG : 'en'), attachments: atts.map(function(a){ return {path:a.path, name:a.name}; })}),
     signal: ctrl.signal
   });
   if(!r.ok || !r.body) throw new Error('HTTP ' + r.status);
