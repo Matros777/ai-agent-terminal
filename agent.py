@@ -304,7 +304,12 @@ def _system_prompt() -> str:
                 + "\n".join(mcp_lines[:80]) +
                 "\nПравило: MCP-инструменты вызываются так же: {\"tool\": \"mcp_<сервер>_<тул>\", \"args\": {...}}. "
                 "Вызывай их только когда задача требует (пользователь просит баланс, курс, действие через MCP и т.п.). "
-                "Не выдумывай имена MCP-инструментов — используй только из этого списка."
+                "Не выдумывай имена MCP-инструментов — используй только из этого списка. "
+                "Если результат MCP-инструмента содержит markdown-картинку вида ![MCP image](/api/files/raw?path=...), "
+                "обязательно вставь её в final как есть — пользователь должен увидеть изображение. "
+                "Для скриншотов Playwright вызывай browser_take_screenshot БЕЗ параметра filename — "
+                "тогда картинка вернётся в ответ и будет сохранена; не придумывай собственные ссылки на файлы, "
+                "используй только ссылку ![MCP image](...) из результата инструмента."
             )
     except Exception:
         mcp_block = ""
@@ -658,6 +663,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     ]
     steps, final = [], None
     proposals = []
+    mcp_images = []
     nudged = False
     fallback_note = None
     vision_retry = False
@@ -802,6 +808,13 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                 proposals.append(_prop)
                 if emit is not None:
                     emit({"type": "mcp_propose", "proposal": _prop})
+        if is_mcp:
+            try:
+                for _lnk in re.findall(r"!\[[^\]]*\]\(/api/files/raw\?path=[^)]+\)", result or ""):
+                    if _lnk not in mcp_images:
+                        mcp_images.append(_lnk)
+            except Exception:
+                pass
         log(f"     ↳ {result[:150]}")
         messages.append({"role": "assistant", "content": raw})
         hint = json.dumps({"final": "..."}, ensure_ascii=False)
@@ -826,6 +839,10 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         except Exception:
             final = "Лимит шагов (10) исчерпан."
     result_final = final or "Лимит шагов (10) исчерпан."
+    if mcp_images:
+        _add = [lnk for lnk in mcp_images if lnk not in result_final]
+        if _add:
+            result_final = result_final.rstrip() + "\n\n" + "\n\n".join(_add)
     if vision_note:
         result_final = vision_note + "\n\n" + result_final
     if fallback_note:

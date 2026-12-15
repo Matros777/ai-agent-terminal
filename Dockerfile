@@ -13,6 +13,7 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         librsvg2-bin imagemagick ca-certificates git openssh-client curl jq sudo \
+        chromium fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 app \
     && useradd -m -u 1001 -s /bin/sh sandbox \

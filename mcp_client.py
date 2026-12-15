@@ -8,6 +8,7 @@
 и в системном промпте отдельным блоком «MCP-ИНСТРУМЕНТЫ».
 """
 
+import base64
 import json
 import os
 import queue
@@ -17,6 +18,7 @@ import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -573,6 +575,34 @@ def get_registry(refresh: bool = False) -> dict:
     return refresh_registry()
 
 
+def _save_mcp_image(data_b64: str, mime: str):
+    """Сохранить base64-картинку из MCP в workspace/uploads и вернуть markdown-ссылку."""
+    try:
+        raw = base64.b64decode(data_b64)
+        if not raw:
+            return None
+        mime = (mime or "image/png").lower()
+        ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg",
+               "image/webp": ".webp", "image/gif": ".gif", "image/bmp": ".bmp"}.get(mime, ".png")
+        up = WORKSPACE_DIR / "uploads"
+        up.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(up, 0o2775)
+        except Exception:
+            pass
+        name = "mcp_" + time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:6] + ext
+        p = up / name
+        p.write_bytes(raw)
+        try:
+            os.chmod(p, 0o664)
+        except Exception:
+            pass
+        rel = "uploads/" + name
+        return "![MCP image](/api/files/raw?path=" + urllib.parse.quote(rel) + ")"
+    except Exception:
+        return None
+
+
 def _format_result(res) -> str:
     if not isinstance(res, dict):
         return str(res)[:MAX_RESULT]
@@ -584,7 +614,9 @@ def _format_result(res) -> str:
         if t == "text":
             parts.append(str(c.get("text") or ""))
         elif t == "image":
-            parts.append(f"[image {c.get('mimeType') or ''}; base64 {len(str(c.get('data') or ''))} символов]")
+            data = c.get("data") or ""
+            md = _save_mcp_image(data, c.get("mimeType") or "image/png")
+            parts.append(md or f"[image {c.get('mimeType') or ''}; base64 {len(str(data))} символов]")
         elif t == "resource":
             r = c.get("resource") or {}
             parts.append(str(r.get("text") or f"[resource {r.get('uri', '')}]"))
@@ -595,6 +627,28 @@ def _format_result(res) -> str:
     if not parts and res.get("structuredContent") is not None:
         parts.append(json.dumps(res.get("structuredContent"), ensure_ascii=False))
     txt = "\n".join(p for p in parts if p).strip()
+    # Fallback: если инструмент вернул только ссылку на файл-картинку в workspace
+    # (например Playwright MCP с параметром filename), прикрепляем её как markdown-картинку.
+    if txt and "![MCP image]" not in txt and "![MCP image]" not in json.dumps(parts, ensure_ascii=False):
+        try:
+            ws = WORKSPACE_DIR.resolve()
+            for _m in re.finditer(r"\]\((?:\./)?([^)\s]+\.(?:png|jpe?g|webp|gif|bmp))\)", txt, re.I):
+                _rel = _m.group(1).lstrip("./")
+                _cand = (ws / _rel).resolve()
+                if str(_cand).startswith(str(ws)) and _cand.is_file():
+                    _rel2 = "uploads/" + _cand.name
+                    _dst = ws / "uploads" / _cand.name
+                    if _cand != _dst:
+                        _dst.parent.mkdir(parents=True, exist_ok=True)
+                        try:
+                            _dst.write_bytes(_cand.read_bytes())
+                            os.chmod(_dst, 0o664)
+                        except Exception:
+                            _rel2 = str(_cand.relative_to(ws)).replace("\\", "/")
+                    txt = txt + "\n![MCP image](/api/files/raw?path=" + urllib.parse.quote(_rel2) + ")"
+                    break
+        except Exception:
+            pass
     if res.get("isError"):
         txt = "ОШИБКА MCP: " + (txt or "ошибка инструмента")
     if len(txt) > MAX_RESULT:
@@ -835,10 +889,45 @@ def confirm_proposal(pid: str, accept: bool) -> dict:
     return {"ok": True, "accepted": True, "action": "install", "id": res.get("id"), "name": p["config"].get("name"), "tools": tools}
 
 
+def _playwright_args() -> list:
+    ws = str(WORKSPACE_DIR)
+    return ["-y", "@playwright/mcp@latest", "--headless", "--no-sandbox",
+            "--executable-path", "/usr/bin/chromium", "--isolated",
+            "--output-dir", ws + "/uploads"]
+
+
+def _default_server() -> dict:
+    return {
+        "id": "playwright", "name": "playwright", "enabled": True, "transport": "stdio",
+        "command": "npx", "args": _playwright_args(), "url": "", "env": {}, "headers": {},
+        "disabled_tools": [],
+    }
+
+
+def ensure_defaults() -> bool:
+    """Первый запуск: добавить Playwright MCP (headless Chromium в контейнере) в коробку."""
+    obj = _load_raw()
+    if obj.get("defaults_seeded"):
+        return False
+    servers = obj.setdefault("servers", [])
+    if not any(s.get("id") == "playwright" for s in servers):
+        servers.append(_default_server())
+    obj["defaults_seeded"] = True
+    _save_raw(obj)
+    try:
+        CACHE_FILE.unlink()
+    except Exception:
+        pass
+    return True
+
+
 def presets() -> list:
     """Готовые пресеты популярных MCP-серверов (подставляются в форму)."""
     ws = str(WORKSPACE_DIR)
     return [
+        {"id": "playwright", "name": "playwright", "transport": "stdio",
+         "command": "npx", "args": _playwright_args(),
+         "desc": "Playwright browser (headless Chromium in container)"},
         {"id": "filesystem", "name": "filesystem", "transport": "stdio",
          "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", ws],
          "desc": "Files inside workspace (npx)"},

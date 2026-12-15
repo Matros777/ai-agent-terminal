@@ -876,6 +876,12 @@ def main():
     print(f"   http://localhost:{port}")
     print(f"   Инструментов: {len(TOOLS)} | Память: memory.json")
     print("=" * 56)
+    try:
+        if mcp_client.ensure_defaults():
+            print("   MCP: добавлен Playwright (headless Chromium) по умолчанию")
+            threading.Thread(target=mcp_client.refresh_registry, daemon=True).start()
+    except Exception as e:
+        print("[mcp] ensure_defaults error:", e, file=sys.stderr)
     server.serve_forever()
 
 

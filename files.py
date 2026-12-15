@@ -147,6 +147,10 @@ def save_upload(name: str, data: bytes) -> dict:
         return {"ok": False, "error": "файл больше 30 МБ"}
     try:
         UPLOADS.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(UPLOADS, 0o2775)
+        except Exception:
+            pass
     except Exception as e:
         return {"ok": False, "error": str(e)}
     name = _clean_name(name)
