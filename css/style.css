@@ -921,11 +921,12 @@ pre.code-live {
 }
 .tool-step.ts-last::after { display: none; }
 .ts-node {
-  position: absolute; left: 0; top: 2px; width: 22px; height: 22px; border-radius: 50%;
+  position: absolute; left: 0; top: 1px; width: 23px; height: 23px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; box-sizing: border-box;
   font-size: 11.5px; line-height: 1; background: #0b0b0b;
-  border: 1.5px solid rgba(165,175,185,0.42); box-shadow: none; opacity: 1;
+  border: 2px solid rgba(34,211,238,0.62); box-shadow: none; opacity: 1;
 }
+.tool-step.bad .ts-node { border-color: rgba(236,72,153,0.62); }
 .ts-row {
   -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; gap: 10px;
   width: auto; max-width: 100%; min-width: 0; padding: 3px 9px; margin: 0; text-align: left;
@@ -995,7 +996,7 @@ pre.code-live {
 @media (max-width: 560px) {
   .tool-step { padding-left: 24px; }
   .tool-step::after { left: 10px; top: 24px; }
-  .ts-node { width: 20px; height: 20px; font-size: 11px; top: 3px; }
+  .ts-node { width: 21px; height: 21px; font-size: 11px; top: 2px; }
   .ts-cmd { font-size: 11px; }
   .ts-summary { margin-left: 24px; }
 }

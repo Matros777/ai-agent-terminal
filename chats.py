@@ -11,6 +11,7 @@ chats.py — хранилище чатов агента (SQLite + FTS5).
 старую историю агент ищет инструментом chat_history.
 """
 
+import json
 import re
 import sqlite3
 import time
@@ -43,13 +44,18 @@ def init():
                 chat_id TEXT,
                 role TEXT,
                 content TEXT,
-                ts REAL
+                ts REAL,
+                steps TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
             CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts
                 USING fts5(content, chat_id UNINDEXED, ts UNINDEXED);
             """
         )
+        # миграция для существующих баз: колонка steps (JSON шагов инструментов)
+        cols = [r[1] for r in c.execute("PRAGMA table_info(messages)").fetchall()]
+        if "steps" not in cols:
+            c.execute("ALTER TABLE messages ADD COLUMN steps TEXT")
 
 
 def _short_title(text: str, limit: int = 56) -> str:
@@ -68,12 +74,18 @@ def new_chat(title: str = "") -> dict:
     return {"id": cid, "title": title or "Новый чат", "created_at": now, "updated_at": now}
 
 
-def add_message(chat_id: str, role: str, content: str) -> int:
+def add_message(chat_id: str, role: str, content: str, steps=None) -> int:
     now = time.time()
+    steps_json = None
+    if steps:
+        try:
+            steps_json = json.dumps(steps, ensure_ascii=False)
+        except Exception:
+            steps_json = None
     with _conn() as c:
         cur = c.execute(
-            "INSERT INTO messages(chat_id, role, content, ts) VALUES (?,?,?,?)",
-            (chat_id, role, content, now),
+            "INSERT INTO messages(chat_id, role, content, ts, steps) VALUES (?,?,?,?,?)",
+            (chat_id, role, content, now, steps_json),
         )
         c.execute(
             "INSERT INTO messages_fts(content, chat_id, ts) VALUES (?,?,?)",
@@ -112,10 +124,22 @@ def list_chats(limit: int = 100) -> list:
 def get_messages(chat_id: str, limit: int = 500) -> list:
     with _conn() as c:
         rows = c.execute(
-            "SELECT id, role, content, ts FROM messages WHERE chat_id=? ORDER BY id ASC LIMIT ?",
+            "SELECT id, role, content, ts, steps FROM messages WHERE chat_id=? ORDER BY id ASC LIMIT ?",
             (chat_id, limit),
         ).fetchall()
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        st = d.get("steps")
+        if st:
+            try:
+                d["steps"] = json.loads(st)
+            except Exception:
+                d["steps"] = None
+        else:
+            d["steps"] = None
+        out.append(d)
+    return out
 
 
 _ATT_RE = re.compile(r"!?\[([^\]]*)\]\(/api/files/raw\?[^)]+\)")

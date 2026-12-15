@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216u">
+<link rel="stylesheet" href="css/style.css?v=20261216v">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -2253,9 +2253,20 @@ async function openChat(id){
       const isUser = m.role === 'user';
       const el = bubble(isUser ? 'user' : 'bot', isUser ? 'user-who' : 'bot-who',
                         isUser ? t('who.you') : t('who.agent'), '', false, m.id, isUser ? 'who.you' : 'who.agent');
-      el.querySelector('.bubble').innerHTML = renderMarkdown(m.content || '');
+      const bub = el.querySelector('.bubble');
+      let stepsArr = m.steps;
+      if (typeof stepsArr === 'string') { try { stepsArr = JSON.parse(stepsArr); } catch(e) { stepsArr = null; } }
+      if (!isUser && Array.isArray(stepsArr) && stepsArr.length) {
+        bub.innerHTML = '<div class="tool-flow"></div><div class="answer"></div>';
+        const tflow = bub.querySelector('.tool-flow');
+        stepsArr.forEach(function(st){ try { tflow.appendChild(toolChip(st)); } catch(e){} });
+        refreshStepsSummary(tflow);
+        bub.querySelector('.answer').innerHTML = renderMarkdown(m.content || '');
+      } else {
+        bub.innerHTML = renderMarkdown(m.content || '');
+      }
       el.querySelectorAll('pre code').forEach(function(b){ try{ hljs.highlightElement(b); }catch(e){} });
-      try { addCopyButtons(el.querySelector('.bubble')); } catch(e){}
+      try { addCopyButtons(bub); } catch(e){}
     }
     chat.scrollTop = chat.scrollHeight;
   }catch(e){}

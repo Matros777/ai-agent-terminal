@@ -40,6 +40,18 @@ GAME = {"g": None}
 BRAIN = {"brain": "algo", "model": None}
 
 
+def _store_steps(steps) -> list:
+    """Шаги инструментов для сохранения в историю чата (результат обрезаем до 20000 символов)."""
+    out = []
+    for st in (steps or []):
+        try:
+            out.append({"tool": str(st.get("tool") or ""), "args": st.get("args") or {},
+                        "result": str(st.get("result") or "")[:20000]})
+        except Exception:
+            pass
+    return out
+
+
 def _parse_loose_json(raw: str):
     """Вырезать первый JSON-объект из ответа модели."""
     if not raw:
@@ -701,7 +713,7 @@ class Handler(SimpleHTTPRequestHandler):
                 result = run_agent_stream(msg, sse, attachments=att, history=history, lang=_lang)
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
-                asst_mid = chat_store.add_message(chat_id, "assistant", final)
+                asst_mid = chat_store.add_message(chat_id, "assistant", final, steps=_store_steps(result.get("steps")))
                 sse({"type": "done", "chat_id": chat_id, "assistant_mid": asst_mid, "final": final})
             except Exception as e:
                 sse({"type": "error", "message": str(e)})
@@ -726,7 +738,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _lang = "en"
                 result = run_agent(msg, attachments=att, history=history, lang=_lang)
                 result["final"] = _autosave_svg(result.get("final") or "")
-                asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "")
+                asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "", steps=_store_steps(result.get("steps")))
                 result["chat_id"] = chat_id
                 result["message_ids"] = {"user": user_mid, "assistant": asst_mid}
                 self._json(result)
