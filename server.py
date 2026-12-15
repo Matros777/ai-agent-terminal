@@ -265,6 +265,7 @@ PUBLIC_PATHS = {
     "/favicon-96x96.png", "/favicon-192x192.png",
     "/assets/apple-touch-icon.png",
     "/assets/icon-192-v4.png", "/assets/icon-512-v4.png",
+    "/assets/icon-192-v5.png", "/assets/icon-512-v5.png",
 }
 
 
