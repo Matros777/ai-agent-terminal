@@ -442,11 +442,36 @@ def split_text(text: str, limit: int = 3500):
     return chunks or [""]
 
 
+def _short_url(url: str, max_len: int = 40) -> str:
+    """Короткая читаемая подпись для ссылки: домен + короткий путь (без схемы/www/query)."""
+    try:
+        raw = html.unescape(url or "")
+        u = urllib.parse.urlparse(raw)
+        if u.scheme in ("http", "https"):
+            net = u.netloc or ""
+            if net.startswith("www."):
+                net = net[4:]
+            path = u.path or ""
+            if path == "/":
+                path = ""
+            disp = (net + path).rstrip("/")
+            if not disp:
+                disp = raw
+        else:
+            disp = raw
+        if len(disp) > max_len:
+            disp = disp[:max_len - 1].rstrip("/") + "…"
+        return disp or raw
+    except Exception:
+        return (url or "")[:max_len]
+
+
 def md_to_tg_html(md: str) -> str:
     """Markdown → HTML для Telegram parse_mode=HTML (жирный, курсив, код, ссылки, заголовки)."""
     md = str(md or "")
     code_blocks = []
     inline_codes = []
+    link_ph = []
 
     def save_block(s):
         code_blocks.append(s)
@@ -470,7 +495,33 @@ def md_to_tg_html(md: str) -> str:
 
     md = re.sub(r"`([^`\n]+)`", repl_inline, md)
     h = html.escape(md, quote=False)
-    h = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', h)
+
+    def save_link(m):
+        txt = m.group(1)
+        url = m.group(2)
+        plain = html.unescape(txt)
+        if plain.strip().rstrip("/") == urllib.parse.unquote(html.unescape(url)).rstrip("/") or len(plain) > 48:
+            disp = html.escape(_short_url(url), quote=False)
+        else:
+            disp = txt
+        link_ph.append('<a href="%s">%s</a>' % (url, disp))
+        return "\x00LK%d\x00" % (len(link_ph) - 1)
+
+    h = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", save_link, h)
+
+    def save_bare(m):
+        raw = m.group(0)
+        trail = ""
+        url = raw
+        while url and url[-1] in ".,;:!?)\"'»”":
+            trail = url[-1] + trail
+            url = url[:-1]
+        disp = html.escape(_short_url(url), quote=False)
+        link_ph.append('<a href="%s">%s</a>' % (url, disp))
+        return "\x00LK%d\x00" % (len(link_ph) - 1) + trail
+
+    h = re.sub(r"https?://[^\s<]+", save_bare, h)
+
     h = re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", h)
     h = re.sub(r"__([^_\n]+)__", r"<b>\1</b>", h)
     h = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<i>\1</i>", h)
@@ -484,6 +535,14 @@ def md_to_tg_html(md: str) -> str:
             return ""
 
     h = re.sub(r"\x00IC(\d+)\x00", restore, h)
+
+    def restore_link(m):
+        try:
+            return link_ph[int(m.group(1))]
+        except Exception:
+            return ""
+
+    h = re.sub(r"\x00LK(\d+)\x00", restore_link, h)
 
     def restore_block(m):
         try:
