@@ -157,7 +157,7 @@ def _custom_models() -> list:
             out.append({
                 "id": f"{p['id']}::{mid}",
                 "name": mid,
-                "ctx": "—",
+                "ctx": providers.model_ctx(p["id"], mid),
                 "icon": "🔌",
                 "provider": "custom",
                 "desc": f"Пользовательский провайдер: {p['name']}",

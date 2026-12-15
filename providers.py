@@ -4,6 +4,8 @@ import json
 import os
 import re
 import secrets
+import sys
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -40,6 +42,74 @@ def mask(key: str) -> str:
     if len(key) <= 8:
         return "***" if key else ""
     return key[:5] + "…" + key[-4:]
+
+
+
+
+def _extract_ctx(m):
+    """Достать размер контекста (токены) из объекта модели OpenAI-совместимого /models."""
+    if not isinstance(m, dict):
+        return None
+    cands = [m.get("context_length"), m.get("context_window"), m.get("max_context_length"),
+             m.get("max_model_len"), m.get("max_input_tokens")]
+    for sub in ("top_provider", "architecture"):
+        subd = m.get(sub)
+        if isinstance(subd, dict):
+            cands += [subd.get("context_length"), subd.get("context_window"),
+                      subd.get("max_input_tokens"), subd.get("max_context_length")]
+    for v in cands:
+        try:
+            n = int(v)
+            if n > 0:
+                return n
+        except Exception:
+            pass
+    return None
+
+
+def _fmt_ctx(n):
+    try:
+        n = int(n)
+    except Exception:
+        return "—"
+    if n <= 0:
+        return "—"
+    if n >= 1_000_000:
+        s = ("%.2f" % (n / 1_000_000.0)).rstrip("0").rstrip(".")
+        return s + "M"
+    if n >= 1000:
+        k = int(round(n / 1000.0))
+        if k >= 1000:
+            s = ("%.2f" % (n / 1_000_000.0)).rstrip("0").rstrip(".")
+            return s + "M"
+        return str(k) + "K"
+    return str(n)
+
+
+def model_ctx(pid: str, model: str) -> str:
+    """Отформатированный контекст модели из кэша (или '—')."""
+    try:
+        obj = _load()
+        ctx = (obj.get("contexts") or {}).get(pid) or {}
+        n = ctx.get(model)
+        return _fmt_ctx(n) if n else "—"
+    except Exception:
+        return "—"
+
+
+def refresh_contexts_async():
+    """В фоне обновить размеры контекстов у всех провайдеров (data/providers.json → contexts)."""
+    def work():
+        try:
+            items = _load().get("providers", [])
+        except Exception:
+            items = []
+        for p in items:
+            try:
+                fetch_models(p.get("id") or "")
+            except Exception as e:
+                print("[providers] ctx refresh error:", p.get("id"), e, file=sys.stderr)
+    threading.Thread(target=work, daemon=True, name="providers-ctx").start()
 
 
 def list_providers() -> list:
@@ -164,11 +234,29 @@ def fetch_models(pid: str) -> dict:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     items = data.get("data") if isinstance(data, dict) else None
     models = []
+    ctxs = {}
     if isinstance(items, list):
         for m in items:
-            mid = m.get("id") if isinstance(m, dict) else str(m)
-            if mid:
-                models.append(mid)
+            if isinstance(m, dict):
+                mid = m.get("id")
+                if mid:
+                    models.append(mid)
+                    c = _extract_ctx(m)
+                    if c:
+                        ctxs[mid] = c
+            else:
+                mid = str(m)
+                if mid:
+                    models.append(mid)
+    if ctxs:
+        try:
+            obj = _load()
+            contexts = obj.setdefault("contexts", {})
+            cur = contexts.setdefault(pid, {})
+            cur.update(ctxs)
+            _save(obj)
+        except Exception as e:
+            print("[providers] ctx save error:", e, file=sys.stderr)
     return {"ok": True, "models": sorted(set(models))}
 
 

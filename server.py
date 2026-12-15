@@ -910,6 +910,10 @@ def main():
     except Exception as e:
         print("[cron] start error:", e, file=sys.stderr)
     try:
+        providers.refresh_contexts_async()
+    except Exception as e:
+        print("[providers] ctx refresh start error:", e, file=sys.stderr)
+    try:
         if mcp_client.ensure_defaults():
             print("   MCP: добавлен Playwright (headless Chromium) по умолчанию")
             threading.Thread(target=mcp_client.refresh_registry, daemon=True).start()
