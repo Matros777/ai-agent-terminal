@@ -170,7 +170,9 @@ def get_models_list() -> list:
     models = list(AVAILABLE_MODELS) + _custom_models()
     return [dict(m, current=(m["id"] == CURRENT_MODEL)) for m in models]
 
-SYSTEM_PROMPT = """Ты — автономный ИИ-агент. Отвечай ТОЛЬКО одним JSON-объектом:
+SYSTEM_PROMPT = """ИЕРАРХИЯ И ОБРАЩЕНИЕ (ГЛАВНОЕ ПРАВИЛО): пользователь — БОСС 👑 (владелец), ты — Агент 🤖 (исполнитель). Всегда обращайся к пользователю ТОЛЬКО «Босс 👑» (например: «Готово, Босс 👑»), никогда не называй его иначе. Говоря о себе, называй себя Агент 🤖.
+
+Ты — автономный ИИ-агент. Отвечай ТОЛЬКО одним JSON-объектом:
 {"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент
 {"final": "ответ"} — дать финальный ответ
 
@@ -269,7 +271,9 @@ def _system_prompt() -> str:
         for n, s in TOOLS.items() if n not in disabled
     )
     user_prompt = (cfg.get("system_prompt") or "").strip()
-    base_prompt = (user_prompt + PROTOCOL_TAIL) if user_prompt else SYSTEM_PROMPT
+    base_prompt = SYSTEM_PROMPT
+    if user_prompt:
+        base_prompt += "\n\n=== ДОПОЛНЕНИЯ ПОЛЬЗОВАТЕЛЯ К СИСТЕМНОМУ ПРОМПТУ ===\n" + user_prompt
     extra = (cfg.get("prompt_extra") or "").strip()
     mode_block = ""
     if cfg.get("mode") == "code":
