@@ -1,14 +1,19 @@
 # AI Agent Terminal
 
-**Self-hosted AI agent with 25 built-in tools. Bring your own key, keep your data.**
+**Self-hosted AI agent in one Docker container — 35 built-in tools, MCP servers, headless browser, cron reports to Telegram and reusable skills. Bring your own key, keep your data.**
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/Matros777/ai-agent-terminal)](https://github.com/Matros777/ai-agent-terminal/releases)
+[![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
 
-A local-first alternative to cloud chat UIs: one Python process, a terminal-style web interface,
-and a ready toolset — web search, crypto analytics, SEO research, SVG/image generation, memory.
-No accounts, no telemetry, no vendor lock-in: any OpenAI-compatible provider works, including local
-models via Ollama, LM Studio or vLLM.
+A local-first alternative to cloud agent platforms and chat UIs: one Python process, a terminal-style
+web interface (installable PWA for desktop and phone), and a ready toolset — web search, crypto
+analytics, SEO research, browser automation, Telegram reports, memory, skills. No accounts, no
+telemetry, no vendor lock-in: any OpenAI-compatible provider works, including local models via
+Ollama, LM Studio or vLLM.
+
+Project page: [x402-ai-agent.space](https://x402-ai-agent.space/)
 
 ![AI Agent Terminal](assets/og-cover.jpg)
 
@@ -18,13 +23,23 @@ Most "AI agent" projects ship an empty chat and a configuration puzzle: MCP serv
 API keys, environment files. This one ships **working tools out of the box** and asks for one thing —
 your model provider key.
 
-- **24 tools, already wired** — each with a description the model can use immediately
-- **Any provider** — ASI1, OpenAI, OpenRouter, Groq, DeepSeek, Ollama, LM Studio, vLLM, custom gateways
+- **35 built-in tools, already wired** — each with a description the model can use immediately
+- **MCP without config pain** — Settings → MCP (stdio + streamable HTTP, presets, per-tool toggles),
+  or just ask the agent in chat to connect a server; it proposes a confirmation card first
+- **Playwright MCP preinstalled** — headless Chromium inside the container: open pages, read the DOM,
+  click, fill forms, run JS, read console and network, take screenshots; screenshots are saved to
+  `workspace/uploads` and shown in the chat as images
+- **Scheduled tasks (cron) with Telegram reports** — daily briefings, monitors, recurring jobs;
+  each run is saved to its own chat and sent to Telegram
+- **Skills** — markdown recipes in `workspace/skills/` that the agent loads on demand and can write itself
+- **Any provider** — ASI1, OpenAI, OpenRouter, Groq, DeepSeek, Ollama, LM Studio, vLLM, custom gateways;
+  the model picker shows each model's context window
 - **Local-first** — conversations, memory, keys and generated files stay on your machine
-- **Terminal-style UI** — dark, keyboard-friendly, mobile-ready PWA
+- **Terminal-style UI** — dark, keyboard-friendly, mobile-ready PWA, English/Russian switch (`EN | RU`)
 - **Voice input** — mic button next to Send (browser Web Speech API, free, no keys; RU/EN switch in the panel, works on mobile over HTTPS)
-- **Attachments & vision** — `+` next to the model picker: upload images and files, paste a screenshot (Ctrl+V) or drag-and-drop; images go to vision models; workspace file manager in Memory (double-click to open)
+- **Attachments & vision** — `+` next to the model picker: upload images and files, paste a screenshot (Ctrl+V) or drag-and-drop; images go to vision models; workspace file manager in Memory (double-click to open); right-hand Files panel (📁) for quick browsing
 - **Real artifacts** — code, SVG files, images, reports — not just chat bubbles; every markdown code block has a one-tap copy button
+- **Safe by default** — file tools limited to `workspace/`, shell runs as an unprivileged `sandbox` user, secrets stay in `data/` and `.env`; three simple switches in Settings → General
 
 ## Screenshots
 
@@ -32,27 +47,80 @@ your model provider key.
 
 The UI is English by default; the `EN | RU` switch in the top bar changes the interface language and is remembered per browser.
 
+## Features
 
-By default the agent works in `/app/workspace` (Docker volume `aat-workspace`), file tools are limited to workspace and shell runs as an unprivileged `sandbox` user (see Security notes; all three restrictions can be changed in Settings → General).
+### Chat & UI
+- Real SSE streaming: token stream, tool chips, stop button; the answer starts at the top of the chat for easy reading
+- Attachments: images for vision models, text files injected into the message, binary files referenced by path
+- Workspace file manager in Memory and the right-hand Files panel: upload, delete, preview (images/text), attach, download
+- Voice input with RU/EN recognition; model picker in the composer with context window labels
+- Optional login: owner email + Resend key enable email OTP + PIN, rate limits, IP blocking, HttpOnly session cookies
+- Settings tabs: Providers, Models, General, Prompt, Tools, Guide, MCP, Tasks
 
-## Tools
+### Dialog context
+- Settings → General → Dialog context: how much history the model sees (0 = off, N messages, or full history without compression)
+- Source: all chats (shared history) or current chat only; old messages stay searchable via the `chat_history` tool
+- Settings → Prompt adds your own lines **on top of** the built-in system prompt (it never replaces it), so the JSON answer format and tool list keep working
+
+### MCP servers
+- Transports: **stdio** (command + args, e.g. `npx`) and **streamable HTTP** (URL + headers)
+- Quick presets: `playwright`, `filesystem`, `memory`, `sequential-thinking`, `everything`, `btc-observer`
+- Every MCP tool becomes a model tool named `mcp_<server>_<tool>` and is listed in the system prompt in its own block; switch off a single tool or the whole server
+- Keys from Environment/Headers go only to that MCP process and are masked in the UI (`data/mcp.json`, chmod 600)
+- With Shell isolation ON, stdio MCP servers run as the `sandbox` user (no access to `.env` and `data`)
+- **Model installs/removes MCP with confirmation**: ask in chat «connect an MCP server for files» or «install btc-observer» → the model calls `propose_mcp` and a confirmation card appears (Connect / Cancel). Nothing starts until you confirm. Setting `mcp_auto_install` (off by default) allows installing without confirmation; removal always asks first (`remove_mcp`)
+- **Playwright MCP** is preinstalled and enabled by default (headless Chromium in the container). Image results from any MCP tool are saved to `workspace/uploads` and rendered in the chat as images
+
+### Scheduled tasks (cron) + Telegram
+- Settings → Tasks → Telegram bot: create a bot in @BotFather, paste the token, set your chat ID (@userinfobot) and timezone (default `Europe/Minsk`), press **Send test**
+- Create a task: name, schedule (5-field cron: `minute hour day month weekday`), prompt for the agent, optional per-task chat ID, Telegram on/off, enabled
+  - `0 9 * * *` — every day 09:00
+  - `*/30 * * * *` — every 30 minutes
+  - `0 10 * * 1-5` — weekdays 10:00
+- Each run executes the prompt with the agent, saves the report in its own chat «⏰ name» and sends it to Telegram (Bot API `sendMessage`; outgoing only, the bot does not read incoming messages)
+- Buttons on every task card: Edit, Run now, Pause/Resume, Delete. Task list shows next run, last status and result
+- The agent can manage tasks itself via the `cronjob_manage` tool — just ask in chat: «every day at 9:00 send me a short BTC report to Telegram» (jobs are stored in `data/cron.json`, chmod 600)
+
+### Skills
+- Markdown files in `workspace/skills/*.md` with front matter `name` and `description`, followed by step-by-step instructions
+- The agent sees the list (`skills_list`), loads the full text (`skill_view`) when a task matches, and the names are included in the system prompt automatically (picked up on the next message, no restart)
+- Ask the agent in chat «save this as a skill …» and it writes the file itself, or create `workspace/skills/my-skill.md` in the Files panel
+
+### Security & access
+Three options in **Settings → General → Security & access**. Defaults: both protections ON, Full access OFF.
+
+- **Workspace only (ON)** — file tools (`read_file`, `write_file`, `list_dir`, `search_text`, `edit_file`, `glob`) work only inside the agent `workspace` folder; `/etc/passwd`, `../` or any file outside workspace returns an error. Turn it OFF to let the agent read and change files at any path available to the process.
+- **Shell isolation (ON)** — shell commands run as a separate unprivileged user `sandbox`: it can only see and write inside `workspace`, cannot read `.env`, the `data` folder (chats, API keys, login DB, MCP/cron configs) or environment variables with keys. Works in the Docker image and on Linux with a configured sandbox user. **Without Docker (plain run on Windows / macOS / Linux) this isolation is unavailable** — if the option is ON, shell returns an error; turn it OFF when running without Docker.
+- **Full access (OFF)** — removes both protections at once: the agent can read and change any files and shell runs as your normal user. In Docker that is the whole container (host files are not visible unless mounted as volumes). **Without Docker it is your whole machine within your user rights**: documents, photos, `.ssh`, browser profiles — everything. Enable it only if you trust the agent and need it to fix files outside the workspace.
+
+Recommended: with **Docker** keep the defaults; when running **locally without Docker** set Workspace only ON, Shell isolation OFF (or turn Full access ON if the agent must work across the whole machine). Do not expose an instance with these tools to untrusted users.
+
+- Login is **optional** and off by default: it turns on only when an owner email and a Resend API key are set (in `.env` or in Settings → General). With them you get email OTP + PIN login. On a free Resend account messages can be sent only to the address the account was registered with.
+- No telemetry. Outbound calls only to the model provider and the tools you enable (Exa, BTC observer, Telegram, MCP servers you add).
+
+## Tools (35 built-in)
 
 | Category | Tools |
 | --- | --- |
-| Web | `web_fetch`, `http_get`, `news_search`, `crypto_news`, `exa_search` |
-| Crypto | `btc_price`, `btc_report`, `btc_klines`, `btc_etf`, `btc_forecast` |
-| SEO | `semantic_core` (Google/Yandex suggest), `exa_search` |
-| Media | `generate_image` (SVG is written as code in chat and saved automatically) |
-| Local files | `read_file`, `write_file`, `list_dir`, `search_text`, `shell` |
-| Agent state | `remember`, `recall`, `forget`, `chat_history` |
-| Utility | `datetime`, `calculate`, `tunnel` (public SSH tunnel to a local port) |
+| Shell & files | `shell`, `read_file`, `write_file`, `edit_file`, `list_dir`, `search_text`, `glob` |
+| Web & search | `web_fetch`, `http_get`, `exa_search`, `news_search`, `crypto_news`, `semantic_core` |
+| Crypto (BTC Observer) | `btc_price`, `btc_report`, `btc_klines`, `btc_etf`, `btc_forecast` |
+| Media & art | `generate_image` (SVG is written as code in chat and saved automatically), `art_search` (Met Museum) |
+| Memory & history | `remember`, `recall`, `forget`, `chat_history` |
+| Git & tunnel | `git_status`, `git_diff`, `git_commit`, `ssh_tunnel` (public tunnel to a local port) |
+| Utility | `datetime`, `calculate` |
+| MCP, skills & cron | `propose_mcp`, `remove_mcp`, `skills_list`, `skill_view`, `cronjob_manage` |
 
-Tools that need credentials say so honestly instead of failing silently: `exa_search` requires
-`EXA_API_KEY`, image generation uses your provider, BTC tools talk to a public observer worker.
+Tools that need credentials say so honestly instead of failing silently: `exa_search` needs an Exa key
+(Settings → General or `.env`), image generation uses your provider, BTC tools talk to a public observer worker.
+
+MCP servers add more tools on top (Playwright MCP alone brings 25: `browser_navigate`, `browser_click`,
+`browser_snapshot`, `browser_take_screenshot`, `browser_evaluate`, `browser_console_messages`,
+`browser_network_requests`, `browser_tabs` and more).
 
 ## Quick start (Docker)
 
-The easiest way — one command, everything included (Python, SVG renderer, ImageMagick):
+The easiest way — one command, everything included (Python 3.12, Node.js 22, Chromium, SVG renderer, ImageMagick):
 
 ```bash
 git clone https://github.com/Matros777/ai-agent-terminal.git
@@ -75,11 +143,16 @@ irm https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.p
 
 After it starts, open the UI, click the **⚙ gear** in the top bar, and add any
 OpenAI-compatible provider: preset (ASI1, OpenRouter, Ollama, LM Studio, Groq, DeepSeek) or a
-custom base URL + key. Then fetch the model list, add models, and press **Use**.
+custom base URL + key. Then fetch the model list, add models, and press **Use**. The model picker
+shows each model's context window.
+
+Docker volumes: `aat-data` (settings, chats, keys, providers, MCP and cron configs), `aat-workspace`
+(agent working folder, uploads, skills, screenshots), `aat-generated` (generated media).
 
 ## Quick start (from source)
 
-Requirements: Python 3.10+, `librsvg2-bin` (for SVG → PNG preview), optionally ImageMagick.
+Requirements: Python 3.10+ (3.12 tested), `librsvg2-bin` (for SVG → PNG preview), optionally ImageMagick.
+Node.js 22 + Chromium are needed only for npx-based MCP servers such as Playwright.
 
 ```bash
 git clone https://github.com/Matros777/ai-agent-terminal.git
@@ -88,8 +161,10 @@ cp .env.example .env          # put your provider key into LLM_API_KEY
 python3 server.py             # http://localhost:8020
 ```
 
-Optional: `AUTH_EMAIL` + `RESEND_API_KEY` enable email OTP + PIN login. Without them the app is
-open on the local machine — fine for a desktop install, not for the public internet.
+There is also a terminal CLI: `python3 cli.py "task"` or `python3 cli.py` for an interactive chat.
+
+Without Docker, shell isolation is unavailable — set **Shell isolation OFF** in Settings → General
+(see Security notes). Optional: `AUTH_EMAIL` + `RESEND_API_KEY` enable email OTP + PIN login.
 
 ## Providers
 
@@ -109,7 +184,10 @@ LLM_BASE_URL=http://127.0.0.1:11434/v1
 LLM_MODEL=qwen2.5:7b
 ```
 
-Models without native tool calling still work — the agent falls back to prompt-based tool calls.
+Custom providers (OpenRouter, Groq, DeepSeek, vLLM, any gateway) can be added in
+**Settings → Providers** without editing files: name, base URL, API key, then fetch models and add
+the ones you need. Models without native tool calling still work — the agent falls back to
+prompt-based tool calls.
 
 ## Configuration
 
@@ -124,54 +202,46 @@ See [`.env.example`](.env.example). Every key is optional except your provider k
 | `BTC_API_BASE` | BTC observer API |
 | `AUTH_EMAIL`, `RESEND_API_KEY`, `AUTH_FROM`, `SITE_URL` | Email OTP + PIN login |
 
-## Security notes
+Most settings are also editable in the UI: providers and models, tool toggles, prompt additions,
+dialog context, security toggles, MCP servers, Telegram bot token / chat ID / timezone, and server
+restart. Runtime data lives in `data/` (settings, chats, providers, MCP, cron, login DB) and
+`workspace/` (agent files, uploads, skills).
 
-Three options in **Settings → General → Security & access**. Defaults: both protections ON,
-Full access OFF.
+## Troubleshooting
 
-- **Workspace only (ON)** — file tools (`read_file`, `write_file`, `list_dir`, `search_text`,
-  `edit_file`, `glob`) work only inside the agent `workspace` folder; `/etc/passwd`, `../` or any
-  file outside workspace returns an error. Turn it OFF to let the agent read and change files at
-  any path available to the process.
-- **Shell isolation (ON)** — shell commands run as a separate unprivileged user `sandbox`: it can
-  only see and write inside `workspace`, cannot read `.env`, the `data` folder (chats, API keys,
-  login DB) or environment variables with keys. Works in the Docker image and on Linux with a
-  configured sandbox user. **Without Docker (plain run on Windows / macOS / Linux) this isolation
-  is unavailable** — if the option is ON, shell returns an error; turn it OFF when running
-  without Docker.
-- **Full access (OFF)** — removes both protections at once: the agent can read and change any
-  files and shell runs as your normal user. In Docker that is the whole container (host files are
-  not visible unless mounted as volumes). **Without Docker it is your whole machine within your
-  user rights**: documents, photos, `.ssh`, browser profiles — everything. Enable it only if you
-  trust the agent and need it to fix files outside the workspace.
-
-Recommended: with **Docker** keep the defaults; when running **locally without Docker** set
-Workspace only ON, Shell isolation OFF (or turn Full access ON if the agent must work across the
-whole machine). Do not expose an instance with these tools to untrusted users.
-- Login is **optional** and off by default: it turns on only when an owner email and a Resend
-  API key are set (in `.env` or in Settings → General). Without them the app opens directly —
-  fine on localhost or a trusted network, not on the public internet. With them you get email
-  OTP + PIN, rate limits, IP blocking and HttpOnly session cookies. On a free Resend account
-  messages can be sent only to the address the account was registered with.
-- Settings → Prompt adds your own lines ON TOP of the built-in system prompt (it never replaces
-  it); the JSON answer format and the tool list are added automatically, so the agent keeps working.
-- No telemetry. No outbound calls except the provider and the tools you enable.
+- **HTTP 429 / "Provider is overloaded"** — the provider rate-limited the request. Wait a minute,
+  retry, or pick another model in the selector (free OpenRouter models are often rate-limited upstream).
+- **Nothing in the model list** — add a provider in Settings → Providers (base URL + key), fetch models,
+  add the models you want and press **Use**.
+- **Playwright MCP** — first call can take a few seconds while `npx` fetches the package; Chromium is
+  already installed in the Docker image. In the task prompt just name a site you want to open.
+- **Voice input** — requires HTTPS (or localhost) and a browser with Web Speech API (Chrome/Edge/Android
+  Chrome/Safari); Firefox does not support it.
+- **Telegram reports** — create a bot in @BotFather, send `/start` to the bot, get your chat ID from
+  @userinfobot, then paste the token and chat ID in Settings → Tasks and press **Send test**.
+  Outgoing reports only; incoming commands are not handled.
 
 ## Project structure
 
 ```
 agent.py        agent loop, prompt, provider routing, retries and fallback
-real_tools.py   tool registry and implementations
-providers.py    user providers and models (Settings → Providers)
-server.py       HTTP server, API, static UI, auth guard
+real_tools.py   tool registry and implementations (incl. skills helpers)
+mcp_client.py   MCP client: stdio + streamable HTTP, presets, registry cache
+cronjobs.py     cron scheduler + Telegram reporting
+providers.py    user providers and models, context window cache
+settings.py     user settings (data/settings.json)
+server.py       HTTP server, API, SSE streaming, static UI, auth guard
 auth.py         OTP + PIN login, sessions, rate limits
 chats.py        SQLite chat history with FTS search
+files.py        workspace file manager helpers
 planner.py      offline planner fallback
-index.html      UI
+domino.py       built-in domino game endpoint
+cli.py          terminal CLI
+index.html      UI (chat, settings, cron, MCP, files)
 login.html      login screen
 css/            styles
 assets/         icons and preview images
-Dockerfile      container image
+Dockerfile      container image (Python 3.12 + Node 22 + Chromium)
 docker-compose.yml
 install.sh / install.ps1
 ```
@@ -180,11 +250,25 @@ install.sh / install.ps1
 
 - [x] Docker image and `docker compose up` install
 - [x] Installer scripts (`install.sh`, `install.ps1`)
-- [x] Multi-provider picker with model discovery (Settings)
-- [x] English/Russian UI localization
+- [x] Multi-provider picker with model discovery and context window labels
+- [x] English/Russian UI localization, PWA, voice input
 - [x] Real SSE streaming (token stream, tool steps, stop button)
-- [ ] Provider capability flags (`tools`, `vision`, `json`) and per-model profiles
-- [ ] Tool catalog with live self-check status
+- [x] MCP servers: stdio + HTTP, presets, per-tool toggles, in-chat install/remove confirmation cards
+- [x] Playwright MCP preinstalled (headless Chromium) with screenshot images in chat
+- [x] Skills (`workspace/skills/`, `skills_list` / `skill_view`)
+- [x] Scheduled tasks (cron) + Telegram reports (`cronjob_manage`, Tasks tab)
+- [x] Dialog context settings and prompt additions on top of the built-in prompt
+- [x] Security modes: workspace only, shell isolation, full access
+- [ ] Subagent delegation (parallel agents)
+- [ ] Two-way Telegram bot (commands from chat)
+- [ ] Skill and task template gallery
+- [ ] Agent wallet / x402 payments (planned)
+
+## Contributing
+
+Issues and pull requests are welcome. Ideas that are easy to contribute: new MCP presets, RU/EN
+translation fixes, skill recipes (`workspace/skills/*.md`), docs improvements, bug reports with logs.
+Please do not open issues with real API keys or personal data.
 
 ## Русская версия
 
