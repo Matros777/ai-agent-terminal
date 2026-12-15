@@ -976,6 +976,11 @@ let activeStreamMsg = null;
 chat.addEventListener('wheel', ()=>{ if(activeStreamMsg) streamFollow = false; }, {passive:true});
 chat.addEventListener('touchmove', ()=>{ if(activeStreamMsg) streamFollow = false; }, {passive:true});
 
+// SSE-ответ: держим НАЧАЛО ответа агента у верха чата, пока пользователь не прокрутил сам
+let answerFollow = true;
+chat.addEventListener('wheel', ()=>{ if(busy) answerFollow = false; }, {passive:true});
+chat.addEventListener('touchmove', ()=>{ if(busy) answerFollow = false; }, {passive:true});
+
 function streamText(msg,el,markdown,done){
   return new Promise(resolve=>{
     let i=0;
@@ -1164,6 +1169,13 @@ async function submit(){
  currentController = new AbortController();
  const ctrl = currentController;
  let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false;
+ answerFollow = true;
+
+ function alignAnswerTop(){
+   if(!botMsg) return;
+   const top = botMsg.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
+   chat.scrollTop = Math.max(0, top - 4);
+ }
 
  function ensureBot(){
    if(botMsg) return;
@@ -1182,7 +1194,7 @@ async function submit(){
      rafOn = false;
      if(!answerEl || paintDone) return;
      answerEl.innerHTML = renderMarkdown(rafText) + '<span class="stream-caret"></span>';
-     chat.scrollTop = chat.scrollHeight;
+     if(answerFollow) alignAnswerTop();
    });
  }
  function finalRender(text){
@@ -1223,7 +1235,7 @@ async function submit(){
         if(answerEl) answerEl.innerHTML = '';
         if(flowEl && ev.step) flowEl.appendChild(toolChip(ev.step));
         stepCount++;
-        chat.scrollTop = chat.scrollHeight;
+        if(answerFollow) alignAnswerTop();
       } else if(ev.type === 'mcp_propose'){
         ensureBot();
         try { addMcpProposalCard(ev.proposal, flowEl); } catch(e){}
@@ -1249,8 +1261,7 @@ async function submit(){
   if(botMsg){
     finalRender(finalText || (gotFinal ? '' : ''));
     msgCount++;
-    const top = botMsg.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
-    if(finalText && finalText.length < 400) chat.scrollTop = top - 4;
+    if(answerFollow) alignAnswerTop();
   }
   loadChats();
  }catch(e){
