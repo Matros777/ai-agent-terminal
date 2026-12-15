@@ -1467,6 +1467,16 @@ def tool_mcp_propose(args: dict) -> str:
         return f"ОШИБКА mcp_propose: {e}"
 
 
+def tool_remove_mcp(args: dict) -> str:
+    """Предложить удалить MCP-сервер (подтверждение карточкой в чате)."""
+    try:
+        import mcp_client
+        res = mcp_client.propose_remove_mcp(args or {})
+        return res.get("text") or "ОШИБКА remove_mcp"
+    except Exception as e:
+        return f"ОШИБКА remove_mcp: {e}"
+
+
 def _git(args_list, cwd=None):
     try:
         res = subprocess.run(["git", *args_list], cwd=str(cwd or WORKSPACE_DIR),
@@ -1687,6 +1697,13 @@ TOOLS: dict[str, dict[str, Any]] = {
                  '"name": "имя сервера", "transport": "stdio|http", "command": "npx или python3 (для stdio)", '
                  '"args": ["аргументы"], "url": "https://... (для http)", "env": {"KEY": "VAL"}, '
                  '"headers": {"Name": "value"}, "reason": "зачем подключаем (покажется пользователю)"}'),
+    },
+    "remove_mcp": {
+        "fn": tool_remove_mcp,
+        "description": ("Предложить удалить подключённый MCP-сервер по имени или id. Сам НЕ удаляет: в чате появится "
+                        "карточка подтверждения «Удалить MCP-сервер?» с кнопками Удалить/Отмена. Используй, когда "
+                        "пользователь просит удалить/убрать/отключить MCP-сервер."),
+        "args": '{"name": "имя или id MCP-сервера (напр. memory)", "reason": "зачем удаляем (необязательно)"}',
     },
 }
 

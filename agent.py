@@ -793,7 +793,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         steps.append({"tool": tool, "args": args, "result": result})
         if emit is not None:
             emit({"type": "step", "step": {"tool": tool, "args": args, "result": result}})
-        if tool == "propose_mcp":
+        if tool in ("propose_mcp", "remove_mcp"):
             try:
                 _prop = mcp_client.take_unannounced_proposal()
             except Exception:

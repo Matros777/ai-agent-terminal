@@ -675,9 +675,11 @@ def _prune_pending():
 
 def proposal_public(p: dict) -> dict:
     s = p.get("config") or {}
-    return {
+    action = p.get("action") or "install"
+    out = {
         "id": p.get("id"),
-        "name": s.get("name") or "",
+        "action": action,
+        "name": s.get("name") or p.get("name") or "",
         "transport": s.get("transport") or "stdio",
         "command": s.get("command") or "",
         "args": list(s.get("args") or []),
@@ -687,6 +689,58 @@ def proposal_public(p: dict) -> dict:
         "reason": p.get("reason") or "",
         "update": bool(p.get("update")),
     }
+    if action == "remove":
+        out["server_id"] = p.get("server_id") or ""
+        out["tool_count"] = int(p.get("tool_count") or 0)
+    return out
+
+
+def _find_server(name_or_id: str):
+    key = (name_or_id or "").strip().lower()
+    if not key:
+        return None
+    for s in _load_raw().get("servers", []):
+        if str(s.get("id") or "").lower() == key or str(s.get("name") or "").lower() == key or _slug(s.get("name") or "") == key:
+            return s
+    return None
+
+
+def propose_remove_mcp(args: dict) -> dict:
+    """Модель предлагает удалить MCP-сервер. Удаление — только после подтверждения в чате (всегда)."""
+    data = dict(args or {})
+    key = str(data.get("name") or data.get("id") or data.get("server") or "").strip()
+    if not key:
+        return {"text": "ОШИБКА: укажи name или id MCP-сервера для удаления", "proposal": None}
+    srv = _find_server(key)
+    if not srv:
+        servers = _load_raw().get("servers", [])
+        if not servers:
+            return {"text": "ОШИБКА: MCP-серверы не подключены — удалять нечего.", "proposal": None}
+        avail = ", ".join(f"{s.get('name') or s.get('id')} (id: {s.get('id')})" for s in servers)
+        return {"text": f"ОШИБКА: MCP-сервер «{key}» не найден. Подключённые серверы: {avail}.", "proposal": None}
+    sid = srv.get("id") or ""
+    reg = get_registry()
+    tools = [t.get("name") for t in (reg.get("tools") or []) if t.get("server") == sid]
+    _prune_pending()
+    pid = uuid.uuid4().hex[:10]
+    p = {
+        "id": pid,
+        "action": "remove",
+        "server_id": sid,
+        "name": srv.get("name") or sid,
+        "tool_count": len(tools),
+        "config": {"name": srv.get("name") or sid, "transport": srv.get("transport") or "stdio", "id": sid},
+        "reason": str(data.get("reason") or "")[:300],
+        "created": time.time(),
+        "status": "pending",
+        "announced": False,
+    }
+    with _pending_lock:
+        _pending[pid] = p
+    text = (f"ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ: в чат отправлена карточка удаления MCP-сервера «{p['name']}» "
+            f"(инструментов: {len(tools)}). Сервер ещё НЕ удалён и его инструменты пока доступны. "
+            "НЕ говори, что сервер уже удалён — попроси пользователя нажать «Удалить» в карточке в чате.")
+    return {"text": text, "proposal": proposal_public(p)}
 
 
 def propose_mcp(args: dict) -> dict:
@@ -735,7 +789,7 @@ def propose_mcp(args: dict) -> dict:
                 "proposal": None, "installed": True, "id": cfg["id"]}
     _prune_pending()
     pid = uuid.uuid4().hex[:10]
-    p = {"id": pid, "config": cfg, "reason": str(data.get("reason") or "")[:300],
+    p = {"id": pid, "action": "install", "config": cfg, "reason": str(data.get("reason") or "")[:300],
          "update": bool(existing), "created": time.time(), "status": "pending", "announced": False}
     with _pending_lock:
         _pending[pid] = p
@@ -765,14 +819,20 @@ def confirm_proposal(pid: str, accept: bool) -> dict:
             return {"ok": False, "error": "заявка уже обработана"}
         p["status"] = "accepted" if accept else "rejected"
     if not accept:
-        return {"ok": True, "accepted": False, "name": p["config"].get("name")}
+        return {"ok": True, "accepted": False, "action": p.get("action") or "install", "name": p["config"].get("name")}
+    if (p.get("action") or "install") == "remove":
+        sid = p.get("server_id") or p["config"].get("id") or ""
+        res = delete_server(sid)
+        if not res.get("ok"):
+            return {"ok": False, "error": res.get("error") or "ошибка удаления"}
+        return {"ok": True, "accepted": True, "action": "remove", "id": sid, "name": p.get("name") or sid, "tools": []}
     res = save_server(p["config"])
     if not res.get("ok"):
         return {"ok": False, "error": res.get("error") or "ошибка сохранения"}
     reg = get_registry()
     tools = [{"name": t.get("name"), "description": t.get("description") or ""}
              for t in (reg.get("tools") or []) if t.get("server") == res.get("id")]
-    return {"ok": True, "accepted": True, "id": res.get("id"), "name": p["config"].get("name"), "tools": tools}
+    return {"ok": True, "accepted": True, "action": "install", "id": res.get("id"), "name": p["config"].get("name"), "tools": tools}
 
 
 def presets() -> list:
