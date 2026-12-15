@@ -155,8 +155,6 @@ whole machine). Do not expose an instance with these tools to untrusted users.
   messages can be sent only to the address the account was registered with.
 - Settings → Prompt adds your own lines ON TOP of the built-in system prompt (it never replaces
   it); the JSON answer format and the tool list are added automatically, so the agent keeps working.
-- The built-in prompt starts with the hierarchy: the user is БОСС 👑, the agent is Агент 🤖, and the
-  agent always addresses the user as «Босс 👑».
 - No telemetry. No outbound calls except the provider and the tools you enable.
 
 ## Project structure
