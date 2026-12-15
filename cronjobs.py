@@ -4,7 +4,7 @@ cronjobs.py — планировщик задач (cron) для агента + �
 
 Хранение: data/cron.json (chmod 600)
 Расписание: классический cron из 5 полей: минута час день месяц день_недели
-  (например "0 9 * * *" — каждый день в 09:00 в часовом поясе из настроек cron_tz).
+  (например "0 9 * * *" — каждый день в 09:00 в часовом поясе из настроек cron_tz; пусто — системный пояс).
 Каждая задача: name, schedule, prompt, telegram(bool), chat_id(override), enabled.
 Отчёт: сохраняется в отдельный чат "⏰ <name>" и (если задано) отправляется в Telegram.
 """
@@ -36,14 +36,20 @@ MON_NAMES = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
 # Часовой пояс
 # ----------------------------------------------------------------------------
 def _tz():
+    name = ""
     try:
         import settings
-        name = (settings.load().get("cron_tz") or "Europe/Minsk").strip()
+        name = settings.effective_cron_tz()
     except Exception:
-        name = "Europe/Minsk"
+        name = ""
     try:
         from zoneinfo import ZoneInfo
-        return ZoneInfo(name)
+        if name:
+            return ZoneInfo(name)
+    except Exception:
+        pass
+    try:
+        return datetime.now().astimezone().tzinfo or timezone.utc
     except Exception:
         return timezone.utc
 
@@ -212,6 +218,23 @@ def list_jobs() -> list:
         if changed:
             _save(obj)
         return [_public(j) for j in obj["jobs"]]
+
+
+def recalc() -> int:
+    """Пересчитать next_run включённых задач (например, после смены часового пояса)."""
+    n = 0
+    with _LOCK:
+        obj = _load()
+        for j in obj["jobs"]:
+            if j.get("enabled", True):
+                try:
+                    j["next_run"] = _next_ts(j.get("schedule") or "")
+                except Exception:
+                    j["next_run"] = 0
+                n += 1
+        if n:
+            _save(obj)
+    return n
 
 
 def get_job(job_id: str):

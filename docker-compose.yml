@@ -7,7 +7,12 @@ services:
       - "8020:8020"
     env_file:
       - .env
+    # Часовой пояс: TZ из .env (если задан) + системный /etc/localtime хоста (Linux).
+    # Пусто в Настройках → Задачи «Часовой пояс» = системное время контейнера.
+    environment:
+      - TZ=${TZ:-}
     volumes:
+      - /etc/localtime:/etc/localtime:ro
       - aat-data:/app/data
       - aat-generated:/app/generated
       - aat-workspace:/app/workspace

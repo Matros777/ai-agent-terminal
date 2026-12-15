@@ -429,7 +429,7 @@ const I18N = {
     "cron.name": "Name",
     "cron.namePh": "e.g. Morning BTC report",
     "cron.schedule": "Schedule (cron)",
-    "cron.scheduleHint": "5 fields: minute hour day month weekday. Examples: 0 9 * * * — every day 09:00 · */30 * * * * — every 30 minutes · 0 10 * * 1-5 — weekdays 10:00 · 0 9 1 * * — 1st day of month. Time is in the timezone above (default Europe/Minsk).",
+    "cron.scheduleHint": "5 fields: minute hour day month weekday. Examples: 0 9 * * * — every day 09:00 · */30 * * * * — every 30 minutes · 0 10 * * 1-5 — weekdays 10:00 · 0 9 1 * * — 1st day of month. Time is in the timezone above (empty field = system time zone).",
     "cron.prompt": "Task prompt for the agent",
     "cron.promptPh": "e.g. Get BTC price, full report and ETF flows, write a short morning summary",
     "cron.chatId": "Chat ID for this task (optional)",
@@ -462,7 +462,7 @@ const I18N = {
     "guide.s13t": "13. Skills — reusable instructions for the agent",
     "guide.s13b": "Skills are markdown files in <b>workspace/skills/</b>. The agent sees the list (skills_list) and loads the full text (skill_view) when a task matches — like a recipe book: deploy steps, SEO workflow, site layout rules, x402 payment notes. Format: front matter with name and description, then the instructions. You can ask the agent in chat «сохрани это как скилл …» and it writes the file itself, or create <b>workspace/skills/my-skill.md</b> in the Files panel. Skills are listed in the system prompt and updated on the next message (no restart needed).",
     "guide.s14t": "14. Scheduled tasks (cron) and Telegram reports",
-    "guide.s14b": "Settings → Tasks. Put your Telegram <b>bot token</b> (from @BotFather), default <b>chat ID</b> and timezone (default Europe/Minsk), press Save and Send test. Then create a task: name, cron schedule (5 fields: minute hour day month weekday, e.g. <b>0 9 * * *</b> = every day 09:00), the prompt for the agent, whether to send the report to Telegram and an optional per-task chat ID. The agent can create tasks itself: just ask in chat «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — it calls the cronjob_manage tool. Every run saves the report in its own chat «⏰ name» (visible in the chat list) and sends it to Telegram. Buttons Run now / Pause / Edit / Delete are on each task card. Telegram is used for outgoing reports only (sendMessage); the bot does not receive commands.",
+    "guide.s14b": "Settings → Tasks. Put your Telegram <b>bot token</b> (from @BotFather), default <b>chat ID</b> and timezone (empty = system time zone), press Save and Send test. Then create a task: name, cron schedule (5 fields: minute hour day month weekday, e.g. <b>0 9 * * *</b> = every day 09:00), the prompt for the agent, whether to send the report to Telegram and an optional per-task chat ID. The agent can create tasks itself: just ask in chat «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — it calls the cronjob_manage tool. Every run saves the report in its own chat «⏰ name» (visible in the chat list) and sends it to Telegram. Buttons Run now / Pause / Edit / Delete are on each task card. Telegram is used for outgoing reports only (sendMessage); the bot does not receive commands.",
     "settings.promptField": "System prompt (addition to built-in)",
     "settings.promptPh": "Your additions to the built-in prompt — leave empty if not needed",
     "settings.promptHint": "Your text is ADDED ON TOP of the built-in system prompt (it does not replace it): built-in rules, JSON format, tool list and MCP block stay in place. Put your lines here, e.g. about how to address you.",
@@ -719,7 +719,7 @@ const I18N = {
     "cron.name": "Название",
     "cron.namePh": "например: Утренний BTC-отчёт",
     "cron.schedule": "Расписание (cron)",
-    "cron.scheduleHint": "5 полей: минута час день месяц день_недели. Примеры: 0 9 * * * — каждый день 09:00 · */30 * * * * — каждые 30 минут · 0 10 * * 1-5 — по будням 10:00 · 0 9 1 * * — 1-е число месяца. Время — в часовом поясе выше (по умолчанию Europe/Minsk).",
+    "cron.scheduleHint": "5 полей: минута час день месяц день_недели. Примеры: 0 9 * * * — каждый день 09:00 · */30 * * * * — каждые 30 минут · 0 10 * * 1-5 — по будням 10:00 · 0 9 1 * * — 1-е число месяца. Время — в часовом поясе выше (пустое поле — системный часовой пояс).",
     "cron.prompt": "Задание агенту (prompt)",
     "cron.promptPh": "например: Собери курс BTC, полный отчёт и ETF-потоки, дай короткую утреннюю сводку",
     "cron.chatId": "Chat ID для этой задачи (необязательно)",
@@ -752,7 +752,7 @@ const I18N = {
     "guide.s13t": "13. Скиллы — многоразовые инструкции для агента",
     "guide.s13b": "Скиллы — это markdown-файлы в <b>workspace/skills/</b>. Агент видит их список (skills_list) и подгружает полный текст (skill_view), когда задача подходит — как книга рецептов: шаги деплоя, SEO-процедура, правила вёрстки сайта, заметки по x402. Формат: front matter с name и description, затем инструкция. Можно просто попросить в чате «сохрани это как скилл …» — агент сам запишет файл, или создать <b>workspace/skills/my-skill.md</b> в панели Файлы. Скиллы показываются в системном промпте и подхватываются со следующего сообщения (перезапуск не нужен).",
     "guide.s14t": "14. Задачи по расписанию (cron) и отчёты в Telegram",
-    "guide.s14b": "Настройки → Задачи. Впиши <b>токен Telegram-бота</b> (от @BotFather), <b>chat ID</b> по умолчанию и часовой пояс (по умолчанию Europe/Minsk), нажми «Сохранить» и «Отправить тест». Потом создай задачу: название, расписание cron (5 полей: минута час день месяц день_недели, например <b>0 9 * * *</b> = каждый день 09:00), текст задания агенту, отправлять ли отчёт в Telegram и при желании свой chat ID для этой задачи. Агент может создавать задачи сам: просто попроси в чате «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — он вызовет инструмент cronjob_manage. Каждый запуск сохраняет отчёт в отдельный чат «⏰ название» (видно в списке чатов) и отправляет его в Telegram. На карточке задачи кнопки «Запустить» / «Пауза» / «Изменить» / «Удалить». Telegram используется только для исходящих отчётов (sendMessage), входящие команды бот не принимает.",
+    "guide.s14b": "Настройки → Задачи. Впиши <b>токен Telegram-бота</b> (от @BotFather), <b>chat ID</b> по умолчанию и часовой пояс (пусто = системный часовой пояс), нажми «Сохранить» и «Отправить тест». Потом создай задачу: название, расписание cron (5 полей: минута час день месяц день_недели, например <b>0 9 * * *</b> = каждый день 09:00), текст задания агенту, отправлять ли отчёт в Telegram и при желании свой chat ID для этой задачи. Агент может создавать задачи сам: просто попроси в чате «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — он вызовет инструмент cronjob_manage. Каждый запуск сохраняет отчёт в отдельный чат «⏰ название» (видно в списке чатов) и отправляет его в Telegram. На карточке задачи кнопки «Запустить» / «Пауза» / «Изменить» / «Удалить». Telegram используется только для исходящих отчётов (sendMessage), входящие команды бот не принимает.",
     "settings.promptField": "Системный промпт (дополнение к встроенному)",
     "settings.promptPh": "Твои дополнения к встроенному промпту — оставь пустым, если не нужно",
     "settings.promptHint": "Твой текст ДОБАВЛЯЕТСЯ ПОВЕРХ встроенного системного промпта (не заменяет его): встроенные правила, JSON-формат, список инструментов и MCP остаются. Пиши сюда свои строки, например как к тебе обращаться.",
@@ -3300,7 +3300,7 @@ async function renderCron(){
   const body = document.getElementById('setBody');
   if(!body) return;
   body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
-  let data = {jobs: [], tz: 'Europe/Minsk', telegram_chat_id: ''};
+  let data = {jobs: [], tz: '', tz_effective: '', telegram_chat_id: ''};
   let cfg = {};
   try { data = await (await fetch('/api/cron')).json(); } catch(e){}
   try { cfg = await (await fetch('/api/settings')).json(); } catch(e){}
@@ -3309,7 +3309,7 @@ async function renderCron(){
   h += '<div class="set-sub">' + t('cron.tgTitle') + '</div>';
   h += '<div class="set-row"><label>' + t('cron.tgToken') + '</label><input id="crTgToken" type="password" placeholder="123456:ABC..." value="' + cronEsc(cfg.telegram_bot_token || '') + '"></div>';
   h += '<div class="set-grid"><div class="set-row"><label>' + t('cron.tgChat') + '</label><input id="crTgChat" placeholder="123456789" value="' + cronEsc(cfg.telegram_chat_id || '') + '"></div>';
-  h += '<div class="set-row"><label>' + t('cron.tz') + '</label><input id="crTz" value="' + cronEsc(data.tz || cfg.cron_tz || 'Europe/Minsk') + '"></div></div>';
+  h += '<div class="set-row"><label>' + t('cron.tz') + '</label><input id="crTz" placeholder="' + cronEsc(data.tz_effective || 'system') + '" value="' + cronEsc(data.tz || cfg.cron_tz || '') + '"></div></div>';
   h += '<div class="set-hint">' + t('cron.tgHint') + '</div>';
   h += '<div class="set-actions"><button class="set-btn primary" onclick="cronSaveTelegram()">' + t('settings.save') + '</button><button class="set-btn" onclick="cronTestTelegram()">' + t('cron.tgTest') + '</button></div>';
   h += '<div class="set-sub">' + t('cron.jobTitle') + '</div>';
@@ -3332,7 +3332,7 @@ async function cronSaveTelegram(){
   const payload = {
     telegram_bot_token: ((document.getElementById('crTgToken') || {}).value || '').trim(),
     telegram_chat_id: ((document.getElementById('crTgChat') || {}).value || '').trim(),
-    cron_tz: ((document.getElementById('crTz') || {}).value || 'Europe/Minsk').trim()
+    cron_tz: ((document.getElementById('crTz') || {}).value || '').trim()
   };
   setStatus(t('settings.saving'));
   try{
@@ -3346,7 +3346,7 @@ async function cronTestTelegram(){
     const payload = {
       telegram_bot_token: ((document.getElementById('crTgToken') || {}).value || '').trim(),
       telegram_chat_id: ((document.getElementById('crTgChat') || {}).value || '').trim(),
-      cron_tz: ((document.getElementById('crTz') || {}).value || 'Europe/Minsk').trim()
+      cron_tz: ((document.getElementById('crTz') || {}).value || '').trim()
     };
     await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
     setStatus(t('settings.saving'));

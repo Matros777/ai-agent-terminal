@@ -2,6 +2,7 @@
 """settings.py — пользовательские настройки агента (data/settings.json)."""
 import json
 import os
+import re
 from pathlib import Path
 
 BASE = Path(__file__).parent.resolve()
@@ -32,8 +33,102 @@ DEFAULTS = {
     "image_model": "",
     "telegram_bot_token": "",
     "telegram_chat_id": "",
-    "cron_tz": "Europe/Minsk",
+    "cron_tz": "",   # пусто = системный часовой пояс машины/контейнера (auto)
 }
+
+
+def _valid_tz(name: str) -> bool:
+    try:
+        from zoneinfo import ZoneInfo
+        ZoneInfo(name)
+        return True
+    except Exception:
+        return False
+
+
+def _tz_from_localtime() -> str:
+    """Имя зоны из /etc/localtime (симлинк или файл — поиск совпадения в /usr/share/zoneinfo)."""
+    try:
+        p = Path("/etc/localtime")
+        if not p.exists():
+            return ""
+        if p.is_symlink():
+            m = re.search(r"zoneinfo/(.+)$", os.path.realpath(str(p)))
+            if m:
+                return m.group(1)
+        if not p.is_file():
+            return ""
+        data = p.read_bytes()
+        root = Path("/usr/share/zoneinfo")
+        if not root.is_dir():
+            return ""
+        for f in sorted(root.rglob("*")):
+            if not f.is_file() or f.is_symlink():
+                continue
+            rel = f.relative_to(root).as_posix()
+            if rel.startswith(("posix/", "right/")) or rel in ("posixrules", "localtime", "Factory"):
+                continue
+            try:
+                if f.stat().st_size == len(data) and f.read_bytes() == data:
+                    return rel
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return ""
+
+
+_SYS_TZ_CACHE = {}
+
+
+def system_tz_name() -> str:
+    """Системный часовой пояс (IANA): TZ → /etc/timezone → /etc/localtime → UTC (с кэшем)."""
+    env = (os.environ.get("TZ") or "").strip().lstrip(":")
+    try:
+        t = Path("/etc/timezone").read_text(encoding="utf-8").strip()
+    except Exception:
+        t = ""
+    try:
+        lp = Path("/etc/localtime")
+        lst = lp.stat()
+        loc_sig = (str(lp.resolve()), lst.st_size, lst.st_mtime_ns)
+    except Exception:
+        loc_sig = ("", 0, 0)
+    key = (env, t, loc_sig)
+    if key in _SYS_TZ_CACHE:
+        return _SYS_TZ_CACHE[key]
+    cands = []
+    if env:
+        cands.append(env)
+    if t:
+        cands.append(t)
+    loc = _tz_from_localtime()
+    if loc:
+        cands.append(loc)
+    out = "UTC"
+    for c in cands:
+        if c and _valid_tz(c):
+            if c in ("Etc/UTC", "Etc/GMT", "GMT", "GMT0", "Etc/Universal", "Universal", "Zulu", "Etc/Zulu"):
+                out = "UTC"
+            else:
+                out = c
+            break
+    _SYS_TZ_CACHE.clear()
+    _SYS_TZ_CACHE[key] = out
+    return out
+
+
+def effective_cron_tz(cfg: dict = None) -> str:
+    """Действующая зона расписания cron: из настроек; пусто/local/auto = системный пояс."""
+    if cfg is None:
+        try:
+            cfg = load()
+        except Exception:
+            cfg = {}
+    name = str((cfg or {}).get("cron_tz") or "").strip()
+    if not name or name.lower() in ("auto", "local", "system"):
+        return system_tz_name()
+    return name if _valid_tz(name) else system_tz_name()
 
 
 def load() -> dict:
@@ -111,13 +206,13 @@ def save(patch: dict) -> dict:
     if "telegram_chat_id" in patch:
         cur["telegram_chat_id"] = str(patch.get("telegram_chat_id") or "").strip()[:100]
     if "cron_tz" in patch:
-        tz = str(patch.get("cron_tz") or "").strip()[:64] or "Europe/Minsk"
-        try:
-            from zoneinfo import ZoneInfo
-            ZoneInfo(tz)
+        tz = str(patch.get("cron_tz") or "").strip()[:64]
+        if not tz or tz.lower() in ("auto", "local", "system"):
+            cur["cron_tz"] = ""
+        elif _valid_tz(tz):
             cur["cron_tz"] = tz
-        except Exception:
-            cur["cron_tz"] = "Europe/Minsk"
+        else:
+            cur["cron_tz"] = ""
     if "tools_disabled" in patch and isinstance(patch["tools_disabled"], list):
         cur["tools_disabled"] = [str(x) for x in patch["tools_disabled"]][:200]
     tmp = PATH.with_suffix(".tmp")

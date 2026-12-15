@@ -70,7 +70,7 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 - **Playwright MCP** is preinstalled and enabled by default (headless Chromium in the container). Image results from any MCP tool are saved to `workspace/uploads` and rendered in the chat as images
 
 ### Scheduled tasks (cron) + Telegram
-- Settings → Tasks → Telegram bot: create a bot in @BotFather, paste the token, set your chat ID (@userinfobot) and timezone (default `Europe/Minsk`), press **Send test**
+- Settings → Tasks → Telegram bot: create a bot in @BotFather, paste the token, set your chat ID (@userinfobot) and timezone (empty = system time zone), press **Send test**
 - Create a task: name, schedule (5-field cron: `minute hour day month weekday`), prompt for the agent, optional per-task chat ID, Telegram on/off, enabled
   - `0 9 * * *` — every day 09:00
   - `*/30 * * * *` — every 30 minutes

@@ -12,7 +12,7 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        librsvg2-bin imagemagick ca-certificates git openssh-client curl jq sudo \
+        librsvg2-bin imagemagick ca-certificates tzdata git openssh-client curl jq sudo \
         chromium fonts-dejavu-core ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir pydub SpeechRecognition \

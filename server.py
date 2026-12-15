@@ -482,7 +482,13 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json_cookie({"ok": True}, clear=True)
 
         if self.path == "/api/settings":
-            _s_res = settings.save(self._body())
+            _patch = self._body()
+            _s_res = settings.save(_patch)
+            if isinstance(_patch, dict) and "cron_tz" in _patch:
+                try:
+                    cronjobs.recalc()
+                except Exception:
+                    pass
             try:
                 telegram_bot.on_settings_saved()
             except Exception:
@@ -821,7 +827,8 @@ class Handler(SimpleHTTPRequestHandler):
         if _path == "/api/cron":
             cfg = settings.load()
             return self._json({"ok": True, "jobs": cronjobs.list_jobs(),
-                               "tz": cfg.get("cron_tz") or "Europe/Minsk",
+                               "tz": cfg.get("cron_tz") or "",
+                               "tz_effective": settings.effective_cron_tz(cfg),
                                "telegram_token_set": bool((cfg.get("telegram_bot_token") or "").strip()),
                                "telegram_chat_id": cfg.get("telegram_chat_id") or ""})
         if _path == "/api/mcp":
