@@ -912,100 +912,94 @@ pre.code-live {
 }
 
 /* === ВЫЗОВЫ ИНСТРУМЕНТОВ — ТАЙМЛАЙН === */
-.tool-flow { position: relative; display: flex; flex-direction: column; gap: 8px; margin: 2px 0 12px; }
-.tool-step { position: relative; padding-left: 38px; min-width: 0; animation: chipIn 0.24s ease both; }
+/* === ВЫЗОВЫ ИНСТРУМЕНТОВ — ТЕРМИНАЛ, ТАЙМЛАЙН (матовый, без плашек) === */
+.tool-flow { position: relative; display: flex; flex-direction: column; gap: 0; margin: 2px 0 12px; }
+.tool-step { position: relative; padding-left: 28px; min-width: 0; animation: chipIn 0.18s ease both; }
 .tool-step::after {
-  content: ""; position: absolute; left: 13px; top: 29px; bottom: -11px; width: 1px;
-  background: linear-gradient(180deg, rgba(34,211,238,0.28), rgba(34,211,238,0.08));
+  content: ""; position: absolute; left: 10px; top: 24px; bottom: -2px; width: 1px;
+  background: rgba(255,255,255,0.075);
 }
 .tool-step.ts-last::after { display: none; }
 .ts-node {
-  position: absolute; left: 0; top: 1px; width: 27px; height: 27px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; z-index: 1;
-  background: #0b1016; border: 1px solid rgba(34,211,238,0.32);
-  box-shadow: 0 0 0 3px rgba(5,7,12,0.92), 0 0 12px rgba(34,211,238,0.10);
-  font-size: 13px; line-height: 1;
+  position: absolute; left: 0; top: 2px; width: 21px; height: 21px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  font-size: 11px; line-height: 1; background: #060606;
+  border: 1px solid rgba(34,211,238,0.38); box-shadow: none; opacity: 1;
 }
-.tool-step.bad .ts-node {
-  border-color: rgba(236,72,153,0.58);
-  box-shadow: 0 0 0 3px rgba(5,7,12,0.92), 0 0 12px rgba(236,72,153,0.18);
-}
-.ts-card {
-  max-width: 560px; min-width: 0; overflow: hidden;
-  background: rgba(255,255,255,0.028); border: 1px solid rgba(255,255,255,0.085);
-  border-radius: 10px; transition: border-color 0.15s, background 0.15s;
-}
-.tool-step.open .ts-card { background: rgba(255,255,255,0.042); border-color: rgba(34,211,238,0.24); }
-.tool-step.bad .ts-card { border-color: rgba(236,72,153,0.26); }
+.tool-step.bad .ts-node { border-color: rgba(236,72,153,0.48); }
 .ts-row {
-  -webkit-appearance: none; appearance: none; display: flex; align-items: center; gap: 8px;
-  width: 100%; min-width: 0; padding: 8px 10px 8px 11px; margin: 0; text-align: left;
-  background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer;
+  -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; gap: 10px;
+  width: auto; max-width: 100%; min-width: 0; padding: 3px 9px; margin: 0; text-align: left;
+  background: transparent; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px;
+  color: inherit; font: inherit; cursor: pointer; box-sizing: border-box;
 }
-.ts-row:hover { background: rgba(255,255,255,0.03); }
-.ts-row:focus-visible { outline: 1px solid rgba(34,211,238,0.45); outline-offset: -1px; }
-.ts-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1 1 auto; }
-.ts-title { font-size: 12.5px; font-weight: 600; color: #e8f6ff; letter-spacing: 0.1px; white-space: nowrap; }
-.ts-arg {
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #86a6bb;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.ts-row:hover { border-color: rgba(255,255,255,0.12); }
+.tool-step.open .ts-row { border-color: rgba(255,255,255,0.14); }
+.ts-row:focus-visible { outline: 1px solid rgba(34,211,238,0.30); outline-offset: 2px; }
+.ts-cmd {
+  flex: 1 1 auto; min-width: 0;
+  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; line-height: 1.5;
+  color: #86a6bb; word-break: break-word; overflow-wrap: anywhere;
 }
-.ts-meta { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
-.ts-tool {
-  font-family: 'Share Tech Mono', monospace; font-size: 9.5px; color: #5f7f93;
-  letter-spacing: 0.2px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
+.ts-call { color: #8fd9ea; }
+.ts-paren { color: #5f7f93; }
+.ts-arg { color: #9fb0c2; }
+.ts-row:hover .ts-call { color: #c8f4ff; }
+.ts-meta { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .ts-status { font-size: 11px; line-height: 1; }
-.tool-step.ok .ts-status { color: #4ade80; text-shadow: 0 0 8px rgba(74,222,128,0.35); }
-.tool-step.bad .ts-status { color: #fb7185; text-shadow: 0 0 8px rgba(251,113,133,0.35); }
-.ts-chev { font-size: 9px; color: #6b7c8d; display: inline-block; transition: transform 0.18s ease; }
+.tool-step.ok .ts-status { color: #4ade80; }
+.tool-step.bad .ts-status { color: #fb7185; }
+.tool-step.bad .ts-call { color: #f4a3b5; }
+.ts-chev { font-size: 9px; color: #5f6b78; display: inline-block; transition: transform 0.15s ease; }
 .tool-step.open .ts-chev { transform: rotate(90deg); }
-.ts-detail { display: none; border-top: 1px solid rgba(255,255,255,0.07); padding: 8px 11px 10px; }
+.ts-detail { display: none; padding: 4px 0 8px; }
 .tool-step.open .ts-detail { display: block; }
-.ts-kv { margin: 0 0 7px; }
+.ts-kv { margin: 0 0 6px; }
 .ts-kv:last-child { margin-bottom: 0; }
 .ts-k, .ts-khead .ts-k {
-  display: block; margin-bottom: 3px; font-family: 'Share Tech Mono', monospace;
-  font-size: 9.5px; letter-spacing: 0.6px; text-transform: uppercase; color: #647b8e;
+  display: block; margin-bottom: 2px; font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.6px; text-transform: uppercase; color: #5c6b7a;
 }
-.ts-khead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+.ts-khead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
 .ts-khead .ts-k { margin-bottom: 0; }
 .ts-code {
-  display: block; margin: 0; padding: 6px 8px;
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5;
-  color: #bcd2df; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 6px; white-space: pre-wrap; word-break: break-word;
-  max-height: 210px; overflow: auto;
+  display: block; margin: 0; padding: 0;
+  font-family: 'Share Tech Mono', monospace; font-size: 10.5px; line-height: 1.5;
+  color: #9aabba; background: transparent; border: 0; border-radius: 0;
+  white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto;
+}
+.msg .bubble .ts-code {
+  display: block; margin: 0; padding: 0;
+  font-family: 'Share Tech Mono', monospace; font-size: 10.5px; line-height: 1.5;
+  color: #9aabba; background: transparent; border: 0; border-radius: 0;
+  white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto;
 }
 .ts-copy {
-  background: none; border: 0; color: #6b7c8d; cursor: pointer;
-  font-size: 12px; line-height: 1; padding: 0 2px;
+  background: none; border: 0; color: #5c6b7a; cursor: pointer;
+  font-size: 11px; line-height: 1; padding: 0 2px;
 }
 .ts-copy:hover { color: #8fd9ea; }
 .ts-summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-left: 38px; padding-top: 2px; max-width: 560px;
+  display: flex; align-items: center; gap: 10px;
+  margin-left: 28px; padding-top: 6px; width: fit-content; max-width: 100%;
 }
 .ts-sum-label {
-  font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 0.3px;
-  color: #6d8395; text-transform: uppercase;
+  font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: 0.4px;
+  color: #5c6b7a; text-transform: uppercase;
 }
 .ts-sum-btn {
-  background: none; border: 1px solid rgba(255,255,255,0.09); border-radius: 6px;
-  color: #8fa8ba; font-family: 'Share Tech Mono', monospace; font-size: 10px;
-  padding: 3px 8px; cursor: pointer;
+  background: none; border: 0; padding: 0; color: #6f879a;
+  font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: 0.3px; cursor: pointer;
 }
-.ts-sum-btn:hover { color: #e8f6ff; border-color: rgba(34,211,238,0.35); }
-@keyframes chipIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.ts-sum-btn:hover { color: #8fd9ea; }
+@keyframes chipIn { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 560px) {
-  .tool-step { padding-left: 34px; }
-  .ts-node { left: -1px; width: 25px; height: 25px; font-size: 12px; }
-  .tool-step::after { left: 11px; top: 27px; }
-  .ts-main { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .ts-title { white-space: normal; }
-  .ts-arg { max-width: 100%; }
-  .ts-tool { display: none; }
-  .ts-summary { margin-left: 34px; }
+  .tool-step { padding-left: 24px; }
+  .tool-step::after { left: 9px; top: 24px; }
+  .ts-node { width: 19px; height: 19px; font-size: 10.5px; top: 3px; }
+  .ts-cmd { font-size: 11px; }
+  .ts-summary { margin-left: 24px; }
+}
 }
 
 /* три точки «думает» */

@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216r">
+<link rel="stylesheet" href="css/style.css?v=20261216t">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1163,23 +1163,22 @@ function toolChip(s){
   el.className = 'tool-step ' + (ok ? 'ok' : 'bad');
   el.innerHTML =
     '<span class="ts-node">' + info.i + '</span>' +
-    '<div class="ts-card">' +
-      '<button type="button" class="ts-row" onclick="toggleToolStep(this)">' +
-        '<span class="ts-main">' +
-          '<span class="ts-title">' + escapeHtml(info.name) + '</span>' +
-          (arg ? '<span class="ts-arg">' + escapeHtml(arg) + '</span>' : '') +
-        '</span>' +
-        '<span class="ts-meta">' +
-          (info.badge ? '<span class="ts-tool">' + escapeHtml(info.badge) + '</span>' : '') +
-          '<span class="ts-status">' + (ok ? '✓' : '✕') + '</span>' +
-          '<span class="ts-chev">▸</span>' +
-        '</span>' +
-      '</button>' +
-      '<div class="ts-detail">' +
-        '<div class="ts-kv"><span class="ts-k">tool</span><code class="ts-code">' + escapeHtml(String(s.tool || '')) + '</code></div>' +
-        '<div class="ts-kv"><span class="ts-k">args</span><code class="ts-code">' + escapeHtml(argsTxt) + '</code></div>' +
-        '<div class="ts-kv"><div class="ts-khead"><span class="ts-k">result</span><button type="button" class="ts-copy" title="' + escapeHtml(t('msg.copy')) + '">⧉</button></div><code class="ts-code ts-res">' + escapeHtml(resShow) + '</code></div>' +
-      '</div>' +
+    '<button type="button" class="ts-row" onclick="toggleToolStep(this)">' +
+      '<span class="ts-cmd">' +
+        '<span class="ts-call">' + escapeHtml(String(s.tool || '')) + '</span>' +
+        '<span class="ts-paren">(</span>' +
+        (arg ? '<span class="ts-arg">' + escapeHtml(arg) + '</span>' : '') +
+        '<span class="ts-paren">)</span>' +
+      '</span>' +
+      '<span class="ts-meta">' +
+        '<span class="ts-status">' + (ok ? '✓' : '✕') + '</span>' +
+        '<span class="ts-chev">▸</span>' +
+      '</span>' +
+    '</button>' +
+    '<div class="ts-detail">' +
+      '<div class="ts-kv"><span class="ts-k">tool</span><code class="ts-code">' + escapeHtml(String(s.tool || '')) + '</code></div>' +
+      '<div class="ts-kv"><span class="ts-k">args</span><code class="ts-code">' + escapeHtml(argsTxt) + '</code></div>' +
+      '<div class="ts-kv"><div class="ts-khead"><span class="ts-k">result</span><button type="button" class="ts-copy" title="' + escapeHtml(t('msg.copy')) + '">⧉</button></div><code class="ts-code ts-res">' + escapeHtml(resShow) + '</code></div>' +
     '</div>';
   const cb = el.querySelector('.ts-copy');
   if (cb) {
