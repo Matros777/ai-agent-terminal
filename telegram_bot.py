@@ -223,7 +223,8 @@ def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) 
 # ----------------------------------------------------------------------------
 # Bot profile (description / short description / commands / avatar logo)
 # ----------------------------------------------------------------------------
-PROFILE_VERSION = "3"
+PROFILE_VERSION = "4"
+BOT_NAME = "AI Agent Terminal"
 BOT_SHORT_DESCRIPTION = (
     "Self-hosted AI agent: 35 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
 )
@@ -255,6 +256,7 @@ def _sync_bot_profile(token: str, sig: str) -> None:
             photo_done = (st.get("profile_photo_sig") == sig)
         core_ok = True
         for method, params in (
+            ("setMyName", {"name": BOT_NAME[:64]}),
             ("setMyDescription", {"description": BOT_DESCRIPTION[:512]}),
             ("setMyShortDescription", {"short_description": BOT_SHORT_DESCRIPTION[:120]}),
             ("setMyCommands", {"commands": BOT_COMMANDS}),
@@ -289,6 +291,23 @@ def _sync_bot_profile(token: str, sig: str) -> None:
             print("[telegram] bot profile synced (description, commands, avatar)", file=sys.stderr)
     except Exception as e:
         print("[telegram] profile sync error:", type(e).__name__, str(e)[:200], file=sys.stderr)
+
+
+def on_settings_saved():
+    """Вызывается после сохранения настроек: если появился новый токен — сразу синхронизировать профиль бота."""
+    try:
+        token = _token()
+        if not token:
+            return False
+        sig = hashlib.sha256(token.encode("utf-8")).hexdigest()[:12]
+        with _LOCK:
+            st = _load_state()
+            if st.get("profile_ver") == PROFILE_VERSION and st.get("profile_token_sig") == sig:
+                return False
+        threading.Thread(target=_sync_bot_profile, args=(token, sig), daemon=True, name="telegram-profile").start()
+        return True
+    except Exception:
+        return False
 
 
 # ----------------------------------------------------------------------------

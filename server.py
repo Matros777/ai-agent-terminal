@@ -482,7 +482,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json_cookie({"ok": True}, clear=True)
 
         if self.path == "/api/settings":
-            return self._json(settings.save(self._body()))
+            _s_res = settings.save(self._body())
+            try:
+                telegram_bot.on_settings_saved()
+            except Exception:
+                pass
+            return self._json(_s_res)
 
         if self.path.startswith("/api/providers/"):
             data = self._body()
