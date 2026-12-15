@@ -2218,3 +2218,13 @@ pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: paddi
   .mcp-item .set-item-acts { flex-wrap: wrap; }
   .modal-tabs .mt { padding: 7px 12px; }
 }
+
+
+/* === MCP: presets + per-tool toggles === */
+.mcp-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.mcp-presets .set-btn { font-size: 11px; padding: 6px 10px; }
+.mcp-tool-toggle { display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 2px 0; }
+.mcp-tool-toggle input[type="checkbox"] {
+  accent-color: #22d3ee; width: 14px; height: 14px; flex: 0 0 14px; cursor: pointer;
+}
+.mcp-tool-toggle input[type="checkbox"]:not(:checked) + code { color: #7d8da4; text-decoration: line-through; }

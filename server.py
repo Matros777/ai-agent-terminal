@@ -500,6 +500,12 @@ class Handler(SimpleHTTPRequestHandler):
             data = self._body()
             res = mcp_client.toggle_server((data.get("id") or "").strip(), bool(data.get("enabled")))
             return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/mcp/tool_toggle":
+            data = self._body()
+            res = mcp_client.toggle_tool((data.get("id") or "").strip(),
+                                         (data.get("tool") or "").strip(),
+                                         bool(data.get("enabled")))
+            return self._json(res, 200 if res.get("ok") else 400)
         if self.path == "/api/mcp/test":
             data = self._body()
             res = mcp_client.test_server(data)
@@ -761,6 +767,8 @@ class Handler(SimpleHTTPRequestHandler):
 
         if _path == "/api/mcp":
             return self._json(mcp_client.list_servers())
+        if _path == "/api/mcp/presets":
+            return self._json({"presets": mcp_client.presets()})
         if _path == "/api/mcp/tools":
             return self._json(mcp_client.get_registry())
 

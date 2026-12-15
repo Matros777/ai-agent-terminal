@@ -27,7 +27,7 @@ CACHE_FILE = DATA / "mcp_tools_cache.json"
 WORKSPACE_DIR = BASE_DIR / "workspace"
 
 PROTO = "2025-06-18"
-INIT_TIMEOUT = 20
+INIT_TIMEOUT = 40
 CALL_TIMEOUT = 60
 MAX_RESULT = 8000
 MASK = "••••••••"
@@ -104,6 +104,7 @@ def list_servers(masked: bool = True) -> dict:
     out = []
     for s in obj.get("servers", []):
         sid = s.get("id") or ""
+        disabled_tools = set(s.get("disabled_tools") or [])
         entry = {
             "id": sid,
             "name": s.get("name") or sid,
@@ -125,6 +126,7 @@ def list_servers(masked: bool = True) -> dict:
                 entry["tools"].append({
                     "name": t.get("name"), "tool": t.get("tool"),
                     "description": t.get("description") or "", "args": t.get("args") or "",
+                    "disabled": (t.get("tool") in disabled_tools) or bool(t.get("disabled")),
                 })
         out.append(entry)
     return {"servers": out, "updated": reg.get("updated") or 0}
@@ -161,6 +163,7 @@ def save_server(data: dict) -> dict:
         "url": url,
         "env": d["env"],
         "headers": d["headers"],
+        "disabled_tools": list((existing or {}).get("disabled_tools") or []),
     }
     if existing is not None:
         existing.update(rec)
@@ -366,6 +369,7 @@ class HttpSession:
         h = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
+            "User-Agent": "AI-Agent-Terminal/1.0",
         }
         if self.session_id:
             h["Mcp-Session-Id"] = self.session_id
@@ -525,6 +529,7 @@ def refresh_registry() -> dict:
             continue
         try:
             tools = _fetch_tools(srv)
+            disabled_names = set(srv.get("disabled_tools") or [])
             for t in tools:
                 tname = t.get("name") or ""
                 if not tname:
@@ -536,6 +541,7 @@ def refresh_registry() -> dict:
                     "tool": tname,
                     "description": (t.get("description") or "")[:600],
                     "args": _schema_args_hint(t.get("inputSchema") or {}),
+                    "disabled": tname in disabled_names,
                 })
             info[sid] = {"ok": True, "count": len(tools)}
         except Exception as e:
@@ -618,7 +624,57 @@ def call_tool_by_name(prefixed: str, args: dict) -> str:
         entry = next((t for t in (reg.get("tools") or []) if t.get("name") == prefixed), None)
     if not entry:
         return f"ОШИБКА MCP: инструмент «{prefixed}» не найден среди подключённых MCP-серверов"
+    if entry.get("disabled"):
+        return f"ОШИБКА MCP: инструмент «{prefixed}» отключён в настройках MCP"
     return call_tool(entry.get("server") or "", entry.get("tool") or "", args if isinstance(args, dict) else {})
+
+
+def toggle_tool(sid: str, tool_name: str, enabled: bool) -> dict:
+    """Включить/выключить отдельный инструмент MCP-сервера."""
+    sid = (sid or "").strip()
+    tool_name = (tool_name or "").strip()
+    if not sid or not tool_name:
+        return {"ok": False, "error": "нужны id и tool"}
+    obj = _load_raw()
+    found = None
+    for s in obj.get("servers", []):
+        if s.get("id") == sid:
+            found = s
+            break
+    if not found:
+        return {"ok": False, "error": "сервер не найден"}
+    dis = set(found.get("disabled_tools") or [])
+    if enabled:
+        dis.discard(tool_name)
+    else:
+        dis.add(tool_name)
+    found["disabled_tools"] = sorted(dis)
+    _save_raw(obj)
+    refresh_registry()
+    return {"ok": True, "id": sid, "tool": tool_name, "enabled": bool(enabled)}
+
+
+def presets() -> list:
+    """Готовые пресеты популярных MCP-серверов (подставляются в форму)."""
+    ws = str(WORKSPACE_DIR)
+    return [
+        {"id": "filesystem", "name": "filesystem", "transport": "stdio",
+         "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", ws],
+         "desc": "Files inside workspace (npx)"},
+        {"id": "memory", "name": "memory", "transport": "stdio",
+         "command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"],
+         "desc": "Knowledge-graph memory (npx)"},
+        {"id": "sequential-thinking", "name": "sequential-thinking", "transport": "stdio",
+         "command": "npx", "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"],
+         "desc": "Step-by-step reasoning (npx)"},
+        {"id": "everything", "name": "everything", "transport": "stdio",
+         "command": "npx", "args": ["-y", "@modelcontextprotocol/server-everything"],
+         "desc": "MCP test server (npx)"},
+        {"id": "btc-observer", "name": "btc-observer", "transport": "http",
+         "command": "", "args": [],
+         "url": "https://btc-observer.ivanbenks7-e96.workers.dev/mcp",
+         "desc": "BTC analytics (remote HTTP MCP)"},
+    ]
 
 
 def test_server(data: dict) -> dict:

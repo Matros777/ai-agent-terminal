@@ -295,7 +295,7 @@ def _system_prompt() -> str:
         mcp_tools = mcp_client.get_registry().get("tools") or []
         mcp_lines = []
         for mt in mcp_tools:
-            if mt.get("name") in disabled:
+            if mt.get("name") in disabled or mt.get("disabled"):
                 continue
             mcp_lines.append(f"- {mt['name']}: {mt.get('description') or mt.get('tool')} | args: {mt.get('args') or '{}'}")
         if mcp_lines:
@@ -740,13 +740,21 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         # неизвестный инструмент — просим исправиться, не ломая цикл
         is_mcp = tool.startswith("mcp_")
         if is_mcp:
-            mcp_names = []
+            mcp_all = []
             try:
-                mcp_names = [t.get("name") for t in (mcp_client.get_registry().get("tools") or [])]
-                if tool not in mcp_names:
-                    mcp_names = [t.get("name") for t in (mcp_client.get_registry(refresh=True).get("tools") or [])]
+                mcp_all = mcp_client.get_registry().get("tools") or []
+                if not any(t.get("name") == tool for t in mcp_all):
+                    mcp_all = mcp_client.get_registry(refresh=True).get("tools") or []
             except Exception:
-                mcp_names = []
+                mcp_all = []
+            entry = next((t for t in mcp_all if t.get("name") == tool), None)
+            if entry is not None and entry.get("disabled"):
+                messages.append({"role": "assistant", "content": raw})
+                messages.append({"role": "user", "content":
+                    f"ОШИБКА: MCP-инструмент «{tool}» отключён в настройках MCP. "
+                    'Выбери другой инструмент или дай финальный ответ {"final": "..."}.'})
+                continue
+            mcp_names = [t.get("name") for t in mcp_all if not t.get("disabled")]
             if tool not in mcp_names:
                 avail = ", ".join(x for x in mcp_names if x) or "нет"
                 messages.append({"role": "assistant", "content": raw})

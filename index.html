@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216h">
+<link rel="stylesheet" href="css/style.css?v=20261216i">
 <link rel="icon" href="/favicon.ico?v=2" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
@@ -372,6 +372,7 @@ const I18N = {
     "mcp.needCommand": "command is required for stdio",
     "mcp.needUrl": "URL (http/https) is required for HTTP",
     "mcp.testFail": "Connection failed: ",
+    "mcp.presetLoaded": "Preset loaded — press Check, then Save",
     "settings.promptTab": "Prompt",
     "settings.promptField": "System prompt",
     "settings.promptPh": "Leave empty to use the built-in prompt",
@@ -396,7 +397,9 @@ const I18N = {
     "guide.s9t": "9. Chat & interface tips",
     "guide.s9b": "Model picker lives in the input field (bottom left, next to +): tap it to open the list upward; long model names are shortened so mic and Send always fit. Every markdown code block has a transparent <b>⧉</b> button in the top-right corner — copies the code in one tap. Next to the sender name each message has copy and delete icons. The sidebar has chats, the tool list, Memory, Purge, Reboot; the robot logo is in the header, on the loading screen and in the favicon. On a phone the app installs as a PWA and launches with the original logo splash.",
     "guide.s10t": "10. Dialog context — how much history the model sees",
-    "guide.s10b": "Settings → General → Dialog context. The model receives the last N messages of the history as dialog context (default 2). Off (0) — no history is loaded at all: fastest for weak local models (Ollama). 1…128 — last N messages. Full — all messages with no compression: a model with a huge window (e.g. DeepSeek 1M) handles it, but it burns a lot of tokens — the user decides. Source: All chats (shared history, default — a new chat picks up the tail of previous chats) or Current chat only. Older messages are always searchable by the agent with the chat_history tool."
+    "guide.s10b": "Settings → General → Dialog context. The model receives the last N messages of the history as dialog context (default 2). Off (0) — no history is loaded at all: fastest for weak local models (Ollama). 1…128 — last N messages. Full — all messages with no compression: a model with a huge window (e.g. DeepSeek 1M) handles it, but it burns a lot of tokens — the user decides. Source: All chats (shared history, default — a new chat picks up the tail of previous chats) or Current chat only. Older messages are always searchable by the agent with the chat_history tool.",
+    "guide.s11t": "11. MCP servers — connect external tools",
+    "guide.s11b": "Settings → MCP. Add any Model Context Protocol server: <b>stdio</b> (command + args, e.g. npx) or <b>HTTP</b> (URL + headers). Quick presets (filesystem, memory, sequential-thinking, everything, btc-observer) fill the form for you — press Check (initialize + tools/list) and Save. Every MCP tool becomes a separate model tool named <b>mcp_&lt;server&gt;_&lt;tool&gt;</b> and is listed in the system prompt in its own block — it is kept out of the built-in Tools tab. You can switch off a single MCP tool with the checkbox next to it, or the whole server. Keys you put into Environment/Headers go only to that MCP process and are masked in the UI. With Shell isolation ON, stdio MCP servers run as the sandbox user (no access to .env and data). The agent calls an MCP tool when the task needs it — just ask in plain words, e.g. «check my Pionex balance»."
   },
   ru: {
     "nav.model": "// Выбор модели",
@@ -585,6 +588,7 @@ const I18N = {
     "mcp.needCommand": "для stdio нужна команда",
     "mcp.needUrl": "для HTTP нужен URL http(s)://",
     "mcp.testFail": "Ошибка подключения: ",
+    "mcp.presetLoaded": "Пресет подставлен — нажми «Проверить», затем «Сохранить»",
     "settings.promptTab": "Промпт",
     "settings.promptField": "Системный промпт",
     "settings.promptPh": "Оставь пустым — будет встроенный промпт",
@@ -609,7 +613,9 @@ const I18N = {
     "guide.s9t": "9. Полезное в чате и интерфейсе",
     "guide.s9b": "Выбор модели — в самом поле ввода (внизу слева, рядом с +): меню открывается вверх; длинные названия моделей укорачиваются, чтобы микрофон и «Отправить» всегда помещались. У каждого блока кода в markdown — прозрачная кнопка <b>⧉</b> в правом верхнем углу: копирует код одним нажатием. У сообщений рядом с именем отправителя — копировать и удалить. В сайдбаре: чаты, арсенал инструментов, Память, Очистить, Перезапуск; логотип-робот стоит в шапке, на экране загрузки и в фавиконе. На телефоне приложение ставится как PWA: запускается с оригинальным логотипом на экране загрузки.",
     "guide.s10t": "10. Контекст диалога — сколько истории видит модель",
-    "guide.s10b": "Настройки → Общие → Контекст диалога. В модель как контекст уходят последние N сообщений истории (по умолчанию 2). Выкл (0) — история не грузится вообще: быстрее всего для слабой локальной Ollama. 1…128 — последние N сообщений. Полный — все сообщения без сжатия: модель с огромным окном (например DeepSeek 1M) справится, но это спалит много токенов — решает пользователь. Источник: «Все чаты» (общая история, по умолчанию — новый чат подхватывает хвост прошлых чатов) или «Только текущий чат». Старые сообщения агент всегда может найти инструментом chat_history."
+    "guide.s10b": "Настройки → Общие → Контекст диалога. В модель как контекст уходят последние N сообщений истории (по умолчанию 2). Выкл (0) — история не грузится вообще: быстрее всего для слабой локальной Ollama. 1…128 — последние N сообщений. Полный — все сообщения без сжатия: модель с огромным окном (например DeepSeek 1M) справится, но это спалит много токенов — решает пользователь. Источник: «Все чаты» (общая история, по умолчанию — новый чат подхватывает хвост прошлых чатов) или «Только текущий чат». Старые сообщения агент всегда может найти инструментом chat_history.",
+    "guide.s11t": "11. MCP-серверы — подключаем внешние инструменты",
+    "guide.s11b": "Настройки → MCP. Добавь любой сервер Model Context Protocol: <b>stdio</b> (команда + аргументы, например npx) или <b>HTTP</b> (URL + заголовки). Быстрые пресеты (filesystem, memory, sequential-thinking, everything, btc-observer) сами заполнят форму — нажми «Проверить» (initialize + tools/list) и «Сохранить». Каждый инструмент MCP становится отдельным инструментом модели <b>mcp_&lt;сервер&gt;_&lt;тул&gt;</b> и показывается в системном промпте отдельным блоком — в таблицу встроенных инструментов он не попадает. Отдельный MCP-инструмент можно выключить галочкой рядом с ним или выключить весь сервер. Ключи из Окружения/Заголовков передаются только этому MCP-процессу и маскируются в интерфейсе. При включённой «Изоляции shell» stdio-MCP запускается от пользователя sandbox (без доступа к .env и data). Агент вызывает MCP-инструмент, когда задача этого требует — просто попроси словами, например «проверь баланс на Pionex»."
   }
 };
 let LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -2545,12 +2551,15 @@ function renderGuide(){
     + '<div class="guide-b">' + t('guide.s9b') + '</div></div>'
     + '<div class="guide-item"><div class="guide-h">' + t('guide.s10t') + '</div>'
     + '<div class="guide-b">' + t('guide.s10b') + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s11t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s11b') + '</div></div>'
     + '</div>';
 }
 
 
 /* === MCP SERVERS === */
 let mcpServersCache = [];
+let mcpPresetsCache = [];
 let mcpEditId = null;
 function mcpLines(txt){ return String(txt || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean); }
 function mcpMap(txt, sep){
@@ -2596,14 +2605,21 @@ async function renderMcp(){
   let d = { servers: [] };
   try { d = await (await fetch('/api/mcp')).json(); } catch(e){}
   mcpServersCache = d.servers || [];
+  try { mcpPresetsCache = ((await (await fetch('/api/mcp/presets')).json()).presets) || []; } catch(e){ mcpPresetsCache = []; }
   const cards = mcpServersCache.map(function(s){
-    const tools = (s.tools || []).map(function(x){ return { prefixed: x.name, description: x.description }; });
+    const allTools = s.tools || [];
+    const cardTools = allTools.length ? ('<div class="mcp-tools">' + allTools.map(function(x){
+      const on = !x.disabled;
+      return '<label class="mcp-tool mcp-tool-toggle"><input type="checkbox"' + (on ? ' checked' : '')
+        + ' onchange="mcpToggleTool(\'' + escapeHtml(jsStr(s.id)) + '\',\'' + escapeHtml(jsStr(x.tool || '')) + '\',this.checked)">'
+        + '<code>' + escapeHtml(x.name || '') + '</code><span>' + escapeHtml((x.description || '').slice(0, 150)) + '</span></label>';
+    }).join('') + '</div>') : '';
     return '<div class="set-item mcp-item">'
       + '<div class="set-item-main"><b>' + escapeHtml(s.name || s.id) + '</b>'
       + '<span class="set-dim">' + escapeHtml(String(s.transport || 'stdio').toUpperCase()) + ' · '
-      + (s.enabled ? t('mcp.enabled') : t('mcp.disabled')) + ' · ' + escapeHtml(t('mcp.toolsFound', {n: tools.length}))
+      + (s.enabled ? t('mcp.enabled') : t('mcp.disabled')) + ' · ' + escapeHtml(t('mcp.toolsFound', {n: allTools.length}))
       + (s.error ? ' · ⚠ ' + escapeHtml(String(s.error).slice(0, 120)) : '') + '</span>'
-      + (tools.length ? mcpToolsHtml(tools) : '')
+      + cardTools
       + '</div><div class="set-item-acts">'
       + '<button type="button" class="set-btn" onclick="mcpTestExisting(\'' + escapeHtml(jsStr(s.id)) + '\')">' + escapeHtml(t('mcp.test')) + '</button>'
       + '<button type="button" class="set-btn" onclick="mcpEdit(\'' + escapeHtml(jsStr(s.id)) + '\')">' + escapeHtml(t('mcp.edit')) + '</button>'
@@ -2616,6 +2632,9 @@ async function renderMcp(){
     + '<div class="set-sub">' + escapeHtml(t('mcp.title')) + '</div>'
     + (cards || '<div class="mem-empty">' + escapeHtml(t('mcp.noServers')) + '</div>')
     + '<div class="set-sub">' + escapeHtml(t('mcp.add')) + '</div>'
+    + (mcpPresetsCache.length ? ('<div class="mcp-presets">' + mcpPresetsCache.map(function(p){
+        return '<button type="button" class="set-btn" title="' + escapeHtml(p.desc || '') + '" onclick="mcpApplyPreset(\'' + escapeHtml(jsStr(p.id)) + '\')">' + escapeHtml(p.name) + '</button>';
+      }).join('') + '</div>') : '')
     + '<div class="set-row"><label>' + escapeHtml(t('mcp.name')) + '</label><input id="mcName" placeholder="pionex"></div>'
     + '<div class="set-row"><label>' + escapeHtml(t('mcp.transport')) + '</label><select id="mcTransport" onchange="mcpSyncTransport()">'
     + '<option value="stdio">' + escapeHtml(t('mcp.transportStdio')) + '</option>'
@@ -2637,6 +2656,27 @@ async function renderMcp(){
     + '<div id="mcTestOut"></div>'
     + '</div>';
   mcpSyncTransport();
+}
+function mcpApplyPreset(id){
+  const p = mcpPresetsCache.find(function(x){ return x.id === id; });
+  if(!p) return;
+  mcpEditId = null;
+  document.getElementById('mcName').value = p.name || '';
+  document.getElementById('mcTransport').value = p.transport || 'stdio';
+  document.getElementById('mcCommand').value = p.command || '';
+  document.getElementById('mcArgs').value = (p.args || []).join('\n');
+  document.getElementById('mcUrl').value = p.url || '';
+  document.getElementById('mcEnv').value = '';
+  document.getElementById('mcHeaders').value = '';
+  mcpSyncTransport();
+  setStatus(t('mcp.presetLoaded'));
+}
+async function mcpToggleTool(id, tool, enabled){
+  try{
+    await fetch('/api/mcp/tool_toggle', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id, tool: tool, enabled: enabled})});
+    await renderMcp();
+    setStatus(t('mcp.saved'), 'ok');
+  }catch(e){ setStatus('' + e, 'err'); }
 }
 function mcpEdit(id){
   const s = mcpServersCache.find(function(x){ return x.id === id; });
