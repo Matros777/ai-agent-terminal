@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216q">
+<link rel="stylesheet" href="css/style.css?v=20261216r">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1057,32 +1057,176 @@ const TOOL_META = {
   git_status:   {i:'🌿', en:'Git status',     ru:'Git статус'},
   git_diff:     {i:'📑', en:'Git diff',       ru:'Git diff'},
   git_commit:   {i:'💾', en:'Git commit',     ru:'Git коммит'},
+  chat_history: {i:'💬', en:'Chat history',   ru:'История чатов'},
+  semantic_core:{i:'📊', en:'SEO keywords',   ru:'SEO-ядро'},
+  exa_search:   {i:'🔍', en:'Exa search',     ru:'Поиск Exa'},
+  art_search:   {i:'🖼️', en:'Art search',     ru:'Поиск картин'},
+  skills_list:  {i:'🧩', en:'Skills list',    ru:'Список скиллов'},
+  skill_view:   {i:'🧩', en:'Read skill',     ru:'Читаю скилл'},
+  cronjob_manage:{i:'⏰', en:'Scheduled task', ru:'Задача cron'},
   propose_mcp:  {i:'🔌', en:'Propose MCP',    ru:'Предлагаю MCP'},
   remove_mcp:   {i:'🗑️', en:'Remove MCP',     ru:'Удаляю MCP'}
 };
 
+const MCP_ACT = {
+  navigate:       {i:'🧭', en:'Open page',          ru:'Открываю страницу'},
+  navigate_back:  {i:'↩️', en:'Back',               ru:'Назад'},
+  snapshot:       {i:'🗺️', en:'DOM snapshot',       ru:'Снимок DOM'},
+  click:          {i:'🖱️', en:'Click',              ru:'Клик'},
+  type:           {i:'⌨️', en:'Type text',          ru:'Ввод текста'},
+  press_key:      {i:'⌨️', en:'Key press',          ru:'Нажатие клавиши'},
+  hover:          {i:'👆', en:'Hover',              ru:'Наведение'},
+  drag:           {i:'🧲', en:'Drag & drop',        ru:'Перетаскивание'},
+  select_option:  {i:'🎯', en:'Select option',      ru:'Выбор опции'},
+  fill_form:      {i:'🧾', en:'Fill form',          ru:'Заполнение формы'},
+  find:           {i:'🔎', en:'Find in page',       ru:'Поиск на странице'},
+  evaluate:       {i:'⚡', en:'Run JS',             ru:'Выполнить JS'},
+  take_screenshot:{i:'📸', en:'Screenshot',         ru:'Скриншот'},
+  console_messages:{i:'📜', en:'Console log',       ru:'Консоль'},
+  network_requests:{i:'🌐', en:'Network',           ru:'Сетевые запросы'},
+  network_request:{i:'🌐', en:'Network detail',     ru:'Детали запроса'},
+  tabs:           {i:'🗂️', en:'Tabs',               ru:'Вкладки'},
+  resize:         {i:'📐', en:'Resize',             ru:'Размер окна'},
+  handle_dialog:  {i:'💬', en:'Dialog',             ru:'Диалог'},
+  emulate_media:  {i:'🎛️', en:'Emulate media',      ru:'Эмуляция медиа'},
+  file_upload:    {i:'📤', en:'Upload file',        ru:'Загрузка файла'},
+  drop:           {i:'📥', en:'Drop files',         ru:'Перетаскивание файлов'},
+  wait_for:       {i:'⏳', en:'Wait',               ru:'Ожидание'},
+  run_code_unsafe:{i:'🧪', en:'Playwright code',    ru:'Playwright-код'},
+  close:          {i:'⏹️', en:'Close browser',      ru:'Закрыть браузер'}
+};
+const GIT_ACT = {
+  status:       {i:'🌿', en:'Git status',        ru:'Git статус'},
+  diff_unstaged:{i:'📑', en:'Git diff (unstaged)',ru:'Git diff (unstaged)'},
+  diff_staged:  {i:'📑', en:'Git diff (staged)',  ru:'Git diff (staged)'},
+  diff:         {i:'📑', en:'Git diff',          ru:'Git diff'},
+  commit:       {i:'💾', en:'Git commit',        ru:'Git commit'},
+  add:          {i:'➕', en:'Git add',           ru:'Git add'},
+  reset:        {i:'↩️', en:'Git reset',         ru:'Git reset'},
+  log:          {i:'🧾', en:'Git log',           ru:'Git log'},
+  create_branch:{i:'🌿', en:'Create branch',     ru:'Новая ветка'},
+  checkout:     {i:'🔀', en:'Git checkout',      ru:'Git checkout'},
+  merge:        {i:'🔀', en:'Git merge',         ru:'Git merge'},
+  show:         {i:'👁️', en:'Git show',          ru:'Git show'},
+  branch:       {i:'🌿', en:'Git branches',      ru:'Git ветки'},
+  remote:       {i:'🔗', en:'Git remote',        ru:'Git remote'}
+};
+
+function toolInfo(toolName, args){
+  toolName = String(toolName || '');
+  if (TOOL_META[toolName]) {
+    const m = TOOL_META[toolName];
+    return {i: m.i, name: (m[LANG] || m.en || toolName), badge: ''};
+  }
+  if (toolName.indexOf('mcp_') === 0) {
+    const rest = toolName.slice(4);
+    const us = rest.indexOf('_');
+    const server = us >= 0 ? rest.slice(0, us) : '';
+    let action = us >= 0 ? rest.slice(us + 1) : rest;
+    if (action.indexOf('browser_') === 0) action = action.slice(8);
+    const act = MCP_ACT[action];
+    if (act) return {i: act.i, name: (LANG === 'ru' ? act.ru : act.en), badge: server};
+    if (action.indexOf('git_') === 0) {
+      const g = GIT_ACT[action.slice(4)];
+      if (g) return {i: g.i, name: (LANG === 'ru' ? g.ru : g.en), badge: server};
+    }
+    return {i: '🔌', name: action || rest || toolName, badge: server};
+  }
+  return {i: '🧩', name: toolName || 'tool', badge: ''};
+}
+
 function toolArg(s){
   const a = s.args || {};
-  const v = a.query || a.url || a.path || a.command || a.prompt || a.expression || a.text || a.pattern || '';
-  if(!v) return '';
-  const str = String(v).replace(/\s+/g,' ').trim();
-  return str.length > 48 ? str.slice(0,48) + '…' : str;
+  const pref = ['url','query','name','path','command','prompt','task','expression','text','pattern','element','target','action'];
+  let v = '';
+  for (let k = 0; k < pref.length; k++) {
+    const val = a[pref[k]];
+    if (val !== undefined && val !== null && String(val).trim() !== '') { v = val; break; }
+  }
+  if (!v && a && typeof a === 'object') {
+    const keys = Object.keys(a);
+    if (keys.length) { try { v = JSON.stringify(a); } catch(e) { v = ''; } }
+  }
+  if (!v) return '';
+  const str = (typeof v === 'object' ? JSON.stringify(v) : String(v)).replace(/\s+/g, ' ').trim();
+  return str.length > 56 ? str.slice(0, 56) + '…' : str;
 }
 
 function toolChip(s){
-  const meta = TOOL_META[s.tool] || {i:'🔧', en:s.tool, ru:s.tool};
-  const name = meta[LANG] || meta.en || s.tool;
+  const info = toolInfo(s.tool, s.args);
   const ok = !/^(ОШИБКА|error)/i.test(String(s.result || ''));
   const arg = toolArg(s);
+  const argsTxt = JSON.stringify(s.args || {}, null, 2);
+  const resFull = String(s.result == null ? '' : s.result);
+  const resShow = resFull.length > 4000 ? (resFull.slice(0, 4000) + '\n… +' + (resFull.length - 4000) + ' симв.') : resFull;
   const el = document.createElement('div');
-  el.className = 'tool-chip ' + (ok ? 'ok' : 'bad');
+  el.className = 'tool-step ' + (ok ? 'ok' : 'bad');
   el.innerHTML =
-    '<span class="tc-ic">' + meta.i + '</span>' +
-    '<span class="tc-body"><b>' + name + '</b>' +
-    (arg ? '<i>' + escapeHtml(arg) + '</i>' : '') +
-    '<code>' + escapeHtml(s.tool) + '</code></span>' +
-    '<span class="tc-dot"></span>';
+    '<span class="ts-node">' + info.i + '</span>' +
+    '<div class="ts-card">' +
+      '<button type="button" class="ts-row" onclick="toggleToolStep(this)">' +
+        '<span class="ts-main">' +
+          '<span class="ts-title">' + escapeHtml(info.name) + '</span>' +
+          (arg ? '<span class="ts-arg">' + escapeHtml(arg) + '</span>' : '') +
+        '</span>' +
+        '<span class="ts-meta">' +
+          (info.badge ? '<span class="ts-tool">' + escapeHtml(info.badge) + '</span>' : '') +
+          '<span class="ts-status">' + (ok ? '✓' : '✕') + '</span>' +
+          '<span class="ts-chev">▸</span>' +
+        '</span>' +
+      '</button>' +
+      '<div class="ts-detail">' +
+        '<div class="ts-kv"><span class="ts-k">tool</span><code class="ts-code">' + escapeHtml(String(s.tool || '')) + '</code></div>' +
+        '<div class="ts-kv"><span class="ts-k">args</span><code class="ts-code">' + escapeHtml(argsTxt) + '</code></div>' +
+        '<div class="ts-kv"><div class="ts-khead"><span class="ts-k">result</span><button type="button" class="ts-copy" title="' + escapeHtml(t('msg.copy')) + '">⧉</button></div><code class="ts-code ts-res">' + escapeHtml(resShow) + '</code></div>' +
+      '</div>' +
+    '</div>';
+  const cb = el.querySelector('.ts-copy');
+  if (cb) {
+    cb.addEventListener('click', function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      copyText(resFull);
+      cb.textContent = '✓';
+      setTimeout(function(){ cb.textContent = '⧉'; }, 1200);
+    });
+  }
   return el;
+}
+
+function toggleToolStep(btn){
+  const step = btn.closest('.tool-step');
+  if (!step) return;
+  step.classList.toggle('open');
+  const flow = step.closest('.tool-flow');
+  if (flow) refreshStepsSummary(flow);
+}
+
+function refreshStepsSummary(flow){
+  if (!flow) return;
+  const steps = Array.prototype.slice.call(flow.querySelectorAll('.tool-step'));
+  for (let i = 0; i < steps.length; i++) steps[i].classList.toggle('ts-last', i === steps.length - 1);
+  let sum = flow.querySelector('.ts-summary');
+  if (steps.length < 2) { if (sum) sum.remove(); return; }
+  if (!sum) { sum = document.createElement('div'); sum.className = 'ts-summary'; flow.appendChild(sum); }
+  let bad = 0, openCnt = 0;
+  for (let i = 0; i < steps.length; i++) {
+    if (steps[i].classList.contains('bad')) bad++;
+    if (steps[i].classList.contains('open')) openCnt++;
+  }
+  const ru = (typeof LANG !== 'undefined' && LANG === 'ru');
+  const allOpen = openCnt === steps.length;
+  const label = (ru ? 'Шаги: ' : 'Steps: ') + steps.length + (bad ? (ru ? ' · ошибок: ' : ' · errors: ') + bad : '');
+  sum.innerHTML = '<span class="ts-sum-label">' + escapeHtml(label) + '</span>' +
+    '<button type="button" class="ts-sum-btn" onclick="toggleAllToolSteps(this)">' + (ru ? (allOpen ? 'свернуть ▴' : 'детали ▾') : (allOpen ? 'hide ▴' : 'details ▾')) + '</button>';
+}
+
+function toggleAllToolSteps(btn){
+  const flow = btn.closest('.tool-flow');
+  if (!flow) return;
+  const steps = Array.prototype.slice.call(flow.querySelectorAll('.tool-step'));
+  const anyClosed = steps.some(function(st){ return !st.classList.contains('open'); });
+  steps.forEach(function(st){ st.classList.toggle('open', anyClosed); });
+  refreshStepsSummary(flow);
 }
 
 function makeDots(){
@@ -1233,7 +1377,7 @@ async function submit(){
       } else if(ev.type === 'step'){
         ensureBot();
         if(answerEl) answerEl.innerHTML = '';
-        if(flowEl && ev.step) flowEl.appendChild(toolChip(ev.step));
+        if(flowEl && ev.step){ flowEl.appendChild(toolChip(ev.step)); refreshStepsSummary(flowEl); }
         stepCount++;
         if(answerFollow) alignAnswerTop();
       } else if(ev.type === 'mcp_propose'){
