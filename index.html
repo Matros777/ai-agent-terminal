@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216p">
+<link rel="stylesheet" href="css/style.css?v=20261216q">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -410,6 +410,53 @@ const I18N = {
     "mcp.autoOn": "Without confirmation (model installs itself)",
     "mcp.autoHint": "With confirmation the model only proposes an MCP server and shows a card in the chat — nothing starts until you press Connect. Without confirmation the model saves and starts the MCP server immediately (less safe).",
     "settings.promptTab": "Prompt",
+    "settings.cronTab": "Tasks",
+    "cron.tgTitle": "Telegram bot (for reports)",
+    "cron.tgToken": "Bot token",
+    "cron.tgChat": "Default chat ID",
+    "cron.tz": "Timezone",
+    "cron.tgHint": "Create a bot in @BotFather, copy its token here and send /start to the bot; your chat_id can be obtained via @userinfobot (or the getUpdates API). Reports from scheduled tasks are sent with Telegram Bot API sendMessage — outgoing only, the bot does not read incoming messages.",
+    "cron.tgTest": "Send test",
+    "cron.tgSaved": "Telegram settings saved",
+    "cron.tgSent": "Test message sent to Telegram",
+    "cron.jobTitle": "New task",
+    "cron.name": "Name",
+    "cron.namePh": "e.g. Morning BTC report",
+    "cron.schedule": "Schedule (cron)",
+    "cron.scheduleHint": "5 fields: minute hour day month weekday. Examples: 0 9 * * * — every day 09:00 · */30 * * * * — every 30 minutes · 0 10 * * 1-5 — weekdays 10:00 · 0 9 1 * * — 1st day of month. Time is in the timezone above (default Europe/Minsk).",
+    "cron.prompt": "Task prompt for the agent",
+    "cron.promptPh": "e.g. Get BTC price, full report and ETF flows, write a short morning summary",
+    "cron.chatId": "Chat ID for this task (optional)",
+    "cron.chatIdPh": "empty = default from settings",
+    "cron.telegram": "Send report to Telegram",
+    "cron.active": "Status",
+    "cron.on": "enabled",
+    "cron.paused": "paused",
+    "cron.saveJob": "Save task",
+    "cron.clearForm": "Clear form",
+    "cron.listTitle": "Tasks",
+    "cron.noJobs": "No tasks yet. Create one above, or just ask the agent in chat: «каждый день в 9:00 присылай BTC-отчёт в Telegram».",
+    "cron.next": "next run",
+    "cron.tg": "Telegram",
+    "cron.fromSettings": "default chat from settings",
+    "cron.last": "last run",
+    "cron.edit": "Edit",
+    "cron.editTitle": "Editing task",
+    "cron.runNow": "Run now",
+    "cron.pause": "Pause",
+    "cron.resume": "Resume",
+    "cron.delete": "Delete",
+    "cron.saved": "Task saved",
+    "cron.deleted": "Task deleted",
+    "cron.started": "Task started — the report will appear in a separate chat (⏰) and in Telegram",
+    "cron.confirmDel": "Delete task?",
+    "cron.needName": "Enter task name",
+    "cron.needSchedule": "Enter cron schedule",
+    "cron.needPrompt": "Enter the task prompt",
+    "guide.s13t": "13. Skills — reusable instructions for the agent",
+    "guide.s13b": "Skills are markdown files in <b>workspace/skills/</b>. The agent sees the list (skills_list) and loads the full text (skill_view) when a task matches — like a recipe book: deploy steps, SEO workflow, site layout rules, x402 payment notes. Format: front matter with name and description, then the instructions. You can ask the agent in chat «сохрани это как скилл …» and it writes the file itself, or create <b>workspace/skills/my-skill.md</b> in the Files panel. Skills are listed in the system prompt and updated on the next message (no restart needed).",
+    "guide.s14t": "14. Scheduled tasks (cron) and Telegram reports",
+    "guide.s14b": "Settings → Tasks. Put your Telegram <b>bot token</b> (from @BotFather), default <b>chat ID</b> and timezone (default Europe/Minsk), press Save and Send test. Then create a task: name, cron schedule (5 fields: minute hour day month weekday, e.g. <b>0 9 * * *</b> = every day 09:00), the prompt for the agent, whether to send the report to Telegram and an optional per-task chat ID. The agent can create tasks itself: just ask in chat «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — it calls the cronjob_manage tool. Every run saves the report in its own chat «⏰ name» (visible in the chat list) and sends it to Telegram. Buttons Run now / Pause / Edit / Delete are on each task card. Telegram is used for outgoing reports only (sendMessage); the bot does not receive commands.",
     "settings.promptField": "System prompt (addition to built-in)",
     "settings.promptPh": "Your additions to the built-in prompt — leave empty if not needed",
     "settings.promptHint": "Your text is ADDED ON TOP of the built-in system prompt (it does not replace it): built-in rules, JSON format, tool list and MCP block stay in place. Put your lines here, e.g. about how to address you.",
@@ -647,6 +694,53 @@ const I18N = {
     "mcp.autoOn": "Без подтверждения (модель ставит сама)",
     "mcp.autoHint": "С подтверждением модель только предлагает MCP-сервер и показывает карточку в чате — ничего не запускается до нажатия «Подключить». Без подтверждения модель сразу сохраняет и запускает MCP-сервер (менее безопасно).",
     "settings.promptTab": "Промпт",
+    "settings.cronTab": "Задачи",
+    "cron.tgTitle": "Telegram-бот (для отчётов)",
+    "cron.tgToken": "Токен бота",
+    "cron.tgChat": "Chat ID по умолчанию",
+    "cron.tz": "Часовой пояс",
+    "cron.tgHint": "Создай бота в @BotFather, вставь сюда его токен и напиши боту /start; свой chat_id можно узнать через @userinfobot (или в getUpdates). Отчёты по расписанию отправляются через Telegram Bot API sendMessage — только исходящие, входящие команды бот не читает.",
+    "cron.tgTest": "Отправить тест",
+    "cron.tgSaved": "Настройки Telegram сохранены",
+    "cron.tgSent": "Тестовое сообщение отправлено в Telegram",
+    "cron.jobTitle": "Новая задача",
+    "cron.name": "Название",
+    "cron.namePh": "например: Утренний BTC-отчёт",
+    "cron.schedule": "Расписание (cron)",
+    "cron.scheduleHint": "5 полей: минута час день месяц день_недели. Примеры: 0 9 * * * — каждый день 09:00 · */30 * * * * — каждые 30 минут · 0 10 * * 1-5 — по будням 10:00 · 0 9 1 * * — 1-е число месяца. Время — в часовом поясе выше (по умолчанию Europe/Minsk).",
+    "cron.prompt": "Задание агенту (prompt)",
+    "cron.promptPh": "например: Собери курс BTC, полный отчёт и ETF-потоки, дай короткую утреннюю сводку",
+    "cron.chatId": "Chat ID для этой задачи (необязательно)",
+    "cron.chatIdPh": "пусто = из настроек",
+    "cron.telegram": "Отправлять отчёт в Telegram",
+    "cron.active": "Статус",
+    "cron.on": "включена",
+    "cron.paused": "на паузе",
+    "cron.saveJob": "Сохранить задачу",
+    "cron.clearForm": "Очистить форму",
+    "cron.listTitle": "Задачи",
+    "cron.noJobs": "Задач пока нет. Создай выше или просто попроси агента в чате: «каждый день в 9:00 присылай BTC-отчёт в Telegram».",
+    "cron.next": "след. запуск",
+    "cron.tg": "Telegram",
+    "cron.fromSettings": "чат из настроек",
+    "cron.last": "последний запуск",
+    "cron.edit": "Изменить",
+    "cron.editTitle": "Редактирование задачи",
+    "cron.runNow": "Запустить",
+    "cron.pause": "Пауза",
+    "cron.resume": "Включить",
+    "cron.delete": "Удалить",
+    "cron.saved": "Задача сохранена",
+    "cron.deleted": "Задача удалена",
+    "cron.started": "Задача запущена — отчёт появится в отдельном чате (⏰) и в Telegram",
+    "cron.confirmDel": "Удалить задачу?",
+    "cron.needName": "Укажи название задачи",
+    "cron.needSchedule": "Укажи расписание cron",
+    "cron.needPrompt": "Укажи текст задания",
+    "guide.s13t": "13. Скиллы — многоразовые инструкции для агента",
+    "guide.s13b": "Скиллы — это markdown-файлы в <b>workspace/skills/</b>. Агент видит их список (skills_list) и подгружает полный текст (skill_view), когда задача подходит — как книга рецептов: шаги деплоя, SEO-процедура, правила вёрстки сайта, заметки по x402. Формат: front matter с name и description, затем инструкция. Можно просто попросить в чате «сохрани это как скилл …» — агент сам запишет файл, или создать <b>workspace/skills/my-skill.md</b> в панели Файлы. Скиллы показываются в системном промпте и подхватываются со следующего сообщения (перезапуск не нужен).",
+    "guide.s14t": "14. Задачи по расписанию (cron) и отчёты в Telegram",
+    "guide.s14b": "Настройки → Задачи. Впиши <b>токен Telegram-бота</b> (от @BotFather), <b>chat ID</b> по умолчанию и часовой пояс (по умолчанию Europe/Minsk), нажми «Сохранить» и «Отправить тест». Потом создай задачу: название, расписание cron (5 полей: минута час день месяц день_недели, например <b>0 9 * * *</b> = каждый день 09:00), текст задания агенту, отправлять ли отчёт в Telegram и при желании свой chat ID для этой задачи. Агент может создавать задачи сам: просто попроси в чате «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — он вызовет инструмент cronjob_manage. Каждый запуск сохраняет отчёт в отдельный чат «⏰ название» (видно в списке чатов) и отправляет его в Telegram. На карточке задачи кнопки «Запустить» / «Пауза» / «Изменить» / «Удалить». Telegram используется только для исходящих отчётов (sendMessage), входящие команды бот не принимает.",
     "settings.promptField": "Системный промпт (дополнение к встроенному)",
     "settings.promptPh": "Твои дополнения к встроенному промпту — оставь пустым, если не нужно",
     "settings.promptHint": "Твой текст ДОБАВЛЯЕТСЯ ПОВЕРХ встроенного системного промпта (не заменяет его): встроенные правила, JSON-формат, список инструментов и MCP остаются. Пиши сюда свои строки, например как к тебе обращаться.",
@@ -2319,7 +2413,7 @@ function setStatus(text, kind){
 
 function setTab(name){
   setTabName = name;
-  ['providers','models','general','prompt','tools','guide','mcp'].forEach(function(k){
+  ['providers','models','general','prompt','tools','guide','mcp','cron'].forEach(function(k){
     const el = document.getElementById('stTab' + k.charAt(0).toUpperCase() + k.slice(1));
     if(el) el.classList.toggle('active', name === k);
   });
@@ -2329,6 +2423,7 @@ function setTab(name){
   else if(name === 'tools') renderTools();
   else if(name === 'guide') renderGuide();
   else if(name === 'mcp') renderMcp();
+  else if(name === 'cron') renderCron();
   else renderProviders();
 }
 
@@ -2700,6 +2795,10 @@ function renderGuide(){
     + '<div class="guide-b">' + t('guide.s11b') + '</div></div>'
     + '<div class="guide-item"><div class="guide-h">' + t('guide.s12t') + '</div>'
     + '<div class="guide-b">' + t('guide.s12b') + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s13t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s13b') + '</div></div>'
+    + '<div class="guide-item"><div class="guide-h">' + t('guide.s14t') + '</div>'
+    + '<div class="guide-b">' + t('guide.s14b') + '</div></div>'
     + '</div>';
 }
 
@@ -2991,6 +3090,146 @@ async function mcpDelete(id){
   }catch(e){ setStatus('' + e, 'err'); }
 }
 
+/* === CRON TASKS + TELEGRAM === */
+let cronJobsCache = [];
+function cronEsc(v){ return escapeHtml(String(v == null ? '' : v)); }
+function cronCardHtml(j){
+  const id = String(j.id || '');
+  const tg = j.telegram ? (j.chat_id ? cronEsc(j.chat_id) : cronEsc(t('cron.fromSettings'))) : t('settings.off');
+  return '<div class="cron-card' + (j.enabled ? '' : ' off') + '">'
+    + '<div class="cron-head"><b>' + cronEsc(j.name || '') + '</b><span class="cron-id">' + cronEsc(id) + '</span></div>'
+    + '<div class="cron-line"><code>' + cronEsc(j.schedule || '') + '</code> · ' + t('cron.next') + ': ' + cronEsc(j.next_run_iso || '—') + ' · ' + (j.enabled ? t('cron.on') : t('cron.paused')) + '</div>'
+    + '<div class="cron-line">' + t('cron.tg') + ': ' + tg + '</div>'
+    + (j.last_status ? '<div class="cron-line">' + t('cron.last') + ': ' + cronEsc(j.last_status) + '</div>' : '')
+    + '<div class="cron-line cron-pr">' + cronEsc((j.prompt || '').slice(0, 200)) + '</div>'
+    + '<div class="cron-actions">'
+    + '<button class="set-btn" onclick="cronEditJob(\'' + id + '\')">' + t('cron.edit') + '</button>'
+    + '<button class="set-btn" onclick="cronRunJob(\'' + id + '\')">' + t('cron.runNow') + '</button>'
+    + '<button class="set-btn" onclick="cronToggleJob(\'' + id + '\',' + (j.enabled ? 'false' : 'true') + ')">' + (j.enabled ? t('cron.pause') : t('cron.resume')) + '</button>'
+    + '<button class="set-btn danger" onclick="cronDeleteJob(\'' + id + '\')">' + t('cron.delete') + '</button>'
+    + '</div></div>';
+}
+async function renderCron(){
+  const body = document.getElementById('setBody');
+  if(!body) return;
+  body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
+  let data = {jobs: [], tz: 'Europe/Minsk', telegram_chat_id: ''};
+  let cfg = {};
+  try { data = await (await fetch('/api/cron')).json(); } catch(e){}
+  try { cfg = await (await fetch('/api/settings')).json(); } catch(e){}
+  cronJobsCache = data.jobs || [];
+  let h = '<div class="set-form">';
+  h += '<div class="set-sub">' + t('cron.tgTitle') + '</div>';
+  h += '<div class="set-row"><label>' + t('cron.tgToken') + '</label><input id="crTgToken" type="password" placeholder="123456:ABC..." value="' + cronEsc(cfg.telegram_bot_token || '') + '"></div>';
+  h += '<div class="set-grid"><div class="set-row"><label>' + t('cron.tgChat') + '</label><input id="crTgChat" placeholder="123456789" value="' + cronEsc(cfg.telegram_chat_id || '') + '"></div>';
+  h += '<div class="set-row"><label>' + t('cron.tz') + '</label><input id="crTz" value="' + cronEsc(data.tz || cfg.cron_tz || 'Europe/Minsk') + '"></div></div>';
+  h += '<div class="set-hint">' + t('cron.tgHint') + '</div>';
+  h += '<div class="set-actions"><button class="set-btn primary" onclick="cronSaveTelegram()">' + t('settings.save') + '</button><button class="set-btn" onclick="cronTestTelegram()">' + t('cron.tgTest') + '</button></div>';
+  h += '<div class="set-sub">' + t('cron.jobTitle') + '</div>';
+  h += '<input id="crJobId" type="hidden" value="">';
+  h += '<div class="set-grid"><div class="set-row"><label>' + t('cron.name') + '</label><input id="crName" placeholder="' + cronEsc(t('cron.namePh')) + '"></div>';
+  h += '<div class="set-row"><label>' + t('cron.schedule') + '</label><input id="crSchedule" placeholder="0 9 * * *" value="0 9 * * *"></div></div>';
+  h += '<div class="set-hint">' + t('cron.scheduleHint') + '</div>';
+  h += '<div class="set-row"><label>' + t('cron.prompt') + '</label><textarea id="crPrompt" rows="4" placeholder="' + cronEsc(t('cron.promptPh')) + '"></textarea></div>';
+  h += '<div class="set-grid"><div class="set-row"><label>' + t('cron.chatId') + '</label><input id="crChatId" placeholder="' + cronEsc(t('cron.chatIdPh')) + '"></div>';
+  h += '<div class="set-row"><label>' + t('cron.telegram') + '</label><select id="crTelegram"><option value="1" selected>' + t('settings.on') + '</option><option value="0">' + t('settings.off') + '</option></select></div>';
+  h += '<div class="set-row"><label>' + t('cron.active') + '</label><select id="crEnabled"><option value="1" selected>' + t('settings.on') + '</option><option value="0">' + t('settings.off') + '</option></select></div></div>';
+  h += '<div class="set-actions"><button class="set-btn primary" onclick="cronSaveJob()">' + t('cron.saveJob') + '</button><button class="set-btn" onclick="cronResetForm()">' + t('cron.clearForm') + '</button></div>';
+  h += '<div class="set-sub">' + t('cron.listTitle') + '</div>';
+  if(!cronJobsCache.length) h += '<div class="set-hint">' + t('cron.noJobs') + '</div>';
+  else h += '<div class="cron-list">' + cronJobsCache.map(cronCardHtml).join('') + '</div>';
+  h += '<div class="set-status" id="setStatus"></div></div>';
+  body.innerHTML = h;
+}
+async function cronSaveTelegram(){
+  const payload = {
+    telegram_bot_token: ((document.getElementById('crTgToken') || {}).value || '').trim(),
+    telegram_chat_id: ((document.getElementById('crTgChat') || {}).value || '').trim(),
+    cron_tz: ((document.getElementById('crTz') || {}).value || 'Europe/Minsk').trim()
+  };
+  setStatus(t('settings.saving'));
+  try{
+    const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json();
+    if(r.ok) setStatus(t('cron.tgSaved'), 'ok'); else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+async function cronTestTelegram(){
+  try{
+    const payload = {
+      telegram_bot_token: ((document.getElementById('crTgToken') || {}).value || '').trim(),
+      telegram_chat_id: ((document.getElementById('crTgChat') || {}).value || '').trim(),
+      cron_tz: ((document.getElementById('crTz') || {}).value || 'Europe/Minsk').trim()
+    };
+    await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    setStatus(t('settings.saving'));
+    const chatId = ((document.getElementById('crTgChat') || {}).value || '').trim();
+    const r = await fetch('/api/telegram/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({chat_id: chatId})});
+    const d = await r.json();
+    if(d.ok) setStatus(t('cron.tgSent'), 'ok'); else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+function cronResetForm(){
+  const set = function(id, v){ const el = document.getElementById(id); if(el) el.value = v; };
+  set('crJobId', ''); set('crName', ''); set('crSchedule', '0 9 * * *'); set('crPrompt', ''); set('crChatId', '');
+  set('crTelegram', '1'); set('crEnabled', '1');
+  setStatus('');
+}
+function cronEditJob(id){
+  const j = cronJobsCache.find(function(x){ return x.id === id; });
+  if(!j) return;
+  const set = function(elId, v){ const el = document.getElementById(elId); if(el) el.value = v || ''; };
+  set('crJobId', j.id); set('crName', j.name); set('crSchedule', j.schedule); set('crPrompt', j.prompt); set('crChatId', j.chat_id);
+  set('crTelegram', j.telegram ? '1' : '0'); set('crEnabled', j.enabled ? '1' : '0');
+  setStatus(t('cron.editTitle'), 'ok');
+  const el = document.getElementById('crName');
+  if(el && el.scrollIntoView) el.scrollIntoView({block: 'center'});
+}
+async function cronSaveJob(){
+  const id = ((document.getElementById('crJobId') || {}).value || '').trim();
+  const name = ((document.getElementById('crName') || {}).value || '').trim();
+  const schedule = ((document.getElementById('crSchedule') || {}).value || '').trim();
+  const prompt = ((document.getElementById('crPrompt') || {}).value || '').trim();
+  const chat_id = ((document.getElementById('crChatId') || {}).value || '').trim();
+  const telegram = ((document.getElementById('crTelegram') || {}).value || '1') === '1';
+  const enabled = ((document.getElementById('crEnabled') || {}).value || '1') === '1';
+  if(!name){ setStatus(t('cron.needName'), 'err'); return; }
+  if(!schedule){ setStatus(t('cron.needSchedule'), 'err'); return; }
+  if(!prompt){ setStatus(t('cron.needPrompt'), 'err'); return; }
+  const payload = {name: name, schedule: schedule, prompt: prompt, telegram: telegram, chat_id: chat_id, enabled: enabled};
+  if(id) payload.id = id;
+  setStatus(t('settings.saving'));
+  try{
+    const r = await fetch('/api/cron/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json();
+    if(r.ok && d.ok){ await renderCron(); setStatus(t('cron.saved'), 'ok'); }
+    else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+async function cronRunJob(id){
+  try{
+    const r = await fetch('/api/cron/run', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
+    const d = await r.json();
+    if(r.ok && d.ok) setStatus(t('cron.started'), 'ok'); else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+async function cronToggleJob(id, enabled){
+  try{
+    const r = await fetch('/api/cron/toggle', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id, enabled: enabled})});
+    const d = await r.json();
+    if(r.ok && d.ok){ await renderCron(); setStatus(t('cron.saved'), 'ok'); } else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+async function cronDeleteJob(id){
+  const ok = await askConfirm({title: t('cron.confirmDel'), text: '', ok: t('cron.delete')});
+  if(!ok) return;
+  try{
+    const r = await fetch('/api/cron/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
+    const d = await r.json();
+    if(r.ok && d.ok){ await renderCron(); setStatus(t('cron.deleted'), 'ok'); } else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
 async function renderPrompt(){
   const body = document.getElementById('setBody');
   body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
@@ -3057,6 +3296,7 @@ try{ applyI18n(); }catch(e){}
         <button class="mt" id="stTabTools" onclick="setTab('tools')" data-i18n="settings.tools">Tools</button>
         <button class="mt" id="stTabGuide" onclick="setTab('guide')" data-i18n="settings.guide">Guide</button>
         <button class="mt" id="stTabMcp" onclick="setTab('mcp')" data-i18n="settings.mcp">MCP</button>
+        <button class="mt" id="stTabCron" onclick="setTab('cron')" data-i18n="settings.cronTab">Tasks</button>
       </div>
       <div class="modal-body" id="setBody"></div>
     </div>

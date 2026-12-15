@@ -30,6 +30,9 @@ DEFAULTS = {
     "image_api_key": "",
     "image_api_url": "",
     "image_model": "",
+    "telegram_bot_token": "",
+    "telegram_chat_id": "",
+    "cron_tz": "Europe/Minsk",
 }
 
 
@@ -103,6 +106,18 @@ def save(patch: dict) -> dict:
         cur["image_model"] = str(patch.get("image_model") or "").strip()[:100]
     if "exa_api_key" in patch:
         cur["exa_api_key"] = str(patch.get("exa_api_key") or "").strip()[:200]
+    if "telegram_bot_token" in patch:
+        cur["telegram_bot_token"] = str(patch.get("telegram_bot_token") or "").strip()[:200]
+    if "telegram_chat_id" in patch:
+        cur["telegram_chat_id"] = str(patch.get("telegram_chat_id") or "").strip()[:100]
+    if "cron_tz" in patch:
+        tz = str(patch.get("cron_tz") or "").strip()[:64] or "Europe/Minsk"
+        try:
+            from zoneinfo import ZoneInfo
+            ZoneInfo(tz)
+            cur["cron_tz"] = tz
+        except Exception:
+            cur["cron_tz"] = "Europe/Minsk"
     if "tools_disabled" in patch and isinstance(patch["tools_disabled"], list):
         cur["tools_disabled"] = [str(x) for x in patch["tools_disabled"]][:200]
     tmp = PATH.with_suffix(".tmp")

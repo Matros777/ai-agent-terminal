@@ -1745,3 +1745,218 @@ def append_chat_log(role: str, content: str) -> None:
 
 def load_chat_log() -> list:
     return _load_memory()["chat_log"]
+
+
+# ----------------------------------------------------------------------------
+# Скиллы (workspace/skills/*.md) — пошаговые инструкции для агента
+# ----------------------------------------------------------------------------
+SKILLS_DIR = WORKSPACE_DIR / "skills"
+
+
+def _skill_meta(path: Path):
+    """(name, description) из front matter --- ... --- или из имени/первой строки."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        return path.stem, ""
+    name, desc = path.stem, ""
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.S)
+    if m:
+        for line in m.group(1).splitlines():
+            if ":" not in line:
+                continue
+            k, v = line.split(":", 1)
+            k = k.strip().lower()
+            v = v.strip().strip('"').strip("'")
+            if k == "name" and v:
+                name = v
+            elif k in ("description", "desc") and v:
+                desc = v
+    if not desc:
+        for line in text.splitlines():
+            st = line.strip()
+            if st and not st.startswith("---") and not st.startswith("#") and not st.startswith("```"):
+                desc = st[:180]
+                break
+    return name, desc
+
+
+def skills_catalog() -> list:
+    """Список скиллов: [{name, description, file, path}]."""
+    out = []
+    try:
+        SKILLS_DIR.mkdir(parents=True, exist_ok=True)
+        files = sorted(SKILLS_DIR.rglob("*.md"))
+    except Exception:
+        return out
+    for p in files[:200]:
+        try:
+            if not p.is_file():
+                continue
+            name, desc = _skill_meta(p)
+            out.append({
+                "name": name,
+                "description": desc,
+                "file": str(p.relative_to(SKILLS_DIR)).replace("\\", "/"),
+                "path": p,
+            })
+        except Exception:
+            continue
+    return out
+
+
+def tool_skills_list(args: dict) -> str:
+    cat = skills_catalog()
+    if not cat:
+        return ("Скиллов пока нет. Папка: workspace/skills/ (файлы *.md). "
+                "Создай скилл через write_file: workspace/skills/<name>.md с front matter "
+                "---\nname: ...\ndescription: ...\n--- и текстом инструкции.")
+    lines = ["Скиллы (%d):" % len(cat)]
+    for x in cat[:100]:
+        lines.append("- %s — %s (skills/%s)" % (x["name"], x["description"] or "без описания", x["file"]))
+    lines.append('Перед работой по теме скилла вызови skill_view {"name": "<имя>"} и следуй инструкции.')
+    return "\n".join(lines)
+
+
+def tool_skill_view(args: dict) -> str:
+    raw = str((args or {}).get("name") or "").strip()
+    if not raw:
+        return "ОШИБКА: нужен name скилла. Список — skills_list."
+    norm = raw.replace("\\", "/").lower()
+    if norm.startswith("workspace/"):
+        norm = norm[len("workspace/"):]
+    if norm.startswith("skills/"):
+        norm = norm[len("skills/"):]
+    if norm.endswith(".md"):
+        norm = norm[:-3]
+    cat = skills_catalog()
+    match = None
+    for x in cat:
+        f = x["file"].lower()
+        if f.endswith(".md"):
+            f = f[:-3]
+        if f == norm or x["name"].lower() == norm or f.split("/")[-1] == norm.split("/")[-1]:
+            match = x
+            break
+    if match is None:
+        names = ", ".join(x["name"] for x in cat[:40]) or "нет скиллов"
+        return "ОШИБКА: скилл «%s» не найден. Доступны: %s" % (raw, names)
+    try:
+        text = match["path"].read_text(encoding="utf-8", errors="replace")
+    except Exception as e:
+        return "ОШИБКА чтения скилла: %s" % e
+    if len(text) > 12000:
+        text = text[:12000] + "\n... [скилл обрезан до 12000 символов]"
+    return "=== SKILL: %s (%s) ===\n%s" % (match["name"], match["file"], text)
+
+
+# ----------------------------------------------------------------------------
+# Планировщик задач (cron) + Telegram
+# ----------------------------------------------------------------------------
+
+def tool_cronjob_manage(args: dict) -> str:
+    """Создание/управление регулярными задачами агента."""
+    import cronjobs
+    a = args or {}
+    action = str(a.get("action") or "list").strip().lower()
+    if action in ("list", "ls", "show"):
+        jobs = cronjobs.list_jobs()
+        if not jobs:
+            return "Задач пока нет. Создай: cronjob_manage action=create, name, schedule, prompt, telegram=true."
+        lines = ["Задачи (%d):" % len(jobs)]
+        for j in jobs:
+            lines.append(
+                "- [%s] %s | расписание: %s | след. запуск: %s | %s | telegram: %s%s%s" % (
+                    j.get("id"), j.get("name"), j.get("schedule"),
+                    j.get("next_run_iso") or "выкл",
+                    "вкл" if j.get("enabled", True) else "пауза",
+                    "да" if j.get("telegram", True) else "нет",
+                    (" | chat_id: " + j.get("chat_id")) if j.get("chat_id") else "",
+                    (" | последний статус: " + str(j.get("last_status"))) if j.get("last_status") else "",
+                )
+            )
+        return "\n".join(lines)
+    if action in ("create", "add", "update", "edit"):
+        tg = a.get("telegram", True)
+        if isinstance(tg, str):
+            tg = tg.strip().lower() not in ("false", "0", "no", "нет", "off")
+        data = {
+            "id": a.get("id") or "",
+            "name": a.get("name") or "",
+            "schedule": a.get("schedule") or "",
+            "prompt": a.get("prompt") or a.get("task") or "",
+            "telegram": bool(tg),
+            "chat_id": a.get("chat_id") or "",
+            "enabled": bool(a.get("enabled", True)),
+        }
+        if action in ("update", "edit") and not data["id"]:
+            return "ОШИБКА: для update нужен id задачи (смотри action=list)."
+        if action in ("update", "edit"):
+            old = cronjobs.get_job(data["id"])
+            if not old:
+                return "ОШИБКА: задача %s не найдена" % data["id"]
+            data["name"] = a.get("name", old.get("name"))
+            data["schedule"] = a.get("schedule", old.get("schedule"))
+            data["prompt"] = a.get("prompt", a.get("task", old.get("prompt")))
+            if "telegram" not in a:
+                data["telegram"] = bool(old.get("telegram", True))
+            if "chat_id" not in a:
+                data["chat_id"] = old.get("chat_id", "")
+            if "enabled" not in a:
+                data["enabled"] = bool(old.get("enabled", True))
+        res = cronjobs.save_job(data)
+        if not res.get("ok"):
+            return "ОШИБКА: " + str(res.get("error"))
+        j = res.get("job") or {}
+        extra = ""
+        try:
+            import settings
+            cfg = settings.load()
+            if j.get("telegram", True) and not (cfg.get("telegram_bot_token") or "").strip():
+                extra = " Внимание: токен Telegram-бота не задан (Настройки → Задачи) — отчёт пока некуда отправить."
+        except Exception:
+            pass
+        return ("OK: задача %s «%s» | id: %s | cron: %s | след. запуск: %s | telegram: %s%s" % (
+            "обновлена" if action in ("update", "edit") else "создана",
+            j.get("name"), j.get("id"), j.get("schedule"), j.get("next_run_iso") or "выкл",
+            "да" if j.get("telegram", True) else "нет", extra))
+    if action in ("delete", "remove", "del"):
+        res = cronjobs.delete_job(a.get("id") or a.get("name") or "")
+        if not res.get("ok") and a.get("name"):
+            for j in cronjobs.list_jobs():
+                if (j.get("name") or "").lower() == str(a.get("name")).strip().lower():
+                    res = cronjobs.delete_job(j.get("id"))
+                    break
+        return "OK: задача удалена" if res.get("ok") else "ОШИБКА: " + str(res.get("error"))
+    if action in ("pause", "disable", "resume", "enable"):
+        res = cronjobs.toggle_job(a.get("id") or "", action in ("resume", "enable"))
+        if not res.get("ok"):
+            return "ОШИБКА: " + str(res.get("error"))
+        j = res.get("job") or {}
+        return "OK: задача %s — %s" % (j.get("name"), "включена" if j.get("enabled") else "на паузе")
+    if action in ("run", "run_now", "now"):
+        res = cronjobs.run_job_now(a.get("id") or "")
+        return "OK: задача запущена сейчас" if res.get("ok") else "ОШИБКА: " + str(res.get("error"))
+    return "ОШИБКА: неизвестное action «%s». Доступны: list, create, update, delete, pause, resume, run." % action
+
+
+TOOLS["skills_list"] = {
+    "fn": tool_skills_list,
+    "description": "Список скиллов агента (workspace/skills/*.md): накопленные пошаговые инструкции",
+    "args": "{}",
+}
+TOOLS["skill_view"] = {
+    "fn": tool_skill_view,
+    "description": "Прочитать скилл целиком по имени — перед задачей, для которой есть подходящий скилл",
+    "args": '{"name": "имя скилла"}',
+}
+TOOLS["cronjob_manage"] = {
+    "fn": tool_cronjob_manage,
+    "description": ("Планировщик задач (cron): создавать/менять/удалять/запускать регулярные задачи агента. "
+                   "Расписание — cron из 5 полей: минута час день месяц день_недели ('0 9 * * *' = каждый день 09:00, "
+                   "по часовому поясу из настроек cron_tz). У каждой задачи свой prompt-текст; отчёт сохраняется "
+                   "в отдельный чат и отправляется в Telegram (нужны токен бота в настройках и chat_id). "
+                   "Действия: list, create, update, delete, pause, resume, run."),
+    "args": ('{"action": "create|list|update|delete|pause|resume|run", "id": "c_...", "name": "утренний BTC-отчёт", '
+             '"schedule": "0 9 * * *", "prompt": "текст задания агенту", "telegram": true, "chat_id": "123456789"}'),
+}

@@ -248,8 +248,17 @@ Call exa_search before answering unless you're certain the answer can't have cha
 - objective — зачем этот поиск: какие страницы должны быть выше, что исключить, какие факты или цифры вытащить.
 Не добавляй фильтры по доменам и датам и не ставь numResults «на всякий случай»: свежесть выражай словами в query («latest», «recent», «in 2026»). Жёсткие фильтры — только если БОСС сам назвал окно дат или список сайтов.
 Инструмент возвращает highlights и URL. В ответе ссылайся на источники и не выдумывай цифры, которых нет в результатах.
-"""
 
+=== ПЛАНИРОВЩИК ЗАДАЧ (CRON) И TELEGRAM ===
+- Если пользователь просит регулярно (каждый день / каждую неделю / в 9:00 / по расписанию) присылать отчёт или выполнять задачу — создай её инструментом cronjob_manage (action=create): name, schedule (cron из 5 полей: минута час день месяц день_недели; "0 9 * * *" = ежедневно в 09:00), prompt (подробный текст задания для агента), telegram=true, chat_id (если пользователь дал свой, иначе пусто — возьмётся из настроек).
+- Время расписания — в часовом поясе из настроек (по умолчанию Europe/Minsk). Если время сказано словами («завтра», «каждый вечер в 18:30») — сам преобразуй в cron.
+- Управление задачами: cronjob_manage action=list/update/delete/pause/resume/run. Для update/delete/pause/run нужен id (сначала list).
+- Отчёт по задаче сохраняется в отдельный чат «⏰ <name>» и отправляется в Telegram, если заданы токен бота (Настройки → Задачи) и chat_id. Если токена/чата нет — создай задачу и напомни пользователю вписать их в Настройках → Задачи.
+
+=== СКИЛЛЫ (workspace/skills/) ===
+- Перед сложной задачей (деплой, SEO, вёрстка, x402, повторяемые сценарии пользователя) вызови skills_list; если есть подходящий скилл — skill_view {"name": "..."} и следуй ему.
+- Если в ходе работы получился хороший повторяемый рецепт — сохрани скилл: write_file в workspace/skills/<имя>.md с front matter (---\nname: ...\ndescription: ...\n---) и пошаговой инструкцией.
+"""
 TOOL_HINT = None  # заполняется при первом вызове
 
 
@@ -316,8 +325,18 @@ def _system_prompt() -> str:
             )
     except Exception:
         mcp_block = ""
+    skills_block = ""
+    try:
+        import real_tools as _rt
+        _cat = _rt.skills_catalog()
+        if _cat:
+            _lines = ["- %s: %s (skills/%s)" % (x["name"], x["description"] or "без описания", x["file"]) for x in _cat[:40]]
+            skills_block = ("\n\n=== ДОСТУПНЫЕ СКИЛЛЫ (workspace/skills/) ===\n" + "\n".join(_lines) +
+                            "\nПравило: если задача совпадает со скиллом — сначала вызови skill_view {\"name\": \"<имя>\"} и следуй инструкции.")
+    except Exception:
+        skills_block = ""
     tail = ("\n\n=== ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ ПОЛЬЗОВАТЕЛЯ ===\n" + extra) if extra else ""
-    return base_prompt + hint + attach_block + mcp_block + mode_block + tail
+    return base_prompt + hint + skills_block + attach_block + mcp_block + mode_block + tail
 
 
 OVERLOAD_HTTP = {429, 500, 502, 503, 504}

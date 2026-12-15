@@ -2337,3 +2337,16 @@ body.files-open .files-panel { margin-right: 0; }
 @media (max-width: 860px) {
   .msg .bubble { font-size: 15px; }
 }
+
+/* === CRON TASKS === */
+.cron-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.cron-card { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12); border-radius: 9px; padding: 10px 12px; }
+.cron-card.off { opacity: .6; }
+.cron-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+.cron-id { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #7d8da4; }
+.cron-line { font-size: 12px; color: #b9c7d6; line-height: 1.45; word-break: break-word; }
+.cron-line code { font-family: 'Share Tech Mono', monospace; color: #8fd9ea; }
+.cron-pr { color: #8fa0b4; font-size: 11.5px; margin-top: 2px; }
+.cron-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cron-actions .set-btn { padding: 5px 10px; font-size: 11.5px; }
+@media (max-width: 560px){ .cron-head { flex-direction: column; gap: 2px; } }

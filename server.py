@@ -32,6 +32,7 @@ import files as file_store
 import mcp_client
 import providers
 import settings
+import cronjobs
 
 SESSION_COOKIE = "ai_session"
 
@@ -490,6 +491,28 @@ class Handler(SimpleHTTPRequestHandler):
                     (data.get("id") or "").strip(), data.get("model") or ""))
             return self._json({"ok": False, "error": "unknown action"}, 404)
 
+        if self.path == "/api/cron/save":
+            data = self._body()
+            res = cronjobs.save_job(data)
+            return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/cron/delete":
+            data = self._body()
+            res = cronjobs.delete_job((data.get("id") or "").strip())
+            return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/cron/toggle":
+            data = self._body()
+            res = cronjobs.toggle_job((data.get("id") or "").strip(), bool(data.get("enabled")))
+            return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/cron/run":
+            data = self._body()
+            res = cronjobs.run_job_now((data.get("id") or "").strip())
+            return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/telegram/test":
+            data = self._body()
+            res = cronjobs.telegram_send("AI Agent Terminal: тестовое сообщение — связь с Telegram работает.",
+                                         chat_id=(data.get("chat_id") or "").strip() or None)
+            return self._json(res, 200 if res.get("ok") else 400)
+
         if self.path == "/api/mcp/save":
             data = self._body()
             res = mcp_client.save_server(data)
@@ -771,6 +794,12 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(blob)
             return
 
+        if _path == "/api/cron":
+            cfg = settings.load()
+            return self._json({"ok": True, "jobs": cronjobs.list_jobs(),
+                               "tz": cfg.get("cron_tz") or "Europe/Minsk",
+                               "telegram_token_set": bool((cfg.get("telegram_bot_token") or "").strip()),
+                               "telegram_chat_id": cfg.get("telegram_chat_id") or ""})
         if _path == "/api/mcp":
             return self._json(mcp_client.list_servers())
         if _path == "/api/mcp/presets":
@@ -876,6 +905,10 @@ def main():
     print(f"   http://localhost:{port}")
     print(f"   Инструментов: {len(TOOLS)} | Память: memory.json")
     print("=" * 56)
+    try:
+        cronjobs.start()
+    except Exception as e:
+        print("[cron] start error:", e, file=sys.stderr)
     try:
         if mcp_client.ensure_defaults():
             print("   MCP: добавлен Playwright (headless Chromium) по умолчанию")
