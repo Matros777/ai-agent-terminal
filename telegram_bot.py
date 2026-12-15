@@ -223,18 +223,20 @@ def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) 
 # ----------------------------------------------------------------------------
 # Bot profile (description / short description / commands / avatar logo)
 # ----------------------------------------------------------------------------
-PROFILE_VERSION = "2"
+PROFILE_VERSION = "3"
 BOT_SHORT_DESCRIPTION = (
     "Self-hosted AI agent: 35 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
 )
-BOT_DESCRIPTION = (
-    "AI Agent Terminal — self-hosted AI agent in Telegram.\n"
-    "• 35 tools: web search, Playwright browser, image generation, MCP, crypto, SEO, skills, cron.\n"
-    "• Text, photos (vision) and voice messages — the agent replies with Markdown and images.\n"
-    "• Sessions are saved to web History with a Telegram badge.\n"
-    "• Token and chat ID are set in Settings → General (not in code); only your chat ID is allowed.\n"
-    "Commands: /new /id /help"
+BOT_UNIFIED_TEXT = (
+    "🤖 AI Agent Terminal — self-hosted AI agent in Telegram.\n\n"
+    "🛠 35 tools: web search, Playwright browser, image generation, MCP, crypto, SEO, skills, cron.\n"
+    "🖼 Send text, photos (vision) or voice messages (speech recognition) — replies with Markdown and images.\n"
+    "🗂 Sessions are saved to History with a Telegram badge.\n"
+    "⚙️ Token and chat ID are set in Settings → General, not in code; only your chat ID is allowed.\n"
+    "🔒 Self-hosted: your keys and data stay on your machine.\n\n"
+    "Commands: /new · /id · /help"
 )
+BOT_DESCRIPTION = BOT_UNIFIED_TEXT
 BOT_COMMANDS = [
     {"command": "start", "description": "Start the bot"},
     {"command": "new", "description": "Start a new session"},
@@ -250,6 +252,7 @@ def _sync_bot_profile(token: str, sig: str) -> None:
             st = _load_state()
             if st.get("profile_ver") == PROFILE_VERSION and st.get("profile_token_sig") == sig:
                 return
+            photo_done = (st.get("profile_photo_sig") == sig)
         core_ok = True
         for method, params in (
             ("setMyDescription", {"description": BOT_DESCRIPTION[:512]}),
@@ -260,15 +263,18 @@ def _sync_bot_profile(token: str, sig: str) -> None:
             if not r.get("ok"):
                 core_ok = False
                 print("[telegram] %s failed: %s" % (method, str(r.get("error"))[:160]), file=sys.stderr)
+        photo_ok = photo_done
         avatar = BASE_DIR / "assets" / "telegram-avatar.jpg"
-        if avatar.exists():
+        if avatar.exists() and not photo_done:
             try:
                 data = avatar.read_bytes()
                 r = _multipart_fields(token, "setMyProfilePhoto", {
                     "photo": json.dumps({"type": "static", "photo": "attach://avatar"}),
                     "avatar": ("telegram-avatar.jpg", data, "image/jpeg"),
                 }, timeout=60)
-                if not r.get("ok"):
+                if r.get("ok"):
+                    photo_ok = True
+                else:
                     print("[telegram] setMyProfilePhoto failed:", str(r.get("error"))[:160], file=sys.stderr)
             except Exception as e:
                 print("[telegram] avatar error:", e, file=sys.stderr)
@@ -277,6 +283,8 @@ def _sync_bot_profile(token: str, sig: str) -> None:
                 st = _load_state()
                 st["profile_ver"] = PROFILE_VERSION
                 st["profile_token_sig"] = sig
+                if photo_ok:
+                    st["profile_photo_sig"] = sig
                 _save_state(st)
             print("[telegram] bot profile synced (description, commands, avatar)", file=sys.stderr)
     except Exception as e:
@@ -562,13 +570,15 @@ def _load_media(url: str):
     return None
 
 
-def send_image(token: str, chat_id, url: str, caption: str = None) -> bool:
+def send_image(token: str, chat_id, url: str, caption: str = None, parse_mode: str = None) -> bool:
     media = _load_media(url)
     if not media:
         if url.startswith("http://") or url.startswith("https://"):
             params = {"chat_id": chat_id, "photo": url}
             if caption:
-                params["caption"] = str(caption)[:1000]
+                params["caption"] = str(caption)[:1024]
+                if parse_mode:
+                    params["parse_mode"] = parse_mode
             r = api_call(token, "sendPhoto", params, timeout=60)
             return bool(r.get("ok"))
         return False
@@ -577,16 +587,28 @@ def send_image(token: str, chat_id, url: str, caption: str = None) -> bool:
     is_img = mime.startswith("image/") or ext in (".png", ".jpg", ".jpeg", ".webp", ".gif")
     fields = {"chat_id": chat_id}
     if caption:
-        fields["caption"] = str(caption)[:1000]
+        fields["caption"] = str(caption)[:1024]
+        if parse_mode:
+            fields["parse_mode"] = parse_mode
     if is_img and mime in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
         r = _multipart_api(token, "sendPhoto", fields, "photo", fname, data, mime)
         if r.get("ok"):
             return True
     fields_doc = {"chat_id": chat_id}
     if caption:
-        fields_doc["caption"] = str(caption)[:1000]
+        fields_doc["caption"] = str(caption)[:1024]
+        if parse_mode:
+            fields_doc["parse_mode"] = parse_mode
     r = _multipart_api(token, "sendDocument", fields_doc, "document", fname, data, mime or "application/octet-stream")
     return bool(r.get("ok"))
+
+
+def _send_welcome(token: str, tg_id) -> None:
+    """One combined welcome/description message: logo photo + caption (fallback to text)."""
+    cap = md_to_tg_html(BOT_UNIFIED_TEXT)
+    ok = send_image(token, tg_id, "/assets/logo.png", caption=cap, parse_mode="HTML")
+    if not ok:
+        send_formatted(token, tg_id, BOT_UNIFIED_TEXT)
 
 
 def _download_tg_file(token: str, file_id: str, max_bytes: int = 20 * 1024 * 1024):
@@ -726,20 +748,7 @@ def _get_session_chat(tg_chat_id: str, first_text: str) -> str:
 # ----------------------------------------------------------------------------
 # Commands / messages
 # ----------------------------------------------------------------------------
-HELP_TEXT = (
-    "AI Agent Terminal bot\n\n"
-    "Send a text task, a photo, or a voice message — the agent runs with all tools "
-    "(web search, Playwright browser, image generation, MCP, crypto, SEO, skills, scheduled tasks) "
-    "and replies here with Markdown and images.\n\n"
-    "• Photos are passed to a vision model (if the selected model supports vision).\n"
-    "• Voice messages are transcribed automatically (speech recognition) and executed as text.\n\n"
-    "Commands:\n"
-    "/new — start a new session (new chat in History)\n"
-    "/id — show this chat ID\n"
-    "/help — this message\n\n"
-    "Only the configured chat ID can use this bot. Every Telegram session is saved to the AI Agent Terminal "
-    "History with a Telegram badge."
-)
+HELP_TEXT = BOT_UNIFIED_TEXT
 
 
 def _reset_session(tg_chat_id: str) -> None:
@@ -788,7 +797,7 @@ def _handle_update(token: str, update: dict) -> None:
     if text.startswith("/"):
         cmd = text.split()[0].split("@")[0].lower()
         if cmd in ("/start", "/help"):
-            _send_raw(token, tg_id, HELP_TEXT)
+            _send_welcome(token, tg_id)
         elif cmd == "/id":
             _send_raw(token, tg_id, "Chat ID: %s" % tg_id_s)
         elif cmd == "/new":
