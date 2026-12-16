@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z34">
+<link rel="stylesheet" href="css/style.css?v=20261216z35">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -185,7 +185,7 @@
           <div class="fp-term-out" id="fpTermOut" aria-live="polite"><div class="fp-term-welcome" id="fpTermWelcome" data-i18n="term.hint">Enter — run · ↑↓ history · cd changes folder</div></div>
           <div class="fp-term-line">
             <span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span>
-            <input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command">
+            <textarea id="fpTermIn" class="fp-term-in" rows="5" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command"></textarea>
             <button type="button" class="fp-term-run" id="fpTermRun" title="Run" onclick="termRun()">↵</button>
           </div>
         </div>
@@ -2032,11 +2032,13 @@ async function termRun(){
     if(!inp || inp.dataset.wired) return;
     inp.dataset.wired = '1';
     inp.addEventListener('keydown', function(e){
-      if(e.key === 'Enter'){ e.preventDefault(); termRun(); }
-      else if(e.key === 'ArrowUp'){
-        if(termHistory.length){ e.preventDefault(); termHistPos = Math.max(0, termHistPos - 1); inp.value = termHistory[termHistPos] || ''; }
-      } else if(e.key === 'ArrowDown'){
-        if(termHistory.length){ e.preventDefault(); termHistPos = Math.min(termHistory.length, termHistPos + 1); inp.value = termHistPos >= termHistory.length ? '' : (termHistory[termHistPos] || ''); }
+      if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); termRun(); return; }
+      if(inp.value.indexOf('\n') === -1){
+        if(e.key === 'ArrowUp'){
+          if(termHistory.length){ e.preventDefault(); termHistPos = Math.max(0, termHistPos - 1); inp.value = termHistory[termHistPos] || ''; }
+        } else if(e.key === 'ArrowDown'){
+          if(termHistory.length){ e.preventDefault(); termHistPos = Math.min(termHistory.length, termHistPos + 1); inp.value = termHistPos >= termHistory.length ? '' : (termHistory[termHistPos] || ''); }
+        }
       }
     });
     inp.addEventListener('click', function(){ termInit(); });
