@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z4">
+<link rel="stylesheet" href="css/style.css?v=20261216z5">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -270,6 +270,7 @@ const I18N = {
     "memory.error": "Error: ",
     "lb.download": "⤓ Download",
     "lb.delete": "🗑 Delete",
+    "fv.binaryHint": "No inline preview for this file type — download it to open.",
     "confirm.purgeMem": "PURGE ALL MEMORY?",
     "confirm.purgeTitle": "Purge memory",
     "confirm.restartTitle": "Restart server",
@@ -564,6 +565,7 @@ const I18N = {
     "memory.error": "Ошибка: ",
     "lb.download": "⤓ Скачать",
     "lb.delete": "🗑 Удалить",
+    "fv.binaryHint": "Для этого типа файлов нет встроенного просмотра — скачайте, чтобы открыть.",
     "confirm.purgeMem": "ОЧИСТИТЬ ВСЮ ПАМЯТЬ?",
     "confirm.purgeTitle": "Очистка памяти",
     "confirm.restartTitle": "Перезапуск сервера",
@@ -1767,8 +1769,7 @@ function panelFileClick(path){
     if(idx >= 0){ memImages = panelImages; openViewer(idx); }
     return;
   }
-  if(f.kind === 'text'){ openFileViewer(f); return; }
-  window.open('/api/files/raw?path=' + encodeURIComponent(f.path) + '&download=1', '_blank');
+  openFileViewer(f);
 }
 function panelAttachClick(path){
   const f = panelEntries.find(function(x){ return x.path === path; });
@@ -1834,32 +1835,125 @@ function memFileOpen(path){
   if(!f) return;
   if(f.type === 'dir'){ memFilesEnter(f.path); return; }
   if(f.kind === 'image'){ memFilesPreview(f.path); return; }
-  if(f.kind === 'text'){ openFileViewer(f); return; }
-  window.open('/api/files/raw?path=' + encodeURIComponent(f.path) + '&download=1', '_blank');
+  openFileViewer(f);
 }
 
+let fvState = { path: '', text: '', kind: 'text', blobUrl: '' };
+const FV_TEXT_EXT = ['txt','md','markdown','py','js','mjs','cjs','ts','tsx','jsx','json','jsonc','html','htm','css','scss','sass','less','csv','tsv','log','yml','yaml','xml','svg','ini','cfg','conf','sh','bash','zsh','ps1','bat','cmd','c','h','cpp','hpp','cc','cs','java','go','rs','sql','toml','php','rb','kt','kts','swift','lua','r','pl','dart','zig','nim','clj','ex','exs','graphql','gql','proto','tf','hcl','vue','svelte','diff','patch','rst','tex'];
+const FV_MEDIA_MIME = { pdf: 'application/pdf', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', aac: 'audio/aac', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/mp4', ogv: 'video/ogg' };
+const FV_LANG_MAP = { py: 'python', pyw: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', json: 'json', jsonc: 'json', html: 'xml', htm: 'xml', xml: 'xml', svg: 'xml', css: 'css', scss: 'scss', sass: 'scss', less: 'less', md: 'markdown', markdown: 'markdown', sh: 'bash', bash: 'bash', zsh: 'bash', ps1: 'powershell', yml: 'yaml', yaml: 'yaml', toml: 'ini', ini: 'ini', cfg: 'ini', conf: 'ini', sql: 'sql', rs: 'rust', go: 'go', java: 'java', kt: 'kotlin', kts: 'kotlin', swift: 'swift', c: 'c', h: 'c', cpp: 'cpp', hpp: 'cpp', cc: 'cpp', cs: 'csharp', php: 'php', rb: 'ruby', lua: 'lua', r: 'r', pl: 'perl', dart: 'dart', diff: 'diff', patch: 'diff', vue: 'xml', svelte: 'xml', proto: 'protobuf', tf: 'ini', hcl: 'ini', csv: 'plaintext', tsv: 'plaintext', log: 'plaintext', txt: 'plaintext' };
+function fvExt(name){
+  const n = String(name || '').toLowerCase();
+  if (n === 'dockerfile' || n.indexOf('dockerfile.') === 0) return 'dockerfile';
+  if (n === 'makefile') return 'makefile';
+  const i = n.lastIndexOf('.');
+  return i >= 0 ? n.slice(i + 1) : '';
+}
+function fvKind(f){
+  const ext = fvExt(f && f.name);
+  if (f && f.kind === 'image') return 'image';
+  if (ext === 'pdf') return 'pdf';
+  if (['mp3','wav','ogg','oga','m4a','flac','aac'].indexOf(ext) >= 0) return 'audio';
+  if (['mp4','webm','mov','m4v','ogv'].indexOf(ext) >= 0) return 'video';
+  if ((f && f.kind === 'text') || FV_TEXT_EXT.indexOf(ext) >= 0) return 'text';
+  return 'binary';
+}
+function fvLangFor(name){
+  const ext = fvExt(name);
+  if (ext === 'dockerfile') return 'dockerfile';
+  if (ext === 'makefile') return 'makefile';
+  return FV_LANG_MAP[ext] || '';
+}
+function fvRawUrl(path, dl){ return '/api/files/raw?path=' + encodeURIComponent(path) + (dl ? '&download=1' : ''); }
+function fvRevokeBlob(){
+  if (fvState && fvState.blobUrl) { try { URL.revokeObjectURL(fvState.blobUrl); } catch(e){} fvState.blobUrl = ''; }
+}
+function copyFileView(){
+  if (fvState.kind !== 'text' || !fvState.text) return;
+  try { copyText(fvState.text); } catch(e){}
+  const b = document.getElementById('fileViewCopy');
+  if (b) { const o = b.textContent; b.textContent = '✓'; setTimeout(function(){ b.textContent = o; }, 900); }
+}
+function renderCodeViewer(wrap, f, txt){
+  const n = txt.split('\n').length;
+  let nums = '';
+  for (let i = 1; i <= n; i++) nums += (i > 1 ? '\n' : '') + i;
+  wrap.innerHTML = '<div class="fv-code-grid">' +
+    '<pre class="fv-lines" aria-hidden="true"></pre>' +
+    '<div class="fv-code-scroll"><pre class="fv-code"><code id="fvCode"></code></pre></div>' +
+    '</div>';
+  wrap.querySelector('.fv-lines').textContent = nums;
+  const code = wrap.querySelector('#fvCode');
+  code.textContent = txt || '';
+  const lang = fvLangFor(f.name);
+  if (window.hljs && txt && txt.length <= 300000 && lang && lang !== 'plaintext' && hljs.getLanguage(lang)) {
+    try {
+      code.className = 'hljs language-' + lang;
+      hljs.highlightElement(code);
+    } catch(e){}
+  } else { code.className = 'hljs'; }
+}
 async function openFileViewer(f){
   const ov = document.getElementById('fileView');
   const body = document.getElementById('fileViewBody');
   const nameEl = document.getElementById('fileViewName');
   const dl = document.getElementById('fileViewDl');
+  const copyBtn = document.getElementById('fileViewCopy');
   if(!ov || !body) return;
+  fvRevokeBlob();
   ov.hidden = false;
-  nameEl.textContent = f.name + ' · ' + fmtSize(f.size);
-  dl.onclick = function(){ window.open('/api/files/raw?path=' + encodeURIComponent(f.path) + '&download=1', '_blank'); };
-  body.textContent = t('memory.loading');
-  try{
-    const r = await fetch('/api/files/raw?path=' + encodeURIComponent(f.path));
-    let txt = await r.text();
-    if(txt.length > 200000) txt = txt.slice(0, 200000) + '\n... (truncated)';
-    body.textContent = txt || '(empty)';
-  }catch(e){
-    body.textContent = 'Error: ' + e;
+  const kind = fvKind(f);
+  fvState = { path: f.path, text: '', kind: kind, blobUrl: '' };
+  nameEl.textContent = f.name + ' · ' + fmtSize(f.size || 0);
+  dl.onclick = function(){ window.open(fvRawUrl(f.path, true), '_blank'); };
+  if (copyBtn) copyBtn.style.display = (kind === 'text') ? '' : 'none';
+  body.scrollTop = 0;
+  body.innerHTML = '<div class="fv-loading">' + escapeHtml(t('memory.loading')) + '</div>';
+  const rawUrl = fvRawUrl(f.path, false);
+  if (kind === 'image') {
+    body.innerHTML = '<div class="fv-media"><img class="fv-image" src="' + escapeHtml(rawUrl) + '" alt="' + escapeHtml(f.name || '') + '"></div>';
+    return;
   }
+  if (kind === 'pdf' || kind === 'audio' || kind === 'video') {
+    try {
+      const r = await fetch(rawUrl);
+      const buf = await r.arrayBuffer();
+      const ext = fvExt(f.name);
+      const blob = new Blob([buf], { type: FV_MEDIA_MIME[ext] || 'application/octet-stream' });
+      fvState.blobUrl = URL.createObjectURL(blob);
+      const bu = fvState.blobUrl;
+      if (kind === 'pdf') body.innerHTML = '<div class="fv-media fv-media-pdf"><iframe class="fv-frame" src="' + bu + '" title="' + escapeHtml(f.name || '') + '"></iframe></div>';
+      else if (kind === 'audio') body.innerHTML = '<div class="fv-media fv-media-audio"><div class="fv-media-ic">🎵</div><div class="fv-media-name">' + escapeHtml(f.name || '') + '</div><audio class="fv-audio" controls src="' + bu + '"></audio></div>';
+      else body.innerHTML = '<div class="fv-media fv-media-video"><video class="fv-video" controls src="' + bu + '"></video></div>';
+    } catch(e) {
+      body.innerHTML = '<div class="fv-loading">' + escapeHtml(String(e)) + '</div>';
+    }
+    return;
+  }
+  if (kind === 'text') {
+    try {
+      const r = await fetch(rawUrl);
+      let txt = await r.text();
+      if (txt.length > 300000) txt = txt.slice(0, 300000) + '\n… (truncated)';
+      fvState.text = txt;
+      renderCodeViewer(body, f, txt || '(empty)');
+    } catch(e) {
+      body.innerHTML = '<div class="fv-loading">' + escapeHtml(String(e)) + '</div>';
+    }
+    return;
+  }
+  body.innerHTML = '<div class="fv-binary">' +
+    '<div class="fv-bin-ic">📦</div>' +
+    '<div class="fv-bin-name">' + escapeHtml(f.name || 'file') + '</div>' +
+    '<div class="fv-bin-meta">' + escapeHtml(fmtSize(f.size || 0)) + '</div>' +
+    '<div class="fv-bin-hint">' + escapeHtml(t('fv.binaryHint')) + '</div>' +
+    '<button type="button" class="fv-btn fv-bin-dl" onclick="window.open(fvRawUrl(fvState.path, true), \'_blank\')">' + escapeHtml(t('lb.download')) + '</button>' +
+    '</div>';
 }
 function closeFileViewer(){
   const ov = document.getElementById('fileView');
   if(ov) ov.hidden = true;
+  fvRevokeBlob();
 }
 document.addEventListener('keydown', function(e){
   if(e.key === 'Escape'){
@@ -3638,10 +3732,11 @@ try{ applyI18n(); }catch(e){}
       <div class="fv-box">
         <div class="fv-head">
           <span id="fileViewName">file</span>
+          <button type="button" id="fileViewCopy" class="fv-btn" title="Copy" data-i18n-title="msg.copy" onclick="copyFileView()">⧉</button>
           <button type="button" id="fileViewDl" class="fv-btn" title="Download">⤓</button>
           <button type="button" class="fv-btn" onclick="closeFileViewer()">✕</button>
         </div>
-        <pre class="fv-body" id="fileViewBody"></pre>
+        <div class="fv-body-wrap" id="fileViewBody"></div>
       </div>
     </div>
 
