@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z41">
+<link rel="stylesheet" href="css/style.css?v=20261216z42">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -174,7 +174,10 @@
         <button type="button" onclick="pickFiles('imageInput', true)">🖼 <span data-i18n="attach.uploadImage">Upload image</span></button>
       </div>
       <div class="fp-path" id="panelPath"></div>
-      <div class="fp-list" id="panelList"></div>
+      <div class="fp-list-wrap" id="panelListWrap">
+        <div class="fp-list" id="panelList"></div>
+        <div class="fp-sb" id="panelSb" aria-hidden="true"><div class="fp-sb-thumb" id="panelSbThumb"></div></div>
+      </div>
       <div class="fp-hint" data-i18n="files.hint">Click — preview · 📎 attach · 🗑 delete</div>
       <div class="fp-term" id="fpTerm">
         <div class="fp-term-head" onclick="if(event.target===this||event.target.id==='fpTermTitle')toggleTerminal()">
@@ -1879,6 +1882,52 @@ function panelRowHtml(f){
     '<span class="am-name">' + escapeHtml(f.name) + '</span>' +
     (f.type === 'file' ? '<span class="am-size">' + fmtSize(f.size) + '</span>' : '') + acts + '</div>';
 }
+function updatePanelScrollbar(){
+  const list = document.getElementById('panelList');
+  const sb = document.getElementById('panelSb');
+  const th = document.getElementById('panelSbThumb');
+  if(!list || !sb || !th) return;
+  if(!window._panelSbWired){
+    window._panelSbWired = true;
+    list.addEventListener('scroll', updatePanelScrollbar, {passive: true});
+    window.addEventListener('resize', function(){ updatePanelScrollbar(); });
+    if(window.ResizeObserver){
+      try{ new ResizeObserver(function(){ updatePanelScrollbar(); }).observe(list); }catch(e){}
+    }
+    th.addEventListener('pointerdown', function(e){
+      e.preventDefault(); e.stopPropagation();
+      const startY = e.clientY;
+      const startTop = parseFloat(th.style.top) || 0;
+      const maxTop = Math.max(1, sb.clientHeight - th.offsetHeight);
+      const maxScroll = Math.max(1, list.scrollHeight - list.clientHeight);
+      try{ th.setPointerCapture(e.pointerId); }catch(_e){}
+      const move = function(ev){
+        const pos = Math.min(maxTop, Math.max(0, startTop + (ev.clientY - startY)));
+        list.scrollTop = (pos / maxTop) * maxScroll;
+      };
+      const up = function(){
+        try{ th.releasePointerCapture(e.pointerId); }catch(_e){}
+        th.removeEventListener('pointermove', move);
+        th.removeEventListener('pointerup', up);
+        th.removeEventListener('pointercancel', up);
+      };
+      th.addEventListener('pointermove', move);
+      th.addEventListener('pointerup', up);
+      th.addEventListener('pointercancel', up);
+    });
+  }
+  const ch = list.clientHeight, sh = list.scrollHeight;
+  if(sh <= ch + 1){ sb.style.display = 'none'; return; }
+  sb.style.display = 'block';
+  const trackH = sb.clientHeight;
+  const thumbH = Math.min(44, Math.max(26, Math.round(trackH * ch / sh)));
+  th.style.height = thumbH + 'px';
+  const maxScroll = sh - ch;
+  const maxTop = Math.max(0, trackH - thumbH);
+  const top = maxScroll > 0 ? Math.round((list.scrollTop / maxScroll) * maxTop) : 0;
+  th.style.top = top + 'px';
+}
+
 async function loadPanelFiles(dir){
   if(typeof dir === 'string') panelDir = dir;
   const list = document.getElementById('panelList');
@@ -1893,6 +1942,7 @@ async function loadPanelFiles(dir){
     const pathEl = document.getElementById('panelPath');
     if(pathEl) pathEl.innerHTML = panelPathHtml(panelDir);
     list.innerHTML = panelEntries.map(panelRowHtml).join('') || '<div class="am-empty">' + escapeHtml(t('attach.empty')) + '</div>';
+    updatePanelScrollbar();
   }catch(e){ list.innerHTML = '<div class="am-empty">' + escapeHtml(String(e)) + '</div>'; }
 }
 function panelEnterDir(path){ panelDir = path || ''; loadPanelFiles(panelDir); }
@@ -1967,6 +2017,7 @@ function toggleTerminal(){
   const collapsed = box.classList.toggle('collapsed');
   if(btn) btn.textContent = collapsed ? '▸' : '▾';
   if(!collapsed){ const o = document.getElementById('fpTermOut'); if(o) o.scrollTop = o.scrollHeight; }
+  setTimeout(function(){ try{ updatePanelScrollbar(); }catch(e){} }, 60);
 }
 function termInsert(el){
   const out = document.getElementById('fpTermOut');

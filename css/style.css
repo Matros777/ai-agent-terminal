@@ -2732,3 +2732,19 @@ body.files-open .files-panel { margin-right: 0; }
 @supports not selector(::-webkit-scrollbar) {
   .files-panel .fp-list { scrollbar-width: thin; scrollbar-color: #2c2c2c #070707; }
 }
+
+/* === FILES PANEL CUSTOM SHORT SCROLLBAR === */
+.fp-list-wrap { flex: 1 1 auto; min-height: 0; position: relative; display: flex; overflow: hidden; }
+.fp-list-wrap > .fp-list { flex: 1 1 auto; min-height: 0; padding-right: 14px; }
+.files-panel .fp-list { scrollbar-width: none; scrollbar-color: auto; }
+.files-panel .fp-list::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+.fp-sb {
+  position: absolute; top: 4px; bottom: 10px; right: 2px; width: 6px;
+  pointer-events: none; z-index: 2;
+}
+.fp-sb-thumb {
+  position: absolute; left: 0; top: 0; width: 6px; height: 44px; border-radius: 6px;
+  background: #333; pointer-events: auto; cursor: pointer; touch-action: none;
+  transition: background .15s;
+}
+.fp-sb-thumb:hover { background: #4d4d4d; }
