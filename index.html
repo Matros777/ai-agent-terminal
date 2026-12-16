@@ -136,7 +136,7 @@
         <div class="box" id="composerBox">
           <div class="attach-chips" id="attachChips" hidden></div>
           <div class="attach-status" id="attachStatus" hidden></div>
-          <textarea id="input" rows="1" placeholder="Give the agent a task... (markdown code supported)" data-i18n-ph="input.ph" autofocus></textarea>
+          <textarea id="input" rows="1" placeholder="Give the agent a task... (markdown code supported)" data-i18n-ph="input.ph"></textarea>
           <div class="box-foot">
             <button class="attach-btn" id="attachBtn" type="button" title="Attach files" data-i18n-title="attach.title" onclick="toggleAttachMenu(event)">+</button>
             <button class="model-pick" id="modelPick" type="button" title="Model" onclick="toggleModelMenu(event)">
@@ -823,11 +823,20 @@ const loaderStatusTexts=['INITIALIZING NEURAL CORE...','LOADING TOOL ARSENAL...'
 let lsIdx=0;
 const lsTimer=setInterval(()=>{lsIdx=(lsIdx+1)%loaderStatusTexts.length;document.getElementById('loaderStatus').textContent=loaderStatusTexts[lsIdx];},450);
 
+function isMobileUi(){
+  try{
+    if(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+    if(navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')) return true;
+  }catch(e){}
+  return false;
+}
+
 window.addEventListener('load',()=>{
   setTimeout(()=>{
     document.getElementById('loader').classList.add('hidden');
     document.getElementById('app').classList.add('visible');
     clearInterval(lsTimer);
+    if(!isMobileUi()){ const _i=document.getElementById('input'); if(_i){ try{ _i.focus(); }catch(e){} } }
   },2100);
 });
 
@@ -1431,7 +1440,7 @@ async function submit(){
     }
  }
  currentController=null;setBusy(false);
- stats();input.focus();
+ stats();if(!isMobileUi()){try{input.focus();}catch(e){}}
 }
 
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
@@ -2253,7 +2262,7 @@ async function newChat(){
   chat.innerHTML = '';
   await loadChats();
   closeSidebarMobile();
-  input.focus();
+  if(!isMobileUi()) input.focus();
 }
 
 async function openChat(id){
