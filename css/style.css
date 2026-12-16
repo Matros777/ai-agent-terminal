@@ -2488,3 +2488,6 @@ body.files-open .files-panel { margin-right: 0; }
   box-shadow: none;
 }
 .edit-actions { display: none !important; }
+
+/* Revert-to-input button hover */
+.msg-actions button.revert-btn:hover { background: rgba(74, 222, 128, 0.18); border-color: rgba(74, 222, 128, 0.5); color: #d9ffe8; }

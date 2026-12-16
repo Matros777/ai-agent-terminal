@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z3">
+<link rel="stylesheet" href="css/style.css?v=20261216z4">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1270,7 +1270,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  if(msgId) m.dataset.mid=msgId;
  if(whoKey) m.dataset.whoKey=whoKey;
  m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
-   (cls === 'user' ? `<button class="edit-btn" title="${t('msg.edit')}" data-i18n-title="msg.edit" onclick="editMsg(this)">✎</button>` : '')+
+   (cls === 'user' ? `<button class="revert-btn" title="${t('msg.revert')}" data-i18n-title="msg.revert" onclick="revertMsg(this)">↩</button>`+`<button class="edit-btn" title="${t('msg.edit')}" data-i18n-title="msg.edit" onclick="editMsg(this)">✎</button>` : '')+
    `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
    `</span></div><div class="bubble"></div>`;
@@ -2418,6 +2418,38 @@ async function saveEdit(m){
   input.value = newText;
   try { growInput(); } catch(e){}
   submit();
+}
+
+async function revertMsg(btn){
+  if (busy) return;
+  const m = btn.closest('.msg');
+  if (!m) return;
+  const b = m.querySelector('.bubble');
+  const raw = (m.dataset.raw != null && m.dataset.raw !== '') ? m.dataset.raw : (b ? b.innerText : '');
+  const editing = document.querySelector('.msg.user.editing');
+  if (editing && editing !== m) cancelEdit(editing);
+  const all = Array.from(chat.querySelectorAll('.msg'));
+  const idx = all.indexOf(m);
+  const toRemove = idx >= 0 ? all.slice(idx) : [m];
+  const ids = [];
+  toRemove.forEach(function(el){
+    const id = el.dataset.mid;
+    if (id) ids.push(Number(id));
+    el.remove();
+  });
+  msgCount = Math.max(0, msgCount - toRemove.length);
+  for (const id of ids) {
+    try {
+      await fetch('/api/messages/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
+    } catch(e){}
+  }
+  stats();
+  setSendEditHint(false);
+  input.value = raw;
+  input.style.height = '';
+  try { growInput(); } catch(e){}
+  if (!isMobileUi()) { try { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } catch(e){} }
+  try { loadChats(); } catch(e){}
 }
 
 function copyMsg(btn){
