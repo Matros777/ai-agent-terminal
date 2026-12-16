@@ -6,8 +6,8 @@
   --bg: #050505;
   --bg-card: #0a0a0a;
   --bg-card-hover: #121212;
-  --text-primary: #cdbba4;
-  --text-secondary: #9d8e7b;
+  --text-primary: #ffffff;
+  --text-secondary: #a0a0a0;
   --text-muted: #444444;
 
   --neon-pink: #ff00ff;
@@ -443,9 +443,7 @@ body::before {
   border-radius: var(--radius);
   line-height: 1.6;
   font-size: 16.5px;
-  color: #efdfc6;
   font-weight: 500;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
   white-space: pre-wrap;
   word-wrap: break-word;
 }
@@ -596,7 +594,7 @@ body::before {
   font-family: 'Share Tech Mono', monospace;
   font-size: 13px;
   line-height: 1.6;
-  color: #efdfc6;
+  color: #e6edf3;
   background: transparent;
   padding: 0;
   white-space: pre;
@@ -1103,16 +1101,16 @@ pre.code-live {
 .chat-item:hover { background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.35); }
 .chat-item.active { background: rgba(34, 211, 238, 0.14); border-color: var(--neon-blue); box-shadow: 0 0 14px rgba(34, 211, 238, 0.25); }
 .ci-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.ci-body b { font-size: 12px; color: #ecdbc3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ci-body span { font-size: 10px; color: #9d8e7b; font-family: 'Share Tech Mono', monospace; }
+.ci-body b { font-size: 12px; color: #e3f6ff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-body span { font-size: 10px; color: #6f8ba0; font-family: 'Share Tech Mono', monospace; }
 .ci-del {
   flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; cursor: pointer;
-  background: transparent; border: 1px solid transparent; color: #a3917c; font-size: 11px;
+  background: transparent; border: 1px solid transparent; color: #7c93a6; font-size: 11px;
   opacity: 0; transition: .15s;
 }
 .chat-item:hover .ci-del { opacity: 1; }
 .ci-del:hover { color: #ff8aa6; border-color: rgba(236, 72, 153, 0.5); background: rgba(236, 72, 153, 0.12); }
-.chat-empty { font-size: 11px; color: #8d7d6a; font-family: 'Share Tech Mono', monospace; padding: 4px 2px; }
+.chat-empty { font-size: 11px; color: #62798c; font-family: 'Share Tech Mono', monospace; padding: 4px 2px; }
 .chat-results { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
 .chat-res {
   padding: 6px 9px; border-radius: 7px; cursor: pointer;
@@ -2120,7 +2118,7 @@ pre.code-live {
 .brand { border-bottom-color: rgba(255,255,255,.06); }
 .new-chat { background: linear-gradient(180deg, #0d0d0d, #090909); }
 .new-chat:hover { background: linear-gradient(180deg, #121212, #0d0d0d); }
-.chat-search { background: #0a0a0a; color: #cdbba4; border-color: rgba(255,255,255,.10); }
+.chat-search { background: #0a0a0a; color: #cfe6f5; border-color: rgba(255,255,255,.10); }
 .chat-search:focus { border-color: rgba(34,211,238,.55); box-shadow: 0 0 12px rgba(34,211,238,.15); }
 .chat-item { background: #0d0d0d; border-color: rgba(255,255,255,.06); }
 .chat-item:hover { background: #141414; border-color: rgba(255,255,255,.16); }
@@ -2131,7 +2129,7 @@ pre.code-live {
 .tools .tool:hover { background: #151515; }
 .sec.acc:hover { background: #111; border-color: rgba(255,255,255,.10); }
 .side-foot { background: #070707; border-top-color: rgba(255,255,255,.06); }
-.side-foot button { background: #0f0f0f; border-color: rgba(255,255,255,.08); color: #b9aa93; }
+.side-foot button { background: #0f0f0f; border-color: rgba(255,255,255,.08); color: var(--text-secondary); }
 .side-foot button:hover { background: #161616; color: #eafdff; }
 
 /* topbar */
@@ -2142,7 +2140,7 @@ pre.code-live {
 /* modals: settings, memory */
 .modal { background: rgba(0,0,0,.84); }
 .modal-box { background: #0b0b0b; box-shadow: 0 0 45px rgba(0,0,0,.75); }
-.modal-tabs .mt { background: #141414; border-color: rgba(255,255,255,.10); color: #b9aa93; }
+.modal-tabs .mt { background: #141414; border-color: rgba(255,255,255,.10); color: #9fb3c8; }
 .modal-tabs .mt.active { background: #1d1d1d; }
 .mem-fact { background: #111; }
 .mem-img { background: #0c0c0c; }
