@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z42">
+<link rel="stylesheet" href="css/style.css?v=20261216z43">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -143,12 +143,14 @@
             <button class="model-pick" id="modelPick" type="button" title="Model" onclick="toggleModelMenu(event)">
               <span class="mp-name" id="mpName">ASI1</span><span class="mp-chev">▾</span>
             </button>
+            <button class="ctx-pick" id="ctxPick" type="button" title="Dialog context" onclick="toggleCtxMenu(event)"><span class="cp-k" data-i18n="ctx.short">ctx</span> <span class="cp-name" id="ctxName">2</span><span class="mp-chev">▾</span></button>
             <button class="mic-btn" id="micBtn" type="button" title="Voice input" aria-label="Voice input"
                     data-i18n-title="voice.mic" onclick="startVoice()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8.5" y1="21" x2="15.5" y2="21"/></svg></button>
             <button class="send" id="send" title="Send" aria-label="Send" data-i18n-title="btn.send"
                     onclick="submitOrStop()">➤</button>
           </div>
           <div class="model-menu" id="modelMenu" hidden></div>
+          <div class="ctx-menu" id="ctxMenu" hidden></div>
           <div class="attach-menu" id="attachMenu" hidden></div>
           <div class="voice-panel" id="voicePanel" hidden>
             <span class="vp-mic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8.5" y1="21" x2="15.5" y2="21"/></svg></span>
@@ -413,6 +415,8 @@ const I18N = {
     "settings.fullAccessHint": "Full access turns off both protections: the agent can read and change any files available to the process (inside Docker — the whole container; without Docker — your whole machine as your user) and shell runs as a normal user. Off by default — turn it on only if you trust the agent and need to fix something outside the workspace.",
     "settings.securityHint": "Workspace only: file tools (read / write / list / search / edit / glob) work only inside the agent workspace folder. Shell isolation: shell commands run as a separate sandbox user that cannot read .env or the data folder (works in the Docker image; when running without Docker turn it off, otherwise shell is unavailable). Both are on by default — you decide.",
     "settings.context": "Dialog context",
+    "ctx.short": "ctx",
+    "ctx.msgs": "msgs",
     "settings.ctxLimit": "How much history to load",
     "settings.ctxOff": "Off — no history",
     "settings.ctxFull": "Full context (all messages)",
@@ -727,6 +731,8 @@ const I18N = {
     "settings.fullAccessHint": "«Полный доступ» снимает обе защиты: агент может читать и менять любые файлы, доступные процессу (в Docker — весь контейнер; без Docker — вся машина пользователя), shell работает от обычного пользователя. По умолчанию выключено — включай только если доверяешь агенту и нужно править файлы вне рабочей папки.",
     "settings.securityHint": "«Только рабочая папка» — файловые инструменты (чтение / запись / список / поиск / правка / glob) работают только внутри папки workspace. «Изоляция shell» — shell-команды выполняются от отдельного пользователя sandbox, у которого нет доступа к .env и папке data (работает в Docker-образе; при обычном запуске без Docker выключи, иначе shell будет недоступен). Обе включены по умолчанию — решаешь ты.",
     "settings.context": "Контекст диалога",
+    "ctx.short": "конт.",
+    "ctx.msgs": "сообщ.",
     "settings.ctxLimit": "Сколько истории загружать",
     "settings.ctxOff": "Выкл — без истории",
     "settings.ctxFull": "Полный контекст (все сообщения)",
@@ -3323,6 +3329,113 @@ function startVoice(force){
   catch(e){ setAttachStatus(t('voice.error') + e, true); stopVoice(); }
 }
 
+/* === QUICK DIALOG CONTEXT SWITCHER (ctx button) === */
+let ctxLimit = 2;
+let ctxScope = 'all';
+const CTX_OPTIONS = [0, 1, 2, 4, 8, 16, 32, 64, 128, -1];
+
+function ctxLimitLabel(v){
+  const n = Number(v);
+  if(n === -1) return '∞';
+  return String(isNaN(n) ? 2 : n);
+}
+function updateCtxButton(){
+  const nameEl = document.getElementById('ctxName');
+  const pick = document.getElementById('ctxPick');
+  const n = Number(ctxLimit);
+  if(nameEl) nameEl.textContent = ctxLimitLabel(n);
+  if(pick){
+    const what = (n === -1) ? t('settings.ctxFull')
+      : (n === 0 ? t('settings.ctxOff') : (n + ' ' + t('ctx.msgs')));
+    const scope = (ctxScope === 'chat') ? t('settings.ctxScopeChat') : t('settings.ctxScopeAll');
+    pick.title = t('settings.context') + ': ' + what + ' · ' + scope;
+  }
+}
+function renderCtxMenu(){
+  const menu = document.getElementById('ctxMenu');
+  if(!menu) return;
+  let html = '';
+  CTX_OPTIONS.forEach(function(v){
+    const active = (Number(ctxLimit) === v);
+    const label = (v === -1) ? '∞' : String(v);
+    const tip = (v === 0) ? t('settings.ctxOff') : (v === -1 ? t('settings.ctxFull') : (v + ' ' + t('ctx.msgs')));
+    html += '<button type="button" class="ctx-opt' + (active ? ' active' : '') + '" onclick="pickCtxLimit(' + v + ')" title="' + escapeHtml(tip) + '">' + escapeHtml(label) + '</button>';
+  });
+  menu.innerHTML = html;
+}
+async function loadCtxSettings(){
+  try{
+    const cfg = await (await fetch('/api/settings', {cache:'no-store'})).json();
+    if(cfg){
+      ctxLimit = (cfg.context_limit === undefined || cfg.context_limit === null) ? 2 : Number(cfg.context_limit);
+      ctxScope = (cfg.context_scope === 'chat') ? 'chat' : 'all';
+    }
+  }catch(e){}
+  updateCtxButton();
+  const menu = document.getElementById('ctxMenu');
+  if(menu && !menu.hasAttribute('hidden')) renderCtxMenu();
+}
+function toggleCtxMenu(ev){
+  if(ev) ev.stopPropagation();
+  const menu = document.getElementById('ctxMenu');
+  const pick = document.getElementById('ctxPick');
+  if(!menu) return;
+  const open = menu.hasAttribute('hidden');
+  if(open){
+    renderCtxMenu();
+    menu.removeAttribute('hidden');
+    if(pick) pick.classList.add('open');
+    closeModelMenu();
+    try{ closeAttachMenu(); }catch(e){}
+    try{
+      const box = document.getElementById('composerBox');
+      if(box && pick){
+        const br = box.getBoundingClientRect(), pr = pick.getBoundingClientRect();
+        const mw = menu.offsetWidth || 48;
+        let left = Math.round(pr.right - br.left - mw);
+        if(left + mw > br.width - 6) left = Math.round(br.width - mw - 6);
+        left = Math.max(6, left);
+        menu.style.left = left + 'px';
+        menu.style.right = 'auto';
+      }
+    }catch(e){}
+  } else {
+    menu.setAttribute('hidden', '');
+    if(pick) pick.classList.remove('open');
+  }
+}
+function closeCtxMenu(){
+  const menu = document.getElementById('ctxMenu');
+  const pick = document.getElementById('ctxPick');
+  if(menu) menu.setAttribute('hidden', '');
+  if(pick) pick.classList.remove('open');
+}
+async function saveCtxPatch(patch){
+  try{
+    const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(patch)});
+    const d = await r.json().catch(function(){ return {ok:false, error:'HTTP ' + r.status}; });
+    if(!r.ok || (d && d.ok === false)){
+      bubble('bot','bot-who',t('who.system'),'⚠ ' + ((d && d.error) || ('HTTP ' + r.status) ),false,null,'who.system');
+      await loadCtxSettings();
+    }
+  }catch(e){
+    bubble('bot','bot-who',t('who.system'),'⚠ ' + String(e),false,null,'who.system');
+    await loadCtxSettings();
+  }
+}
+function pickCtxLimit(v){
+  closeCtxMenu();
+  ctxLimit = Number(v);
+  updateCtxButton();
+  saveCtxPatch({context_limit: ctxLimit});
+}
+function pickCtxScope(scope){
+  ctxScope = (scope === 'chat') ? 'chat' : 'all';
+  updateCtxButton();
+  renderCtxMenu();
+  saveCtxPatch({context_scope: ctxScope});
+}
+
 function toggleModelMenu(ev){
  if(ev) ev.stopPropagation();
  const menu = document.getElementById('modelMenu');
@@ -3350,6 +3463,10 @@ document.addEventListener('click', function(e){
  if(menu && !menu.hasAttribute('hidden')){
   if(!menu.contains(e.target) && !(e.target.closest && e.target.closest('#modelPick'))) closeModelMenu();
  }
+ const cmenu = document.getElementById('ctxMenu');
+ if(cmenu && !cmenu.hasAttribute('hidden')){
+  if(!cmenu.contains(e.target) && !(e.target.closest && e.target.closest('#ctxPick'))) closeCtxMenu();
+ }
  const am = document.getElementById('attachMenu');
  if(am && !am.hasAttribute('hidden')){
   if(!am.contains(e.target) && !(e.target.closest && e.target.closest('#attachBtn'))) closeAttachMenu();
@@ -3368,7 +3485,7 @@ async function switchModel(id){
  }catch(e){bubble('bot','bot-who',t('who.system'),'⚠ '+t('msg.modelError')+e,false,null,'who.system');}
 }
 try{document.documentElement.setAttribute("mk3","before-boot");}catch(e){}
-function bootModels(){ try{ loadModels(); }catch(e){} setTimeout(function(){ try{ loadModels(); }catch(e){} }, 700); }
+function bootModels(){ try{ loadModels(); }catch(e){} try{ loadCtxSettings(); }catch(e){} setTimeout(function(){ try{ loadModels(); }catch(e){} }, 700); }
 if(document.readyState==="complete"){ bootModels(); try{loadChats();}catch(e){} } else { window.addEventListener("load", function(){ bootModels(); try{loadChats();}catch(e){} }); }
 document.addEventListener("visibilitychange", function(){ try{ loadModels(); }catch(e){} });
 
