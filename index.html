@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z11">
+<link rel="stylesheet" href="css/style.css?v=20261216z12">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -121,7 +121,7 @@
           <button type="button" data-lang="en" onclick="setLang('en')">EN</button>
           <button type="button" data-lang="ru" onclick="setLang('ru')">RU</button>
         </div>
-        <button class="gear files-btn" id="filesBtn" title="Files" aria-label="Files" data-i18n-title="files.title" onclick="toggleFilesPanel()">📁</button>
+        <button class="gear files-btn" id="filesBtn" title="Files" aria-label="Files" data-i18n-title="files.title" onclick="toggleFilesPanel()"><svg class="folder-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4.2c.5 0 1 .2 1.4.6l1.3 1.4H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="currentColor"/><path d="M3 9.6h18V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6z" fill="#000" opacity=".26"/><path d="M5 5.7h4.2c.4 0 .8.15 1.1.45l1 1.05" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/></svg></button>
         <span class="right">STATUS: <b>ONLINE</b> · ReAct ENGINE v2.0</span>
       </div>
 
@@ -1495,6 +1495,7 @@ let memFilesDir = '';
 let uploadAttachNext = true;
 
 const ATT_ICONS = { dir: '📁', image: '🖼', text: '📄', file: '📦' };
+const FOLDER_ICON = '<svg class="folder-svg" viewBox="0 0 24 24" aria-hidden="true">' + '<path d="M3 7a2 2 0 0 1 2-2h4.2c.5 0 1 .2 1.4.6l1.3 1.4H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="currentColor"/>' + '<path d="M3 9.6h18V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6z" fill="#000" opacity=".26"/>' + '<path d="M5 5.7h4.2c.4 0 .8.15 1.1.45l1 1.05" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/>' + '</svg>';
 
 function jsStr(v){ return String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
 function attrJs(v){ return escapeHtml(jsStr(v)).replace(/"/g, '&quot;'); }
@@ -1625,7 +1626,7 @@ function fileRowHtml(f, mode){
   if(f.type === 'file' && f.kind === 'image' && f.url){
     thumb = '<img class="am-thumb" src="' + escapeHtml(f.url) + '" alt="">';
   }else{
-    thumb = '<span class="am-ic">' + (f.type === 'dir' ? '📁' : (ATT_ICONS[f.kind] || '📎')) + '</span>';
+    thumb = f.type === 'dir' ? '<span class="am-ic am-ic-dir">' + FOLDER_ICON + '</span>' : '<span class="am-ic">' + (ATT_ICONS[f.kind] || '📎') + '</span>';
   }
   let act = '';
   let clickAttr = '';
@@ -1748,7 +1749,7 @@ function panelRowHtml(f){
   const isDir = f.type === 'dir';
   let thumb;
   if(f.type === 'file' && f.kind === 'image' && f.url) thumb = '<img class="am-thumb" src="' + escapeHtml(f.url) + '" alt="">';
-  else thumb = '<span class="am-ic">' + (isDir ? '📁' : (ATT_ICONS[f.kind] || '📎')) + '</span>';
+  else thumb = isDir ? '<span class="am-ic am-ic-dir">' + FOLDER_ICON + '</span>' : '<span class="am-ic">' + (ATT_ICONS[f.kind] || '📎') + '</span>';
   let acts = '';
   if(!isDir){
     acts += '<button type="button" class="am-act" title="' + escapeHtml(t('attach.attach')) + '" onclick="event.stopPropagation();panelAttachClick(\'' + attrJs(f.path) + '\')">📎</button>';

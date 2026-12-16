@@ -2580,3 +2580,10 @@ body.files-open .files-panel { margin-right: 0; }
   .fv-edit { height: 62dvh; }
   .fv-edit-ta { font-size: 12px; }
 }
+
+/* === FOLDER ICONS (lime vector folders) === */
+.am-ic-dir { color: #a3ff4d; }
+.folder-svg { width: 21px; height: 21px; display: block; filter: drop-shadow(0 0 6px rgba(163, 255, 77, 0.35)); transition: filter .15s, transform .15s; }
+.folder-svg path:first-child { stroke: rgba(255, 255, 255, 0.18); stroke-width: .5; }
+.am-item:hover .folder-svg { filter: drop-shadow(0 0 9px rgba(163, 255, 77, 0.55)); transform: translateY(-1px); }
+.gear.files-btn .folder-svg { width: 19px; height: 19px; }
