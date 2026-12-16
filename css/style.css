@@ -2715,3 +2715,20 @@ body.files-open .files-panel { margin-right: 0; }
   color: #ff6b6b; font-size: 8px; line-height: 1; cursor: pointer;
 }
 .fp-term-stop:hover { background: rgba(255, 80, 80, 0.18); border-color: rgba(255, 107, 107, 0.75); }
+
+/* === FILES PANEL SCROLLBAR (same slim style as chat) === */
+.files-panel .fp-list {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  scrollbar-gutter: stable;
+}
+.files-panel .fp-list::-webkit-scrollbar { width: 8px; height: 8px; }
+.files-panel .fp-list::-webkit-scrollbar-track { background: #070707; border-radius: 8px; }
+.files-panel .fp-list::-webkit-scrollbar-thumb {
+  background: #2e2e2e; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box;
+}
+.files-panel .fp-list::-webkit-scrollbar-thumb:hover { background: #454545; background-clip: padding-box; }
+.files-panel .fp-list::-webkit-scrollbar-corner { background: #070707; }
+@supports not selector(::-webkit-scrollbar) {
+  .files-panel .fp-list { scrollbar-width: thin; scrollbar-color: #2c2c2c #070707; }
+}
