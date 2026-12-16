@@ -2456,3 +2456,15 @@ body.files-open .files-panel { margin-right: 0; }
 .edit-actions button:hover { background: rgba(34, 211, 238, 0.2); }
 .edit-actions button.edit-save { color: #05070c; background: linear-gradient(135deg, #22d3ee, #8b5cf6); border-color: transparent; font-weight: 600; }
 @media (max-width: 860px) { .edit-ta { font-size: 14px; } }
+
+/* Edit mode layout: elongated editor */
+.msg.user.editing { width: 100%; max-width: 100%; }
+.msg.user.editing .bubble.edit-mode {
+  display: block; width: 100%; max-width: 860px; box-sizing: border-box;
+  padding: 10px 12px;
+}
+.edit-ta { resize: none; min-height: 46px; overflow-y: auto; }
+@media (max-width: 860px) {
+  .msg.user.editing .bubble.edit-mode { max-width: 100%; }
+  .edit-ta { min-height: 54px; }
+}
