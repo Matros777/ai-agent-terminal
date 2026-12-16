@@ -35,7 +35,7 @@ your model provider key.
 - **Local-first** — conversations, memory, keys and generated files stay on your machine
 - **Terminal-style UI** — dark, keyboard-friendly, mobile-ready PWA, English/Russian switch (`EN | RU`)
 - **Voice input** — mic button next to Send (browser Web Speech API, free, no keys; RU/EN switch in the panel, works on mobile over HTTPS)
-- **Attachments & vision** — `+` next to the model picker: upload images and files, paste a screenshot (Ctrl+V) or drag-and-drop; images go to vision models; workspace file manager in Memory (double-click to open); right-hand Files panel (📁) for quick browsing
+- **Attachments & vision** — `+` next to the model picker: upload images and files, paste a screenshot (Ctrl+V) or drag-and-drop; images go to vision models; workspace file manager in Memory (double-click or a single tap to open); the right-hand Files panel (📁) opens any file in the built-in viewer (syntax highlighting, line numbers, media preview); message actions on every bubble — copy/delete, plus ✎ edit and ↩ return to input on your own messages
 - **Real artifacts** — code, SVG files, images, reports — not just chat bubbles; every markdown code block has a one-tap copy button
 - **Safe by default** — file tools limited to `workspace/`, shell runs as an unprivileged `sandbox` user, secrets stay in `data/` and `.env`; three simple switches in Settings → General
 
@@ -49,8 +49,10 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 
 ### Chat & UI
 - Real SSE streaming: token stream, tool chips, stop button; the answer starts at the top of the chat for easy reading
+- Message actions: bot messages can be copied or deleted; a user message can also be edited **✎** (the message and the reply after it are removed and the new text is resent as a fresh turn; send with the bottom send button, a second click on ✎ or Esc cancels) or returned to the input **↩** (deletes the message and everything after it and puts its text back into the composer)
+- Top bar: **+** (new chat), ⚙ Settings, **EN | RU** language switch, 📁 Files; sidebar bottom: Domino (a small dice game), Memory, Purge, Settings (Restart server lives in Settings → General → Server)
 - Attachments: images for vision models, text files injected into the message, binary files referenced by path
-- Workspace file manager in Memory and the right-hand Files panel: upload, delete, preview (images/text), attach, download
+- Workspace file manager in Memory and the right-hand Files panel: upload, delete, attach; a single click opens any file in the built-in viewer — syntax highlighting and line numbers for text/code (~60 extensions, horizontal and vertical scroll, window height follows the file size), image lightbox, built-in PDF frame, audio/video player, binary card with Download; large text files over 300 KB are truncated
 - Voice input with RU/EN recognition; model picker in the composer with context window labels
 - Optional login: owner email + Resend key enable email OTP + PIN, rate limits, IP blocking, HttpOnly session cookies
 - Settings tabs: Providers, Models, General, Prompt, Tools, Guide, MCP, Tasks
@@ -75,9 +77,16 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
   - `0 9 * * *` — every day 09:00
   - `*/30 * * * *` — every 30 minutes
   - `0 10 * * 1-5` — weekdays 10:00
-- Each run executes the prompt with the agent, saves the report in its own chat «⏰ name» and sends it to Telegram (Bot API `sendMessage`; outgoing only, the bot does not read incoming messages)
+- Each run executes the prompt with the agent, saves the report in its own chat «⏰ name» and sends it to Telegram (Bot API `sendMessage`; the same bot also works in Telegram itself — see the Telegram bot section)
 - Buttons on every task card: Edit, Run now, Pause/Resume, Delete. Task list shows next run, last status and result
 - The agent can manage tasks itself via the `cronjob_manage` tool — just ask in chat: «every day at 9:00 send me a short BTC report to Telegram» (jobs are stored in `data/cron.json`, chmod 600)
+
+### Telegram bot
+- Settings → General → Telegram bot (the same token and chat ID are also in Settings → Tasks): paste the token from @BotFather and your owner chat ID from @userinfobot, press Save — the bot starts automatically (no restart), sets its own name, description, commands and avatar, and only that chat ID is allowed to use it
+- Write any task to the bot: it runs the same agent with all tools; tools are shown as a compact **🛠 Tools** summary (no raw args/results), the answer comes with Markdown formatting, and images (image generation, Playwright screenshots, local files) are sent as photos
+- It understands photos (attached for vision models) and voice messages (speech recognition via pydub + SpeechRecognition, up to 3 minutes); bot status messages are in English, the agent answers in the language of your message
+- Every Telegram conversation is stored in the web History chat list with a **Telegram** badge (`source = telegram`)
+- Commands: `/start` and `/help` — help, `/new` — start a new session, `/id` — show chat ID
 
 ### Skills
 - Markdown files in `workspace/skills/*.md` with front matter `name` and `description`, followed by step-by-step instructions
@@ -215,9 +224,10 @@ restart. Runtime data lives in `data/` (settings, chats, providers, MCP, cron, l
   already installed in the Docker image. In the task prompt just name a site you want to open.
 - **Voice input** — requires HTTPS (or localhost) and a browser with Web Speech API (Chrome/Edge/Android
   Chrome/Safari); Firefox does not support it.
-- **Telegram reports** — create a bot in @BotFather, send `/start` to the bot, get your chat ID from
-  @userinfobot, then paste the token and chat ID in Settings → Tasks and press **Send test**.
-  Outgoing reports only; incoming commands are not handled.
+- **Telegram bot and reports** — create a bot in @BotFather, send `/start` to the bot, get your chat ID
+  from @userinfobot, then paste the token and chat ID in Settings → General (or Settings → Tasks) and
+  press **Send test**. The same bot also answers in Telegram: text, photos, voice messages and commands
+  `/start`, `/help`, `/new`, `/id`.
 
 ## Project structure
 
@@ -257,8 +267,10 @@ install.sh / install.ps1
 - [x] Scheduled tasks (cron) + Telegram reports (`cronjob_manage`, Tasks tab)
 - [x] Dialog context settings and prompt additions on top of the built-in prompt
 - [x] Security modes: workspace only, shell isolation, full access
+- [x] Message editing and return-to-input in chat (✎ / ↩)
+- [x] Built-in file viewer: syntax highlighting, line numbers, media preview
+- [x] Two-way Telegram bot: text, photos, voice messages, commands (/start, /help, /new, /id)
 - [ ] Subagent delegation (parallel agents)
-- [ ] Two-way Telegram bot (commands from chat)
 - [ ] Skill and task template gallery
 - [ ] Agent wallet / x402 payments (planned)
 
