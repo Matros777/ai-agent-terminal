@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z9">
+<link rel="stylesheet" href="css/style.css?v=20261216z10">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1742,8 +1742,8 @@ function panelRowHtml(f){
     acts += '<button type="button" class="am-act" title="' + escapeHtml(t('attach.attach')) + '" onclick="event.stopPropagation();panelAttachClick(\'' + attrJs(f.path) + '\')">📎</button>';
   }
   acts += '<button type="button" class="am-del" title="' + escapeHtml(t('attach.delete')) + '" onclick="event.stopPropagation();fileDelete(\'' + attrJs(f.path) + '\')">🗑</button>';
-  const click = jsCall(isDir ? 'panelEnterDir' : 'panelFileClick', f.path);
-  return '<div class="am-item" ' + click + '>' + thumb +
+  const clickAttr = 'onclick="panelRowClick(event, \'' + attrJs(f.path) + '\')" ondblclick="panelRowDbl(event, \'' + attrJs(f.path) + '\')"';
+  return '<div class="am-item" ' + clickAttr + '>' + thumb +
     '<span class="am-name">' + escapeHtml(f.name) + '</span>' +
     (f.type === 'file' ? '<span class="am-size">' + fmtSize(f.size) + '</span>' : '') + acts + '</div>';
 }
@@ -1764,6 +1764,17 @@ async function loadPanelFiles(dir){
   }catch(e){ list.innerHTML = '<div class="am-empty">' + escapeHtml(String(e)) + '</div>'; }
 }
 function panelEnterDir(path){ panelDir = path || ''; loadPanelFiles(panelDir); }
+function panelRowClick(ev, path){
+  const touchy = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+  if(touchy){ panelFileClick(path); return; }
+  document.querySelectorAll('#panelList .am-item.sel').forEach(function(x){ x.classList.remove('sel'); });
+  if(ev && ev.currentTarget) ev.currentTarget.classList.add('sel');
+}
+function panelRowDbl(ev, path){
+  if(ev && ev.target && ev.target.closest && ev.target.closest('button')) return;
+  panelFileClick(path);
+}
+
 function panelFileClick(path){
   const f = panelEntries.find(function(x){ return x.path === path; });
   if(!f) return;
