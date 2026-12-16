@@ -2558,15 +2558,27 @@ body.files-open .files-panel { margin-right: 0; }
 }
 
 /* === FILE EDITOR (edit text/code in place) === */
-.fv-edit { display: flex; flex-direction: column; height: min(66vh, 620px); }
+.fv-edit { display: flex; flex-direction: column; min-height: 0; }
+.fv-edit-area { position: relative; background: #050505; overflow: hidden; }
+.fv-edit-hl {
+  position: absolute; inset: 0; margin: 0; padding: 12px 16px; overflow: hidden; pointer-events: none;
+  background: #050505; white-space: pre; tab-size: 4;
+  font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12.5px; line-height: 1.55; color: #e6e6e6;
+}
+.fv-edit-hl code, .fv-edit-hl code.hljs {
+  display: block; padding: 0; margin: 0; background: transparent !important;
+  font-family: inherit; font-size: inherit; line-height: inherit; white-space: pre; color: #e6e6e6;
+}
 .fv-edit-ta {
-  flex: 1 1 auto; width: 100%; min-height: 220px; box-sizing: border-box;
-  resize: none; border: 0; outline: none; margin: 0; padding: 12px 16px;
-  background: #050505; color: #e6e6e6;
+  display: block; position: relative; width: 100%; margin: 0; box-sizing: border-box;
+  min-height: 140px; resize: none; border: 0; outline: none; padding: 12px 16px;
+  background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: #ffffff;
   font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace;
   font-size: 12.5px; line-height: 1.55; white-space: pre; overflow: auto; tab-size: 4;
   scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent;
 }
+.fv-edit-ta::selection { background: rgba(90, 150, 255, 0.35); }
 .fv-edit-ta::-webkit-scrollbar { width: 9px; height: 9px; }
 .fv-edit-ta::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 5px; border: 2px solid #050505; }
 .fv-edit-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid rgba(255,255,255,0.08); }
@@ -2577,8 +2589,7 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-edit-save:hover { background: rgba(255,255,255,0.18) !important; }
 .fv-edit-save:disabled { opacity: .5; cursor: default; }
 @media (max-width: 860px) {
-  .fv-edit { height: 62dvh; }
-  .fv-edit-ta { font-size: 12px; }
+  .fv-edit-ta, .fv-edit-hl { font-size: 12px; }
 }
 
 /* === FOLDER ICONS (lime vector folders) === */

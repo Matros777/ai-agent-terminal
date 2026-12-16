@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z14">
+<link rel="stylesheet" href="css/style.css?v=20261216z15">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1921,6 +1921,42 @@ function renderCodeViewer(wrap, f, txt){
     } catch(e){}
   } else { code.className = 'hljs'; }
 }
+function fvEditLang(){
+  const lang = fvLangFor(fvState.name);
+  return (lang && lang !== 'plaintext' && window.hljs && hljs.getLanguage(lang)) ? lang : '';
+}
+function fvEditHlSize(ta){
+  try {
+    const max = Math.max(180, Math.min(Math.round(window.innerHeight * 0.62), 560));
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(Math.max(ta.scrollHeight + 4, 140), max) + 'px';
+  } catch(e){}
+}
+function fvEditSyncScroll(){
+  const ta = document.getElementById('fvEditTa');
+  const hl = document.getElementById('fvEditHl');
+  if (!ta || !hl) return;
+  hl.scrollTop = ta.scrollTop;
+  hl.scrollLeft = ta.scrollLeft;
+}
+let fvEditTimer = null;
+function fvEditHighlightSoon(){
+  if (fvEditTimer) { clearTimeout(fvEditTimer); fvEditTimer = null; }
+  fvEditTimer = setTimeout(function(){ fvEditTimer = null; fvEditHighlight(); }, 120);
+}
+function fvEditHighlight(){
+  const ta = document.getElementById('fvEditTa');
+  const code = document.getElementById('fvEditHlCode');
+  if (!ta || !code) return;
+  const txt = ta.value;
+  code.textContent = txt;
+  const lang = fvEditLang();
+  code.className = 'hljs' + (lang ? ' language-' + lang : '');
+  try { code.removeAttribute('data-highlighted'); } catch(e){}
+  if (lang && txt.length <= 120000) {
+    try { hljs.highlightElement(code); } catch(e){}
+  }
+}
 function startEditFile(){
   if (!fvState || fvState.kind !== 'text' || fvState.editing) return;
   const body = document.getElementById('fileViewBody');
@@ -1928,7 +1964,11 @@ function startEditFile(){
   fvState.editing = true;
   fvState.dirty = false;
   fvState.original = fvState.text || '';
-  body.innerHTML = '<div class="fv-edit"><textarea class="fv-edit-ta" id="fvEditTa" spellcheck="false" wrap="off"></textarea>' +
+  body.innerHTML = '<div class="fv-edit">' +
+    '<div class="fv-edit-area">' +
+      '<pre class="fv-edit-hl" id="fvEditHl" aria-hidden="true"><code class="hljs" id="fvEditHlCode"></code></pre>' +
+      '<textarea class="fv-edit-ta" id="fvEditTa" spellcheck="false" wrap="off"></textarea>' +
+    '</div>' +
     '<div class="fv-edit-bar">' +
       '<span class="fv-edit-msg" id="fvEditMsg">Ctrl+S — ' + escapeHtml(t('fv.save').toLowerCase()) + '</span>' +
       '<button type="button" class="fv-btn" onclick="cancelEditFile()">' + escapeHtml(t('fv.cancel')) + '</button>' +
@@ -1936,7 +1976,14 @@ function startEditFile(){
     '</div></div>';
   const ta = document.getElementById('fvEditTa');
   ta.value = fvState.original;
-  ta.addEventListener('input', function(){ fvState.dirty = (ta.value !== fvState.original); });
+  fvEditHlSize(ta);
+  fvEditHighlight();
+  ta.addEventListener('input', function(){
+    fvState.dirty = (ta.value !== fvState.original);
+    fvEditHlSize(ta);
+    fvEditHighlightSoon();
+  });
+  ta.addEventListener('scroll', fvEditSyncScroll);
   ta.addEventListener('keydown', function(ev){
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) { ev.preventDefault(); saveEditFile(); return; }
     if (ev.key === 'Tab') {
@@ -1945,6 +1992,8 @@ function startEditFile(){
       ta.value = ta.value.slice(0, st) + '  ' + ta.value.slice(en);
       ta.selectionStart = ta.selectionEnd = st + 2;
       fvState.dirty = (ta.value !== fvState.original);
+      fvEditHlSize(ta);
+      fvEditHighlightSoon();
     }
   });
   const copyBtn = document.getElementById('fileViewCopy'); if (copyBtn) copyBtn.style.display = 'none';
