@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z21">
+<link rel="stylesheet" href="css/style.css?v=20261216z22">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -199,6 +199,24 @@
 
 <script>
 const chat=document.getElementById('chat'),input=document.getElementById('input'),send=document.getElementById('send');
+
+/* Рамка поля ввода загорается только при клике/тапе в само поле и гаснет при потере фокуса */
+function setComposerGlow(on){
+  const b = document.getElementById('composerBox');
+  if (b) b.classList.toggle('user-glow', !!on);
+}
+(function initComposerGlow(){
+  const b = document.getElementById('composerBox');
+  const inp = document.getElementById('input');
+  if (!b || !inp) return;
+  const lit = function(ev){
+    const t = ev && ev.target;
+    if (t === inp || (inp.contains && inp.contains(t))) setComposerGlow(true);
+  };
+  try { b.addEventListener('pointerdown', lit, true); } catch(e){}
+  try { b.addEventListener('touchstart', lit, {capture:true, passive:true}); } catch(e){}
+  inp.addEventListener('blur', function(){ setComposerGlow(false); });
+})();
 let msgCount=0,stepCount=0;
 
 /* --- I18N: EN by default, RU via switch --- */
@@ -1347,6 +1365,7 @@ function stopRequest(){
   setBusy(false);
   bubble('bot','bot-who',t('who.system'), t('msg.stopped'), false, null, 'who.system');
   currentController = null;
+  try { setComposerGlow(false); if(document.activeElement === input) input.blur(); } catch(e){}
 }
 function stats(){
  document.getElementById('stMsgs').textContent=msgCount;
@@ -1473,7 +1492,8 @@ async function submit(){
     }
  }
  currentController=null;setBusy(false);
- stats();if(!isMobileUi()){try{input.focus();}catch(e){}}
+ stats();
+ try { setComposerGlow(false); if(document.activeElement === input) input.blur(); } catch(e){}
 }
 
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});

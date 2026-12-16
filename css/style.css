@@ -672,7 +672,7 @@ body::before {
   transition: var(--transition);
 }
 
-.box:focus-within {
+.box.user-glow {
   border-color: var(--neon-pink);
   box-shadow: 0 0 20px rgba(255, 0, 255, 0.2);
 }
