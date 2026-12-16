@@ -2493,6 +2493,7 @@ body.files-open .files-panel { margin-right: 0; }
 .msg-actions button.revert-btn:hover { background: rgba(74, 222, 128, 0.18); border-color: rgba(74, 222, 128, 0.5); color: #d9ffe8; }
 
 /* === FULL FILE VIEWER (code + media) === */
+.file-view { z-index: 10002; }
 .fv-box {
   width: min(1060px, 96vw);
   height: auto;
