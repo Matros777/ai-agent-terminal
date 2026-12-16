@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z35">
+<link rel="stylesheet" href="css/style.css?v=20261216z36">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -182,11 +182,12 @@
           <button type="button" class="fp-btn fp-term-toggle" id="fpTermToggle" title="Collapse / expand" aria-label="Collapse / expand" onclick="toggleTerminal()">▾</button>
         </div>
         <div class="fp-term-body">
-          <div class="fp-term-out" id="fpTermOut" aria-live="polite"><div class="fp-term-welcome" id="fpTermWelcome" data-i18n="term.hint">Enter — run · ↑↓ history · cd changes folder</div></div>
-          <div class="fp-term-line">
-            <span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span>
-            <textarea id="fpTermIn" class="fp-term-in" rows="5" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command"></textarea>
-            <button type="button" class="fp-term-run" id="fpTermRun" title="Run" onclick="termRun()">↵</button>
+          <div class="fp-term-screen" id="fpTermOut" aria-live="polite">
+            <div class="fp-term-welcome" id="fpTermWelcome" data-i18n="term.hint">Enter — run · ↑↓ history · cd changes folder</div>
+            <div class="fp-term-line" id="fpTermLine">
+              <span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span>
+              <input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command">
+            </div>
           </div>
         </div>
       </div>
@@ -1957,7 +1958,6 @@ async function termInit(){
       termHost = d.host || 'open-terminal';
     }
   }catch(e){}
-  if(!termUser){ termUser = 'sandbox'; termHost = 'open-terminal'; }
   termUpdatePrompt();
 }
 function toggleTerminal(){
@@ -1966,15 +1966,20 @@ function toggleTerminal(){
   if(!box) return;
   const collapsed = box.classList.toggle('collapsed');
   if(btn) btn.textContent = collapsed ? '▸' : '▾';
+  if(!collapsed){ const o = document.getElementById('fpTermOut'); if(o) o.scrollTop = o.scrollHeight; }
+}
+function termInsert(el){
+  const out = document.getElementById('fpTermOut');
+  const lineEl = document.getElementById('fpTermLine');
+  if(!out) return el;
+  if(lineEl && lineEl.parentNode === out) out.insertBefore(el, lineEl); else out.appendChild(el);
+  return el;
 }
 function termAppendLine(cls, text){
-  const out = document.getElementById('fpTermOut');
-  if(!out) return null;
   const el = document.createElement('div');
   el.className = cls;
   el.textContent = text;
-  out.appendChild(el);
-  return el;
+  return termInsert(el);
 }
 async function termRun(){
   const inp = document.getElementById('fpTermIn');
@@ -1989,17 +1994,14 @@ async function termRun(){
   row.className = 'fp-term-row';
   const sp = document.createElement('span'); sp.className = 'fp-term-ps'; sp.textContent = termPromptText() + ' ';
   const sc = document.createElement('span'); sc.className = 'fp-term-cmd'; sc.textContent = cmd;
-  row.appendChild(sp); row.appendChild(sc); out.appendChild(row);
-  const run = document.createElement('div'); run.className = 'fp-term-running';
-  run.textContent = '… ' + (t('term.running') || 'running…');
-  out.appendChild(run);
+  row.appendChild(sp); row.appendChild(sc); termInsert(row);
+  const run = termAppendLine('fp-term-running', '… ' + (t('term.running') || 'running…'));
   out.scrollTop = out.scrollHeight;
   termBusy = true;
-  const btn = document.getElementById('fpTermRun'); if(btn) btn.disabled = true;
   try{
     const r = await fetch('/api/term/exec', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({command: cmd, cwd: termCwd})});
     const d = await r.json().catch(function(){ return {ok:false, error:'HTTP ' + r.status}; });
-    try{ run.remove(); }catch(e){}
+    try{ if(run) run.remove(); }catch(e){}
     if(d && d.user) termUser = d.user;
     if(d && d.host) termHost = d.host;
     if(d && typeof d.cwd === 'string') termCwd = d.cwd;
@@ -2010,7 +2012,7 @@ async function termRun(){
         const pre = document.createElement('div');
         pre.className = 'fp-term-out-pre';
         pre.textContent = txt.replace(/\s+$/, '');
-        out.appendChild(pre);
+        termInsert(pre);
       }
       if(!d.timedOut && d.exit !== 0 && d.exit !== null && d.exit !== undefined){
         termAppendLine('fp-term-exit', '[exit ' + d.exit + ']');
@@ -2019,11 +2021,10 @@ async function termRun(){
       termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + ((d && d.error) ? d.error : 'unknown'));
     }
   }catch(e){
-    try{ run.remove(); }catch(_e){}
+    try{ if(run) run.remove(); }catch(_e){}
     termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + String(e && e.message || e));
   }
   termBusy = false;
-  if(btn) btn.disabled = false;
   out.scrollTop = out.scrollHeight;
 }
 (function(){
@@ -2032,16 +2033,18 @@ async function termRun(){
     if(!inp || inp.dataset.wired) return;
     inp.dataset.wired = '1';
     inp.addEventListener('keydown', function(e){
-      if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); termRun(); return; }
-      if(inp.value.indexOf('\n') === -1){
-        if(e.key === 'ArrowUp'){
-          if(termHistory.length){ e.preventDefault(); termHistPos = Math.max(0, termHistPos - 1); inp.value = termHistory[termHistPos] || ''; }
-        } else if(e.key === 'ArrowDown'){
-          if(termHistory.length){ e.preventDefault(); termHistPos = Math.min(termHistory.length, termHistPos + 1); inp.value = termHistPos >= termHistory.length ? '' : (termHistory[termHistPos] || ''); }
-        }
+      if(e.key === 'Enter'){ e.preventDefault(); termRun(); return; }
+      if(e.key === 'ArrowUp'){
+        if(termHistory.length){ e.preventDefault(); termHistPos = Math.max(0, termHistPos - 1); inp.value = termHistory[termHistPos] || ''; }
+      } else if(e.key === 'ArrowDown'){
+        if(termHistory.length){ e.preventDefault(); termHistPos = Math.min(termHistory.length, termHistPos + 1); inp.value = termHistPos >= termHistory.length ? '' : (termHistory[termHistPos] || ''); }
       }
     });
     inp.addEventListener('click', function(){ termInit(); });
+    inp.addEventListener('focus', function(){
+      const o = document.getElementById('fpTermOut');
+      if(o) setTimeout(function(){ o.scrollTop = o.scrollHeight; }, 60);
+    });
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindTerm); else bindTerm();
 })();

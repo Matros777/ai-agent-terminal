@@ -2659,49 +2659,36 @@ body.files-open .files-panel { margin-right: 0; }
 .fp-term-head { display: flex; align-items: center; gap: 6px; padding: 7px 10px; cursor: pointer; user-select: none; }
 .fp-term-title { flex: 1; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 0.7px; color: #cdbba4; text-transform: uppercase; }
 .fp-term-toggle { width: 22px; height: 22px; font-size: 10px; }
-.fp-term-body { display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.05); min-height: 0; }
+.fp-term-body { border-top: 1px solid rgba(255, 255, 255, 0.05); min-height: 0; }
 .fp-term.collapsed .fp-term-body { display: none; }
-.fp-term-out {
-  height: 116px; min-height: 72px; max-height: 30dvh; overflow-y: auto;
-  padding: 7px 10px 4px; font-family: 'Share Tech Mono', monospace;
-  font-size: 10.8px; line-height: 1.5; color: #d6d6d6;
+.fp-term-screen {
+  height: 212px; max-height: 34dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 10px; background: #030303;
+  font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #d6d6d6;
   white-space: pre-wrap; word-break: break-word;
-  scrollbar-width: thin; scrollbar-color: #333 #050505;
-  background: #030303;
+  scrollbar-width: thin; scrollbar-color: #333 #030303;
 }
-.fp-term-out::-webkit-scrollbar { width: 7px; }
-.fp-term-out::-webkit-scrollbar-track { background: #050505; }
-.fp-term-out::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
-.fp-term-welcome, .fp-term-running, .fp-term-exit { color: #7b8a99; font-style: italic; }
-.fp-term-row { margin-bottom: 2px; white-space: pre-wrap; word-break: break-word; }
+.fp-term-screen::-webkit-scrollbar { width: 7px; }
+.fp-term-screen::-webkit-scrollbar-track { background: #030303; }
+.fp-term-screen::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+.fp-term-welcome { color: #6f7c8a; font-style: italic; margin-bottom: 2px; }
+.fp-term-running, .fp-term-exit { color: #7b8a99; font-style: italic; }
+.fp-term-row { margin: 0; white-space: pre-wrap; word-break: break-word; }
 .fp-term-ps { color: #4ade80; }
 .fp-term-cmd { color: #f0f0f0; }
-.fp-term-out-pre { margin: 0 0 5px; white-space: pre-wrap; word-break: break-word; color: #d6d6d6; }
-.fp-term-err { color: #ff8b8b; margin: 0 0 5px; white-space: pre-wrap; word-break: break-word; }
-.fp-term-line {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 6px; padding: 5px 10px 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05); background: #050505;
-}
+.fp-term-out-pre { margin: 0; white-space: pre-wrap; word-break: break-word; color: #cfcfcf; }
+.fp-term-err { margin: 0; white-space: pre-wrap; word-break: break-word; color: #ff8b8b; }
+.fp-term-line { display: flex; align-items: baseline; gap: 0; margin: 0; padding: 0; min-height: 1.5em; }
 .fp-term-prompt {
-  flex: 1 1 100%; max-width: 100%;
-  font-family: 'Share Tech Mono', monospace; font-size: 10px; line-height: 1.35; color: #4ade80;
+  flex: 0 1 auto; min-width: 36px;
+  font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #4ade80;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fp-term-in {
-  flex: 1 1 180px; min-width: 0; height: 98px; min-height: 98px; max-height: 170px; resize: none;
-  background: #0a0a0a; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 7px; outline: none;
-  color: #e8e8e8; font-family: 'Share Tech Mono', monospace; font-size: 11.5px; line-height: 1.45;
-  padding: 7px 8px; caret-color: #4ade80; overflow-y: auto; box-sizing: border-box;
-  scrollbar-width: thin; scrollbar-color: #333 #0a0a0a;
+  flex: 1 1 60px; min-width: 60px; margin: 0; padding: 0 0 0 6px; border: 0; outline: none;
+  background: transparent; color: #f0f0f0; font-family: 'Share Tech Mono', monospace;
+  font-size: 11px; line-height: 1.5; caret-color: #4ade80;
 }
-.fp-term-in:focus { border-color: rgba(74, 222, 128, 0.45); box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.10); }
-.fp-term-run {
-  flex: 0 0 auto; align-self: flex-end; width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
-  background: #101010; border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 6px;
-  color: #4ade80; font: 12px 'Share Tech Mono', monospace; cursor: pointer;
-}
-.fp-term-run:hover { background: #171717; border-color: rgba(74, 222, 128, 0.45); }
-.fp-term-run[disabled] { opacity: 0.45; cursor: default; }
 @media (max-width: 860px) {
-  .fp-term-out { height: 104px; max-height: 26dvh; }
+  .fp-term-screen { height: 168px; max-height: 30dvh; }
 }
