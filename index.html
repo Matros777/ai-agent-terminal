@@ -992,12 +992,7 @@ function chatExtOf(src){
 function chatIsVideo(src){ return /^(mp4|webm|mov|m4v|ogv)$/.test(chatExtOf(src)); }
 function chatIsLive(src){ return /^(html|htm|svg)$/.test(chatExtOf(src)); }
 function chatVideoError(v, src){
-  try{
-    const a = document.createElement('a');
-    a.href = src || ''; a.target = '_blank'; a.rel = 'noopener';
-    a.className = 'img-fallback'; a.textContent = '▶ Видео';
-    if(v && v.parentNode) v.parentNode.replaceChild(a, v);
-  }catch(e){}
+  try{ if(v) v.style.display = 'none'; }catch(e){}
 }
 
 function renderInline(t){
@@ -1025,8 +1020,7 @@ function renderInline(t){
       return `<video class="gen-video" src="${src}" autoplay loop muted playsinline controls preload="metadata" ` +
         `onerror="chatVideoError(this,this.getAttribute('src'))"></video>`;
     }
-    return `<img src="${src}" alt="${alt}" class="gen-image" loading="lazy" ` +
-      `onerror="this.outerHTML='<a href=&quot;${src}&quot; target=&quot;_blank&quot; class=&quot;img-fallback&quot;>🖼️ Открыть изображение</a>'">`;
+    return `<img src="${src}" alt="${alt}" class="gen-image" loading="lazy" onerror="this.style.display='none'">`;
   });
   s = s.replace(/\u0000LNK(\d+)\u0000/g,(m,idx)=>{
     const a = links[+idx] || {txt:'', href:'#'};
