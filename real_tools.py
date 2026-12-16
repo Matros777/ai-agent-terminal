@@ -1683,7 +1683,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "generate_image": {
         "fn": tool_generate_image,
-        "description": "Сгенерировать изображение по текстовому описанию (ASI1)",
+        "description": "Сгенерировать СТАТИЧНОЕ изображение (PNG) по текстовому описанию (ASI1); GIF/анимацию/видео НЕ умеет — для них Pillow/ffmpeg",
         "args": '{"prompt": "подробное описание картинки (английский лучше)", "aspect_ratio": "1:1 или 16:9"}',
     },
     "propose_mcp": {
