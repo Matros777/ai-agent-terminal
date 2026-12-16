@@ -16,6 +16,7 @@ import hmac
 import json
 import os
 import posixpath
+import queue
 import re
 import signal
 import socket
@@ -23,6 +24,7 @@ import subprocess
 import threading
 import time
 import urllib.parse
+import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from datetime import datetime
@@ -328,6 +330,9 @@ PUBLIC_PATHS = {
 # === МИНИ-ТЕРМИНАЛ В ПАНЕЛИ ФАЙЛЫ ===
 TERM_TIMEOUT = 30
 TERM_MAX_OUT = 64000
+TERM_STREAM_TIMEOUT = 1800
+_TERM_PROCS = {}
+_TERM_PROCS_LOCK = threading.Lock()
 
 
 def _term_host() -> str:
@@ -393,6 +398,66 @@ def _term_cd_target(cur_rel: str, arg: str):
     if p is None or not p.is_dir():
         return None, "missing"
     return target_rel, ""
+
+
+def _term_resolve_cd(cmd: str, cur_rel: str):
+    """Обработать ведущие cd [dir] [&& cmd]; вернуть (cmd, cur_rel, response|None)."""
+    while True:
+        m2 = re.match(r"^cd\s+([^\s;&|<>]+)\s*&&\s*(.+)$", cmd)
+        if m2:
+            target, err = _term_cd_target(cur_rel, m2.group(1))
+            if err:
+                msg = "cd: " + ("no such directory: " + m2.group(1) if err == "missing" else "outside workspace") + "\n"
+                return cmd, cur_rel, _term_resp(True, output=msg, exit_code=1, cwd=cur_rel)
+            cur_rel = target
+            cmd = m2.group(2).strip()
+            if not cmd:
+                return cmd, cur_rel, _term_resp(True, output="", exit_code=0, cwd=cur_rel)
+            continue
+        m = re.match(r"^cd(?:\s+(.*))?$", cmd)
+        if m:
+            arg = (m.group(1) or "").strip()
+            target, err = _term_cd_target(cur_rel, arg)
+            if err:
+                msg = "cd: " + ("no such directory: " + arg if err == "missing" else "outside workspace") + "\n"
+                return cmd, cur_rel, _term_resp(True, output=msg, exit_code=1, cwd=cur_rel)
+            return cmd, target, _term_resp(True, output="", exit_code=0, cwd=target)
+        return cmd, cur_rel, None
+
+
+def _term_kill_group(proc, pgid) -> None:
+    """Убить группу процессов команды терминала.
+    Сервер работает от user, а дочерние sh/python — от sandbox, поэтому сначала kill от sandbox,
+    затем прямой kill группы (sudo-процесс)."""
+    try:
+        pgid = int(pgid or (proc.pid if proc is not None else 0))
+    except Exception:
+        pgid = 0
+    if pgid > 0:
+        try:
+            sb = "sandbox"
+            try:
+                import real_tools as _rt
+                sb = getattr(_rt, "SANDBOX_USER", "sandbox") or "sandbox"
+            except Exception:
+                pass
+            subprocess.run(
+                ["sudo", "-n", "-H", "-u", sb, "sh", "-c",
+                 "kill -9 -%d 2>/dev/null || true" % pgid],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4,
+            )
+        except Exception:
+            pass
+    if proc is not None:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    if pgid > 0:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except Exception:
+            pass
 
 
 def _term_exec(command: str, cwd: str) -> dict:
@@ -471,13 +536,7 @@ def _term_exec(command: str, cwd: str) -> dict:
             out, _ = p.communicate(timeout=TERM_TIMEOUT)
         except subprocess.TimeoutExpired:
             timed_out = True
-            try:
-                os.killpg(os.getpgid(p.pid), signal.SIGKILL)
-            except Exception:
-                try:
-                    p.kill()
-                except Exception:
-                    pass
+            _term_kill_group(p, p.pid)
             try:
                 out, _ = p.communicate(timeout=3)
             except Exception:
@@ -521,6 +580,147 @@ class Handler(SimpleHTTPRequestHandler):
         proto = (self.headers.get("X-Forwarded-Proto") or "http").lower()
         host = self.headers.get("Host") or "localhost"
         return f"{proto}://{host}"
+
+    def _sse_send(self, obj) -> bool:
+        try:
+            self.wfile.write(("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+            self.wfile.flush()
+            return True
+        except Exception:
+            return False
+
+    def _term_stream(self, command: str, cwd: str) -> None:
+        cmd = (command or "").strip()
+        cur_rel = (cwd or "").replace("\\", "/").strip("/")
+        cur_abs = file_store._safe_path(cur_rel) if cur_rel else file_store._safe_path("")
+        if cur_abs is None or not cur_abs.is_dir():
+            cur_rel, cur_abs = "", file_store._safe_path("")
+
+        def finish_simple(resp: dict):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            out = resp.get("output") or ""
+            if out:
+                self._sse_send({"type": "out", "text": out})
+            self._sse_send({"type": "done", "ok": bool(resp.get("ok")), "exit": resp.get("exit"),
+                            "cwd": resp.get("cwd") or cur_rel, "timedOut": False, "stopped": False,
+                            "user": resp.get("user"), "host": resp.get("host"), "error": resp.get("error")})
+            return
+
+        if not cmd:
+            return finish_simple(_term_resp(True, output="", exit_code=0, cwd=cur_rel))
+        if len(cmd) > 4000:
+            return finish_simple(_term_resp(False, error="command too long", cwd=cur_rel))
+
+        cmd, cur_rel, cd_resp = _term_resolve_cd(cmd, cur_rel)
+        if cd_resp is not None:
+            return finish_simple(cd_resp)
+        cur_abs = file_store._safe_path(cur_rel) if cur_rel else file_store._safe_path("")
+
+        sandbox_user = ""
+        try:
+            import real_tools as _rt
+            cfg = settings.load()
+            if bool(cfg.get("approvals", True)):
+                for pat in _rt.DANGEROUS_CMD:
+                    if re.search(pat, cmd, re.IGNORECASE):
+                        return finish_simple(_term_resp(True, output="Blocked: dangerous command (Approvals is ON).\n",
+                                                        exit_code=126, cwd=cur_rel))
+            if _rt._isolate_shell_on():
+                sb, why = _rt._sandbox_check()
+                if not sb:
+                    return finish_simple(_term_resp(False, error="Shell isolation is ON but sandbox user is unavailable: " + str(why), cwd=cur_rel))
+                sandbox_user = sb
+            if sandbox_user:
+                import pwd as _pwd
+                _ent = _pwd.getpwnam(sandbox_user)
+                env = {
+                    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                    "HOME": _ent.pw_dir, "USER": sandbox_user, "LOGNAME": sandbox_user,
+                    "LANG": "C.UTF-8", "TERM": "xterm", "PYTHONUNBUFFERED": "1",
+                }
+                use_shell = False
+                argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", cmd]
+            else:
+                env = os.environ.copy()
+                env["PYTHONUNBUFFERED"] = "1"
+                use_shell = True
+                argv = cmd
+            p = subprocess.Popen(argv, shell=use_shell, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, errors="replace", bufsize=1,
+                                 cwd=str(cur_abs), env=env, start_new_session=True)
+        except Exception as e:
+            return finish_simple(_term_resp(False, error=str(e)[:300], cwd=cur_rel))
+
+        tid = uuid.uuid4().hex[:12]
+        ent = {"proc": p, "stopped": False}
+        with _TERM_PROCS_LOCK:
+            _TERM_PROCS[tid] = ent
+        q = queue.Queue()
+
+        def _reader():
+            try:
+                for line in iter(p.stdout.readline, ""):
+                    q.put(line)
+            except Exception:
+                pass
+            finally:
+                try:
+                    p.stdout.close()
+                except Exception:
+                    pass
+                q.put(None)
+
+        threading.Thread(target=_reader, daemon=True).start()
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        if not self._sse_send({"type": "start", "id": tid}):
+            _term_kill_group(p, p.pid)
+        timed_out = False
+        disconnected = False
+        start_t = time.time()
+        while True:
+            try:
+                item = q.get(timeout=0.2)
+            except queue.Empty:
+                item = ""
+            if item is None:
+                break
+            if item:
+                if not self._sse_send({"type": "out", "text": item}):
+                    disconnected = True
+                    break
+            if time.time() - start_t > TERM_STREAM_TIMEOUT:
+                timed_out = True
+                _term_kill_group(p, p.pid)
+                break
+        if disconnected or timed_out:
+            _term_kill_group(p, p.pid)
+        try:
+            p.wait(timeout=3)
+        except Exception:
+            pass
+        stopped = bool(ent.get("stopped"))
+        with _TERM_PROCS_LOCK:
+            _TERM_PROCS.pop(tid, None)
+        if stopped and not disconnected:
+            self._sse_send({"type": "out", "text": "^C\n"})
+        if timed_out and not disconnected:
+            self._sse_send({"type": "out", "text": "\n[timeout %ds — process killed]\n" % TERM_STREAM_TIMEOUT})
+        exit_code = p.returncode
+        if timed_out or stopped:
+            exit_code = None
+        self._sse_send({"type": "done", "ok": True, "exit": exit_code, "cwd": cur_rel,
+                        "timedOut": timed_out, "stopped": stopped,
+                        "user": (sandbox_user or _term_current_user()), "host": _term_host(), "error": None})
 
     def _serve_file_bytes(self, p, ctype, disposition, cache="no-store"):
         """Отдать файл целиком или частью (Range) — для видео/аудио и превью."""
@@ -845,6 +1045,28 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 print("[restart] error:", e, file=sys.stderr)
             return
+
+        if self.path == "/api/term/stream":
+            try:
+                data = self._body()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200]}, 400)
+            return self._term_stream(str(data.get("command") or ""), str(data.get("cwd") or ""))
+
+        if self.path == "/api/term/stop":
+            try:
+                data = self._body()
+            except Exception:
+                data = {}
+            tid = str(data.get("id") or "")
+            with _TERM_PROCS_LOCK:
+                ent = _TERM_PROCS.get(tid)
+            if not ent:
+                return self._json({"ok": False, "error": "not running"}, 404)
+            ent["stopped"] = True
+            proc = ent.get("proc")
+            _term_kill_group(proc, proc.pid if proc is not None else 0)
+            return self._json({"ok": True})
 
         if self.path == "/api/term/exec":
             try:

@@ -2692,3 +2692,12 @@ body.files-open .files-panel { margin-right: 0; }
 @media (max-width: 860px) {
   .fp-term-screen { height: 184px; max-height: 32dvh; }
 }
+
+/* === TERMINAL STOP BUTTON (visible while command is running) === */
+.fp-term-stop {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; margin-left: 4px; align-self: baseline;
+  background: rgba(255, 80, 80, 0.08); border: 1px solid rgba(255, 107, 107, 0.45); border-radius: 4px;
+  color: #ff6b6b; font-size: 8px; line-height: 1; cursor: pointer;
+}
+.fp-term-stop:hover { background: rgba(255, 80, 80, 0.18); border-color: rgba(255, 107, 107, 0.75); }

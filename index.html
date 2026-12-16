@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z38">
+<link rel="stylesheet" href="css/style.css?v=20261216z39">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -182,7 +182,7 @@
           <button type="button" class="fp-btn fp-term-toggle" id="fpTermToggle" title="Collapse / expand" aria-label="Collapse / expand" onclick="toggleTerminal()">▾</button>
         </div>
         <div class="fp-term-body">
-          <div class="fp-term-screen" id="fpTermOut" aria-live="polite"><div class="fp-term-line" id="fpTermLine"><span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span><input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command"></div></div>
+          <div class="fp-term-screen" id="fpTermOut" aria-live="polite"><div class="fp-term-line" id="fpTermLine"><span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span><input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command"><button type="button" class="fp-term-stop" id="fpTermStop" style="display:none" title="Stop" data-i18n-title="term.stop" onclick="termStop()">■</button></div></div>
         </div>
       </div>
     </aside>
@@ -281,6 +281,7 @@ const I18N = {
     "term.title": "Terminal",
     "term.running": "running…",
     "term.err": "Error: ",
+    "term.stop": "Stop",
     "attach.title": "Attach files",
     "attach.uploadFile": "Upload file",
     "attach.uploadImage": "Upload image",
@@ -592,6 +593,7 @@ const I18N = {
     "term.title": "Терминал",
     "term.running": "выполняется…",
     "term.err": "Ошибка: ",
+    "term.stop": "Остановить",
     "attach.title": "Прикрепить файлы",
     "attach.uploadFile": "Загрузить файл",
     "attach.uploadImage": "Загрузить изображение",
@@ -1926,6 +1928,7 @@ let termHistory = [];
 let termHistPos = 0;
 let termBusy = false;
 let termInited = false;
+let termRunId = null;
 
 function termPromptText(){
   const path = termCwd ? '~/' + termCwd : '~';
@@ -1973,6 +1976,18 @@ function termAppendLine(cls, text){
   el.textContent = text;
   return termInsert(el);
 }
+function termSetRunning(running){
+  termBusy = !!running;
+  const stopBtn = document.getElementById('fpTermStop');
+  if(stopBtn) stopBtn.style.display = running ? 'inline-flex' : 'none';
+}
+async function termStop(){
+  const id = termRunId;
+  if(!id) return;
+  try{
+    await fetch('/api/term/stop', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
+  }catch(e){}
+}
 async function termRun(){
   const inp = document.getElementById('fpTermIn');
   const out = document.getElementById('fpTermOut');
@@ -1986,36 +2001,63 @@ async function termRun(){
   const sp = document.createElement('span'); sp.className = 'fp-term-ps'; sp.textContent = termPromptText() + ' ';
   const sc = document.createElement('span'); sc.className = 'fp-term-cmd'; sc.textContent = cmd;
   row.appendChild(sp); row.appendChild(sc); termInsert(row);
-  const run = termAppendLine('fp-term-running', '… ' + (t('term.running') || 'running…'));
   out.scrollTop = out.scrollHeight;
-  termBusy = true;
+  termRunId = null;
+  termSetRunning(true);
+  let outPre = null;
+  const ensurePre = function(){
+    if(!outPre){
+      outPre = document.createElement('div');
+      outPre.className = 'fp-term-out-pre';
+      termInsert(outPre);
+    }
+    return outPre;
+  };
   try{
-    const r = await fetch('/api/term/exec', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({command: cmd, cwd: termCwd})});
-    const d = await r.json().catch(function(){ return {ok:false, error:'HTTP ' + r.status}; });
-    try{ if(run) run.remove(); }catch(e){}
-    if(d && d.user) termUser = d.user;
-    if(d && d.host) termHost = d.host;
-    if(d && typeof d.cwd === 'string') termCwd = d.cwd;
-    termUpdatePrompt();
-    if(d && d.ok){
-      const txt = String(d.output || '');
-      if(txt){
-        const pre = document.createElement('div');
-        pre.className = 'fp-term-out-pre';
-        pre.textContent = txt.replace(/\s+$/, '');
-        termInsert(pre);
+    const r = await fetch('/api/term/stream', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({command: cmd, cwd: termCwd})});
+    if(!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while(true){
+      const rd = await reader.read();
+      if(rd.done) break;
+      buf += dec.decode(rd.value, {stream: true});
+      let idx;
+      while((idx = buf.indexOf('\n\n')) >= 0){
+        const block = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        const line = block.split('\n').find(function(x){ return x.indexOf('data: ') === 0; });
+        if(!line) continue;
+        let ev;
+        try{ ev = JSON.parse(line.slice(6)); }catch(e){ continue; }
+        if(ev.type === 'start'){
+          termRunId = ev.id || null;
+        } else if(ev.type === 'out'){
+          const pre = ensurePre();
+          pre.textContent = (pre.textContent || '') + String(ev.text || '');
+          if(pre.textContent.length > 120000) pre.textContent = pre.textContent.slice(-120000);
+          out.scrollTop = out.scrollHeight;
+        } else if(ev.type === 'done'){
+          if(ev.user) termUser = ev.user;
+          if(ev.host) termHost = ev.host;
+          if(typeof ev.cwd === 'string') termCwd = ev.cwd;
+          termUpdatePrompt();
+          if(outPre) outPre.textContent = outPre.textContent.replace(/\s+$/, '');
+          if(ev.error) termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + ev.error);
+          if(ev.stopped) termAppendLine('fp-term-exit', '[stopped]');
+          if(ev.timedOut) termAppendLine('fp-term-exit', '[timeout]');
+          if(ev.ok && !ev.timedOut && !ev.stopped && ev.exit !== 0 && ev.exit !== null && ev.exit !== undefined){
+            termAppendLine('fp-term-exit', '[exit ' + ev.exit + ']');
+          }
+          if(!ev.ok && !ev.error) termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + 'failed');
+        }
       }
-      if(!d.timedOut && d.exit !== 0 && d.exit !== null && d.exit !== undefined){
-        termAppendLine('fp-term-exit', '[exit ' + d.exit + ']');
-      }
-    } else {
-      termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + ((d && d.error) ? d.error : 'unknown'));
     }
   }catch(e){
-    try{ if(run) run.remove(); }catch(_e){}
     termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + String(e && e.message || e));
   }
-  termBusy = false;
+  termRunId = null;
+  termSetRunning(false);
   out.scrollTop = out.scrollHeight;
 }
 (function(){
