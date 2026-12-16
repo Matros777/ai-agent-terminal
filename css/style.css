@@ -453,8 +453,8 @@ body::before {
   word-wrap: break-word;
 }
 
-.user { margin-left: 0; text-align: left; width: -moz-fit-content; width: fit-content; max-width: 78%; }
-.user .bubble { display: inline-block; max-width: 100%; }
+.user { margin-left: 0; text-align: left; width: 100%; max-width: 100%; }
+.user .bubble { display: block; width: 100%; max-width: 100%; }
 
 .user .bubble {
   background: linear-gradient(135deg, rgba(255, 0, 255, 0.12), rgba(0, 255, 255, 0.08));
