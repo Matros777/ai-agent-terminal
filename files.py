@@ -16,6 +16,8 @@ WORKSPACE.mkdir(parents=True, exist_ok=True)
 UPLOADS = WORKSPACE / "uploads"
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
+VIDEO_EXT = {".mp4", ".webm", ".mov", ".m4v", ".ogv"}
+AUDIO_EXT = {".mp3", ".wav", ".ogg", ".oga", ".m4a", ".flac", ".aac"}
 # SVG намеренно не считается изображением: не отдаём его инлайном (XSS) и не шлём в vision
 TEXT_EXT = {
     ".txt", ".md", ".markdown", ".py", ".js", ".mjs", ".ts", ".tsx", ".jsx",
@@ -35,6 +37,19 @@ _MIME = {
     ".gif": "image/gif",
     ".webp": "image/webp",
     ".bmp": "image/bmp",
+    ".svg": "image/svg+xml",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".m4v": "video/mp4",
+    ".ogv": "video/ogg",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".flac": "audio/flac",
+    ".aac": "audio/aac",
 }
 
 
@@ -233,6 +248,8 @@ def raw_file(rel: str):
     ext = p.suffix.lower()
     if ext in IMAGE_EXT:
         return p, _MIME.get(ext, "application/octet-stream"), True
+    if ext in VIDEO_EXT or ext in AUDIO_EXT:
+        return p, _MIME.get(ext, "application/octet-stream"), True
     if ext in TEXT_EXT or p.name.lower() in TEXT_NAMES:
         return p, "text/plain; charset=utf-8", False
     return p, "application/octet-stream", False
@@ -309,3 +326,79 @@ def prepare_attachments(items) -> dict:
             )
             files_out.append({"name": p.name, "path": rel_norm, "kind": "file"})
     return {"text": "\n\n".join(text_blocks), "images": images, "files": files_out}
+
+
+# === ЖИВОЙ ПРЕДПРОСМОТР HTML (sandbox iframe) ===
+_PREVIEW_MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".htm": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".map": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".bmp": "image/bmp",
+    ".ico": "image/x-icon",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".m4v": "video/mp4",
+    ".ogv": "video/ogg",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".flac": "audio/flac",
+    ".aac": "audio/aac",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".ttf": "font/ttf",
+    ".otf": "font/otf",
+    ".wasm": "application/wasm",
+    ".xml": "application/xml; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+}
+PREVIEW_EXT = {".html", ".htm", ".svg"}
+
+
+def preview_mime(p: Path) -> str:
+    ext = p.suffix.lower()
+    return _PREVIEW_MIME.get(ext, _MIME.get(ext, "application/octet-stream"))
+
+
+def resolve_preview(rel: str):
+    """Файл workspace для отдачи в живом предпросмотре (каталог → index.html)."""
+    p = _safe_path(rel)
+    if p is None:
+        return None
+    try:
+        if p.is_dir():
+            p = p / "index.html"
+        if not p.is_file():
+            return None
+        rp = p.resolve()
+        root = _ws_root()
+        if root not in rp.parents:
+            return None
+        return p
+    except Exception:
+        return None
+
+
+def preview_target(rel: str):
+    """(Path, workspace-rel путь, prefix-каталог) для HTML/SVG в живом предпросмотре; иначе None."""
+    p = resolve_preview(rel)
+    if p is None or p.suffix.lower() not in PREVIEW_EXT:
+        return None
+    rp = _rel(p)
+    prefix = rp.rsplit("/", 1)[0] if "/" in rp else ""
+    return p, rp, prefix

@@ -10,6 +10,8 @@ server.py — веб-сервер агента на порту 8020.
 """
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -36,6 +38,42 @@ import cronjobs
 import telegram_bot
 
 SESSION_COOKIE = "ai_session"
+
+# Живой предпросмотр HTML в sandbox-iframe: доступ по краткоживущему токену в пути
+# (sandbox-iframe имеет opaque origin и не отправляет SameSite=Strict cookie сессии).
+PREVIEW_TTL = 7200
+_PREVIEW_SECRET = os.urandom(32).hex()
+
+
+def _preview_make_token(prefix: str) -> str:
+    exp = int(time.time()) + PREVIEW_TTL
+    pb = base64.urlsafe_b64encode((prefix or "").encode("utf-8")).decode("ascii").rstrip("=")
+    sig = hmac.new(_PREVIEW_SECRET.encode("ascii"),
+                   ("%s|%d" % (prefix or "", exp)).encode("utf-8"),
+                   hashlib.sha256).hexdigest()[:40]
+    return "%s.%d.%s" % (pb, exp, sig)
+
+
+def _preview_check_token(tok: str):
+    """Вернуть prefix каталога из токена или None (истёк/подделан)."""
+    try:
+        pb, exp_s, sig = tok.split(".", 2)
+        exp = int(exp_s)
+    except Exception:
+        return None
+    if exp < int(time.time()):
+        return None
+    pad = "=" * ((4 - len(pb) % 4) % 4)
+    try:
+        prefix = base64.urlsafe_b64decode((pb + pad).encode("ascii")).decode("utf-8") if pb else ""
+    except Exception:
+        return None
+    good = hmac.new(_PREVIEW_SECRET.encode("ascii"),
+                    ("%s|%d" % (prefix, exp)).encode("utf-8"),
+                    hashlib.sha256).hexdigest()[:40]
+    if not hmac.compare_digest(good, sig):
+        return None
+    return prefix
 
 GAME = {"g": None}
 BRAIN = {"brain": "algo", "model": None}
@@ -312,6 +350,63 @@ class Handler(SimpleHTTPRequestHandler):
         host = self.headers.get("Host") or "localhost"
         return f"{proto}://{host}"
 
+    def _serve_file_bytes(self, p, ctype, disposition, cache="no-store"):
+        """Отдать файл целиком или частью (Range) — для видео/аудио и превью."""
+        try:
+            size = p.stat().st_size
+        except Exception:
+            return self._json({"error": "not found"}, 404)
+        start, end, status = 0, max(0, size - 1), 200
+        rng = (self.headers.get("Range") or "").strip()
+        m = re.match(r"bytes=(\d*)-(\d*)$", rng)
+        if size > 0 and m and (m.group(1) or m.group(2)):
+            try:
+                if m.group(1):
+                    start = int(m.group(1))
+                    end = int(m.group(2)) if m.group(2) else size - 1
+                else:
+                    n = int(m.group(2))
+                    start = max(0, size - n)
+                    end = size - 1
+            except Exception:
+                start, end = 0, size - 1
+            else:
+                end = min(end, size - 1)
+                if start > end or start >= size:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                status = 206
+        length = (end - start + 1) if size > 0 else 0
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Accept-Ranges", "bytes")
+        if cache:
+            self.send_header("Cache-Control", cache)
+        if disposition:
+            self.send_header("Content-Disposition", disposition)
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(length))
+        self.end_headers()
+        if not length:
+            return
+        try:
+            with open(p, "rb") as fh:
+                fh.seek(start)
+                left = length
+                while left > 0:
+                    chunk = fh.read(min(65536, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def _serve_html_dynamic(self, name: str):
         p = BASE_DIR / name
         if not p.exists():
@@ -419,6 +514,9 @@ class Handler(SimpleHTTPRequestHandler):
                     self._json({"ok": False, "error": "bad origin"}, 403)
                     return False
 
+        # живой предпросмотр: доступ по подписанному токену в URL (cookie не нужна)
+        if path.startswith("/api/preview/") and path != "/api/preview/token":
+            return True
         if not auth.enabled():
             return True
         if path in PUBLIC_PATHS:
@@ -811,6 +909,34 @@ class Handler(SimpleHTTPRequestHandler):
         if _path == "/api/settings":
             return self._json(settings.load())
 
+        if _path == "/api/preview/token":
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            rel = (qs.get("path") or [""])[0]
+            info = file_store.preview_target(rel)
+            if info is None:
+                return self._json({"ok": False, "error": "not found or not previewable"}, 404)
+            _p, rp, prefix = info
+            tok = _preview_make_token(prefix)
+            return self._json({"ok": True,
+                               "url": "/api/preview/" + tok + "/" + urllib.parse.quote(rp),
+                               "ttl": PREVIEW_TTL})
+
+        if _path.startswith("/api/preview/"):
+            rest = _path[len("/api/preview/"):]
+            if "/" not in rest:
+                return self._json({"ok": False, "error": "bad preview url"}, 400)
+            tok, rel_enc = rest.split("/", 1)
+            prefix = _preview_check_token(tok)
+            if prefix is None:
+                return self._json({"ok": False, "error": "preview token expired"}, 403)
+            rel = urllib.parse.unquote(rel_enc).replace("\\", "/").strip("/")
+            if prefix and not (rel == prefix or rel.startswith(prefix + "/")):
+                return self._json({"ok": False, "error": "forbidden"}, 403)
+            p = file_store.resolve_preview(rel)
+            if p is None:
+                return self._json({"error": "not found"}, 404)
+            return self._serve_file_bytes(p, file_store.preview_mime(p), None, cache="no-store")
+
         if _path == "/api/providers":
             return self._json({"providers": providers.list_providers()})
 
@@ -859,22 +985,13 @@ class Handler(SimpleHTTPRequestHandler):
             p, ctype, inline = file_store.raw_file(rel)
             if p is None:
                 return self._json({"error": "not found"}, 404)
-            try:
-                blob = p.read_bytes()
-            except Exception as e:
-                return self._json({"error": str(e)}, 500)
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("X-Content-Type-Options", "nosniff")
+            if not p.exists():
+                return self._json({"error": "not found"}, 404)
             disp = "inline" if (inline and not dl) else "attachment"
             ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", p.name) or "file"
             fn = urllib.parse.quote(p.name)
-            self.send_header("Content-Disposition",
-                             f"{disp}; filename=\"{ascii_name}\"; filename*=UTF-8''{fn}")
-            self.send_header("Content-Length", str(len(blob)))
-            self.end_headers()
-            self.wfile.write(blob)
-            return
+            disposition = f'{disp}; filename="{ascii_name}"; filename*=UTF-8\'\'{fn}'
+            return self._serve_file_bytes(p, ctype, disposition)
 
         if self.path.startswith("/api/chats/messages"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)

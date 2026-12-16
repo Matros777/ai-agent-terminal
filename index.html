@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z27">
+<link rel="stylesheet" href="css/style.css?v=20261216z29">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -302,6 +302,9 @@ const I18N = {
     "lb.delete": "🗑 Delete",
     "fv.binaryHint": "No inline preview for this file type — download it to open.",
     "fv.edit": "Edit",
+    "fv.live": "Live preview",
+    "fv.reload": "Reload",
+    "fv.liveFail": "Live preview failed: ",
     "fv.save": "Save",
     "fv.cancel": "Cancel",
     "fv.saved": "Saved",
@@ -605,6 +608,9 @@ const I18N = {
     "lb.delete": "🗑 Удалить",
     "fv.binaryHint": "Для этого типа файлов нет встроенного просмотра — скачайте, чтобы открыть.",
     "fv.edit": "Изменить",
+    "fv.live": "Живой просмотр",
+    "fv.reload": "Обновить",
+    "fv.liveFail": "Не удалось открыть живой просмотр: ",
     "fv.save": "Сохранить",
     "fv.cancel": "Отмена",
     "fv.saved": "Сохранено",
@@ -923,9 +929,49 @@ function escapeHtml(s){
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+/* --- живой предпросмотр (HTML/iframe) и медиа из workspace в чате --- */
+function chatWsRel(src){
+  let s = String(src || '').trim();
+  if(!s) return '';
+  if(/^(https?:|data:|blob:|mailto:|tel:|\/\/|#)/i.test(s)) return '';
+  if(s.charAt(0) === '/') return '';
+  s = s.replace(/^\.\//, '').replace(/^workspace\//i, '');
+  return s;
+}
+function chatMediaUrl(src){
+  const s = String(src || '').trim();
+  if(!s) return '';
+  if(/^(https?:|data:|blob:|\/)/i.test(s)) return s;
+  let p = s.replace(/^\.\//, '').replace(/^workspace\//i, '');
+  return '/api/files/raw?path=' + encodeURIComponent(p);
+}
+function chatMediaPath(src){
+  const s = String(src || '').trim();
+  if(!s) return '';
+  if(s.indexOf('/api/files/raw?') === 0){
+    const m = /[?&]path=([^&]+)/.exec(s);
+    if(!m) return '';
+    try { return decodeURIComponent(m[1]); } catch(e){ return ''; }
+  }
+  return chatWsRel(s);
+}
+function chatExtOf(src){
+  return String(src || '').split('#')[0].split('?')[0].toLowerCase().replace(/^.*\./, '');
+}
+function chatIsVideo(src){ return /^(mp4|webm|mov|m4v|ogv)$/.test(chatExtOf(src)); }
+function chatIsLive(src){ return /^(html|htm|svg)$/.test(chatExtOf(src)); }
+function chatVideoError(v, src){
+  try{
+    const a = document.createElement('a');
+    a.href = src || ''; a.target = '_blank'; a.rel = 'noopener';
+    a.className = 'img-fallback'; a.textContent = '▶ Видео';
+    if(v && v.parentNode) v.parentNode.replaceChild(a, v);
+  }catch(e){}
+}
+
 function renderInline(t){
   if(!t) return '';
-  // картинки — вырезаем в токены до экранирования
+  // картинки и видео — вырезаем в токены до экранирования
   const images=[];
   t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m,alt,src)=>{
     images.push({alt, src});
@@ -942,19 +988,29 @@ function renderInline(t){
   s = s.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<em>$2</em>');
   s = s.replace(/\u0000IMG(\d+)\u0000/g,(m,idx)=>{
     const img = images[+idx] || {alt:'', src:''};
-    const src = escapeHtml(img.src);
+    const src = escapeHtml(chatMediaUrl(img.src));
     const alt = escapeHtml(img.alt);
+    if(chatIsVideo(img.src)){
+      return `<video class="gen-video" src="${src}" autoplay loop muted playsinline controls preload="metadata" ` +
+        `onerror="chatVideoError(this,this.getAttribute('src'))"></video>`;
+    }
     return `<img src="${src}" alt="${alt}" class="gen-image" loading="lazy" ` +
       `onerror="this.outerHTML='<a href=&quot;${src}&quot; target=&quot;_blank&quot; class=&quot;img-fallback&quot;>🖼️ Открыть изображение</a>'">`;
   });
   s = s.replace(/\u0000LNK(\d+)\u0000/g,(m,idx)=>{
     const a = links[+idx] || {txt:'', href:'#'};
-    return `<a href="${escapeHtml(a.href)}" target="_blank" rel="noopener">${escapeHtml(a.txt)}</a>`;
+    let href = String(a.href || '#');
+    const wsRel = chatWsRel(href);
+    if(wsRel) href = '/api/files/raw?path=' + encodeURIComponent(wsRel);
+    const liveRel = chatIsLive(a.href) ? chatMediaPath(a.href) : '';
+    const liveBtn = liveRel
+      ? ' <button type="button" class="live-link-btn" data-live="' + encodeURIComponent(liveRel) + '" onclick="livePreviewData(this)">▶ Live</button>'
+      : '';
+    return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(a.txt)}</a>` + liveBtn;
   });
   s = s.replace(/\n/g,'<br>');
   return s;
 }
-
 function copyTextFallback(text){
   try{
     const ta = document.createElement('textarea');
@@ -2099,6 +2155,8 @@ async function openFileViewer(f){
   dl.onclick = function(){ window.open(fvRawUrl(f.path, true), '_blank'); };
   if (copyBtn) copyBtn.style.display = (kind === 'text') ? '' : 'none';
   const editBtn0 = document.getElementById('fileViewEdit'); if (editBtn0) editBtn0.style.display = (kind === 'text') ? '' : 'none';
+  const liveBtn0 = document.getElementById('fileViewLive');
+  if (liveBtn0) liveBtn0.style.display = /\.(html?|svg)$/i.test(f.name || '') ? '' : 'none';
   body.scrollTop = 0;
   body.innerHTML = '<div class="fv-loading">' + escapeHtml(t('memory.loading')) + '</div>';
   const rawUrl = fvRawUrl(f.path, false);
@@ -2156,10 +2214,53 @@ function closeFileViewer(){
 }
 document.addEventListener('keydown', function(e){
   if(e.key === 'Escape'){
+    const lv = document.getElementById('liveView');
+    if(lv && !lv.hidden){ closeLivePreview(); return; }
     const fv = document.getElementById('fileView');
     if(fv && !fv.hidden) closeFileViewer();
   }
 });
+/* --- ЖИВОЙ ПРЕДПРОСМОТР HTML (sandbox-iframe) --- */
+let liveState = { base: '', title: '' };
+async function livePreviewPath(path){
+  if(!path) return;
+  try{
+    const r = await fetch('/api/preview/token?path=' + encodeURIComponent(path), {cache: 'no-store'});
+    const d = await r.json().catch(function(){ return {ok:false, error:'HTTP ' + r.status}; });
+    if(!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    const modal = document.getElementById('liveView');
+    const fr = document.getElementById('liveFrame');
+    const title = document.getElementById('liveTitle');
+    const name = String(path).split('/').pop() || 'preview';
+    liveState = { base: d.url, title: name };
+    if(title) title.textContent = name + ' · live';
+    if(fr) fr.src = d.url;
+    if(modal) modal.hidden = false;
+  }catch(e){
+    try { alert((t('fv.liveFail') || 'Live preview failed: ') + (e && e.message ? e.message : e)); } catch(_e){}
+  }
+}
+function livePreviewData(btn){
+  if(!btn) return;
+  try { livePreviewPath(decodeURIComponent(btn.getAttribute('data-live') || '')); } catch(e){}
+}
+function livePreviewFile(){
+  if(!fvState || !fvState.path) return;
+  livePreviewPath(fvState.path);
+}
+function reloadLivePreview(){
+  const fr = document.getElementById('liveFrame');
+  if(!fr || !liveState.base) return;
+  const base = liveState.base;
+  fr.src = 'about:blank';
+  setTimeout(function(){ fr.src = base + (base.indexOf('?') >= 0 ? '&' : '?') + '_r=' + Date.now(); }, 30);
+}
+function closeLivePreview(){
+  const m = document.getElementById('liveView');
+  if(m) m.hidden = true;
+  const fr = document.getElementById('liveFrame');
+  if(fr) fr.src = 'about:blank';
+}
 function memFilesUp(){ memFilesDir = memFilesDir.split('/').slice(0, -1).join('/'); loadMemFiles(memFilesDir); }
 function memFilesPreview(path){
   const idx = memImages.findIndex(function(x){ return x.path === path; });
@@ -3935,12 +4036,25 @@ try{ applyI18n(); }catch(e){}
       <div class="fv-box">
         <div class="fv-head">
           <span id="fileViewName">file</span>
+          <button type="button" id="fileViewLive" class="fv-btn" style="display:none" title="Live preview" data-i18n-title="fv.live" onclick="livePreviewFile()">▶</button>
           <button type="button" id="fileViewEdit" class="fv-btn" title="Edit" data-i18n-title="fv.edit" onclick="startEditFile()">✎</button>
           <button type="button" id="fileViewCopy" class="fv-btn" title="Copy" data-i18n-title="msg.copy" onclick="copyFileView()">⧉</button>
           <button type="button" id="fileViewDl" class="fv-btn" title="Download">⤓</button>
           <button type="button" class="fv-btn" onclick="closeFileViewer()">✕</button>
         </div>
         <div class="fv-body-wrap" id="fileViewBody"></div>
+      </div>
+    </div>
+
+    <!-- Живой предпросмотр HTML (sandbox-iframe) -->
+    <div class="live-view" id="liveView" hidden onclick="if(event.target===this)closeLivePreview()">
+      <div class="live-box">
+        <div class="fv-head live-head">
+          <span id="liveTitle">preview</span>
+          <button type="button" class="fv-btn" title="Reload" data-i18n-title="fv.reload" aria-label="Reload" data-i18n-aria="fv.reload" onclick="reloadLivePreview()">↻</button>
+          <button type="button" class="fv-btn" onclick="closeLivePreview()">✕</button>
+        </div>
+        <iframe class="live-frame" id="liveFrame" title="Live preview" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock" allow="autoplay; fullscreen; gamepad" allowfullscreen referrerpolicy="no-referrer"></iframe>
       </div>
     </div>
 
