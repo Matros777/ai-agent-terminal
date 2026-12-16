@@ -194,6 +194,37 @@ def delete_path(rel: str) -> dict:
     return {"ok": True, "deleted": rel}
 
 
+MAX_TEXT_SAVE = 512 * 1024
+
+
+def save_text(rel: str, content) -> dict:
+    """Сохранить текст/код в существующий файл внутри workspace (редактор в просмотрщике)."""
+    p = _safe_path(rel)
+    if p is None:
+        return {"ok": False, "error": "Недопустимый путь"}
+    try:
+        root = _ws_root()
+        rp = p.resolve()
+    except Exception:
+        return {"ok": False, "error": "Недопустимый путь"}
+    if rp == root or root not in rp.parents or not rp.is_file():
+        return {"ok": False, "error": "Файл не найден"}
+    if kind_of(rp.name) != "text":
+        return {"ok": False, "error": "Редактировать можно только текстовые файлы"}
+    if not isinstance(content, str):
+        return {"ok": False, "error": "Нужен текст"}
+    data = content.encode("utf-8")
+    if len(data) > MAX_TEXT_SAVE:
+        return {"ok": False, "error": "Файл слишком большой (максимум 512 КБ)"}
+    try:
+        tmp = rp.with_name(rp.name + ".save-tmp")
+        tmp.write_bytes(data)
+        os.replace(str(tmp), str(rp))
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "size": len(data)}
+
+
 def raw_file(rel: str):
     """(path, content_type, is_inline_image) для отдачи через /api/files/raw."""
     p = _safe_path(rel)

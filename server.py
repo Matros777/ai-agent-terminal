@@ -576,6 +576,14 @@ class Handler(SimpleHTTPRequestHandler):
                 print("[restart] error:", e, file=sys.stderr)
             return
 
+        if self.path == "/api/files/save":
+            try:
+                data = self._body()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 413)
+            res = file_store.save_text(data.get("path") or "", data.get("content"))
+            return self._json(res, 200 if res.get("ok") else 400)
+
         if self.path == "/api/files/upload":
             try:
                 data = self._body()
