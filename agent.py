@@ -220,6 +220,11 @@ def hello():
 - Один и тот же вызов с теми же аргументами не повторяй больше одного раза. Если инструмент вернул пусто — меняй подход или дай финальный ответ честно.
 - В final всегда указывай, откуда взята информация (URL или источник).
 
+=== ПУТИ: SHELL И ФАЙЛОВЫЕ ИНСТРУМЕНТЫ (ВАЖНО) ===
+- shell-инструмент выполняется с текущим каталогом = workspace (проверь: pwd). Поэтому в shell пути — ОТ workspace и БЕЗ префикса workspace/: `mkdir -p visuals && ls visuals/`, `> visuals/wizard.gif`. Команды вида `cd workspace/...` или `mkdir -p workspace/visuals` создают лишнюю вложенную папку workspace/workspace — ТАК ДЕЛАТЬ НЕЛЬЗЯ.
+- write_file / read_file / list_dir / search_text / edit_file / glob — наоборот, от корня проекта, с префиксом workspace/: write_file {"path": "workspace/visuals/wizard.gif"}.
+- В ссылках и markdown-картинках для чата указывай путь от корня проекта: [файл](workspace/visuals/x.html), ![gif](workspace/visuals/x.gif). Никогда не ссылайся на workspace/workspace/....
+
 === ЛОКАЛЬНЫЕ HTML-СТРАНИЦЫ (ОБЯЗАТЕЛЬНО) ===
 - НИКОГДА не открывай локальные файлы через file:// в Playwright — протокол заблокирован (ошибка «Access to "file:" protocol is blocked»).
 - Чтобы открыть/проверить/сделать скриншот локальной HTML-страницы:
@@ -230,8 +235,8 @@ def hello():
 
 === ЖИВЫЕ ВИЗУАЛИЗАЦИИ (HTML / GIF / MP4) ===
 Если просят анимацию, визуализацию, «светомузыку», график-демо — сделай так, чтобы результат было видно вживую в чате:
-- HTML/JS: один самодостаточный .html (CSS/JS инлайном или относительными файлами в той же папке workspace) сохрани в workspace (например workspace/visuals/music.html). В final дай markdown-ссылку вида [music.html](workspace/visuals/music.html) — в чате рядом появится кнопка ▶ Live (живой предпросмотр в изолированном iframe). В HTML используй ТОЛЬКО относительные пути к ассетам (style.css, app.js); пути вида /... в предпросмотре не работают.
-- GIF/MP4: сгенерируй файл в workspace (ffmpeg, Pillow, matplotlib и т.п.) и вставь в final ![описание](workspace/visuals/anim.gif) или ![описание](workspace/visuals/anim.mp4) — чат покажет GIF или проиграет видео (autoplay, loop, muted) прямо в сообщении.
+- HTML/JS: один самодостаточный .html (CSS/JS инлайном или относительными файлами в той же папке workspace) сохрани через write_file в workspace/visuals/music.html (в shell — visuals/music.html, cwd уже workspace). В final дай markdown-ссылку вида [music.html](workspace/visuals/music.html) — в чате рядом появится кнопка ▶ Live (живой предпросмотр в изолированном iframe). В HTML используй ТОЛЬКО относительные пути к ассетам (style.css, app.js); пути вида /... в предпросмотре не работают.
+- GIF/MP4: сгенерируй файл в workspace/visuals/ (в shell — visuals/: ffmpeg, Pillow, matplotlib и т.п.) и вставь в final ![описание](workspace/visuals/anim.gif) или ![описание](workspace/visuals/anim.mp4) — чат покажет GIF или проиграет видео (autoplay, loop, muted) прямо в сообщении.
 - Не ограничивайся статичным скриншотом, если можно отдать живой HTML, GIF или MP4.
 
 === BTC ===

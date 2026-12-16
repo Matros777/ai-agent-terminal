@@ -934,20 +934,23 @@ function escapeHtml(s){
 }
 
 /* --- живой предпросмотр (HTML/iframe) и медиа из workspace в чате --- */
+function chatCleanWsPath(s){
+  let p = String(s || '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  while(/^workspace\//i.test(p)) p = p.replace(/^workspace\//i, '');
+  return p;
+}
 function chatWsRel(src){
   let s = String(src || '').trim();
   if(!s) return '';
   if(/^(https?:|data:|blob:|mailto:|tel:|\/\/|#)/i.test(s)) return '';
   if(s.charAt(0) === '/') return '';
-  s = s.replace(/^\.\//, '').replace(/^workspace\//i, '');
-  return s;
+  return chatCleanWsPath(s);
 }
 function chatMediaUrl(src){
   const s = String(src || '').trim();
   if(!s) return '';
   if(/^(https?:|data:|blob:|\/)/i.test(s)) return s;
-  let p = s.replace(/^\.\//, '').replace(/^workspace\//i, '');
-  return '/api/files/raw?path=' + encodeURIComponent(p);
+  return '/api/files/raw?path=' + encodeURIComponent(chatCleanWsPath(s));
 }
 function chatMediaPath(src){
   const s = String(src || '').trim();

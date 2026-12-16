@@ -240,10 +240,39 @@ def save_text(rel: str, content) -> dict:
     return {"ok": True, "size": len(data)}
 
 
+def _workspace_fallback(p: Path):
+    """Совместимость: файл случайно создан в workspace/workspace/... — найти его по обычному пути."""
+    try:
+        root = _ws_root()
+        nested = root / "workspace"
+        if not nested.is_dir():
+            return None
+        rp = p.resolve()
+        if root not in rp.parents:
+            return None
+        rel = rp.relative_to(root).as_posix()
+        if not rel or rel.startswith("workspace/"):
+            return None
+        cand = nested / rel
+        cr = cand.resolve()
+        nroot = nested.resolve()
+        if cr.is_file() and (nroot == cr or nroot in cr.parents):
+            return cand
+    except Exception:
+        return None
+    return None
+
+
 def raw_file(rel: str):
     """(path, content_type, is_inline_image) для отдачи через /api/files/raw."""
     p = _safe_path(rel)
-    if p is None or not p.exists() or p.is_dir():
+    if p is None:
+        return None, None, False
+    if not p.exists() or p.is_dir():
+        alt = _workspace_fallback(p)
+        if alt is not None:
+            p = alt
+    if not p.exists() or p.is_dir():
         return None, None, False
     ext = p.suffix.lower()
     if ext in IMAGE_EXT:

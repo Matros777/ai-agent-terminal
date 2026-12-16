@@ -1535,7 +1535,7 @@ def tool_git_commit(args: dict) -> str:
 TOOLS: dict[str, dict[str, Any]] = {
     "shell": {
         "fn": tool_shell,
-        "description": "Выполнить shell-команду",
+        "description": "Выполнить shell-команду (cwd = workspace; пути относительно workspace, без префикса workspace/)",
         "args": '{"command": "...", "timeout": 30}',
     },
     "read_file": {
