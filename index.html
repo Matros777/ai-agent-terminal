@@ -1298,7 +1298,9 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  chat.appendChild(m);
  if(anchorTop){
   // Плавно подводим НАЧАЛО сообщения к верху чата — удобно читать с первой строки
-  m.scrollIntoView({behavior:'smooth',block:'start'});
+  // Скроллим только ленту чата (не страницу) — на мобильном футер/поле ввода не сдвигаются
+  const _top = m.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
+  try { chat.scrollTo({ top: Math.max(0, _top), behavior: 'smooth' }); } catch(e){ chat.scrollTop = Math.max(0, _top); }
  }else{
   chat.scrollTop=chat.scrollHeight;
  }
