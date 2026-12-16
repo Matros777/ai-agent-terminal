@@ -2510,12 +2510,13 @@ body.files-open .files-panel { margin-right: 0; }
   max-height: calc(min(88vh, 860px) - 47px);
   overflow: auto;
   background: #050505;
-  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  scrollbar-width: thin; scrollbar-color: #3a3a3a #050505;
 }
-.fv-body-wrap::-webkit-scrollbar { width: 9px; height: 9px; }
-.fv-body-wrap::-webkit-scrollbar-track { background: transparent; }
-.fv-body-wrap::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 5px; border: 2px solid #050505; }
-.fv-body-wrap::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); }
+.fv-body-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+.fv-body-wrap::-webkit-scrollbar-track { background: #050505; }
+.fv-body-wrap::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 5px; border: 2px solid #050505; }
+.fv-body-wrap::-webkit-scrollbar-thumb:hover { background: #4d4d4d; }
+.fv-body-wrap::-webkit-scrollbar-corner { background: #050505; }
 .fv-loading { padding: 18px 16px; font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #9a9a9a; }
 .fv-code-grid { display: flex; align-items: stretch; width: max-content; min-width: 100%; }
 .fv-lines {
@@ -2577,11 +2578,14 @@ body.files-open .files-panel { margin-right: 0; }
   background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: #ffffff;
   font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace;
   font-size: 12.5px; line-height: 1.55; white-space: pre; overflow: auto; tab-size: 4;
-  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent;
+  scrollbar-width: thin; scrollbar-color: #3a3a3a #050505;
 }
 .fv-edit-ta::selection { background: rgba(90, 150, 255, 0.35); }
-.fv-edit-ta::-webkit-scrollbar { width: 9px; height: 9px; }
-.fv-edit-ta::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 5px; border: 2px solid #050505; }
+.fv-edit-ta::-webkit-scrollbar { width: 10px; height: 10px; }
+.fv-edit-ta::-webkit-scrollbar-track { background: #050505; }
+.fv-edit-ta::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 5px; border: 2px solid #050505; }
+.fv-edit-ta::-webkit-scrollbar-thumb:hover { background: #4d4d4d; }
+.fv-edit-ta::-webkit-scrollbar-corner { background: #050505; }
 .fv-edit-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid rgba(255,255,255,0.08); }
 .fv-edit-msg { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #9a9a9a; }
