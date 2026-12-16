@@ -200,10 +200,22 @@
 <script>
 const chat=document.getElementById('chat'),input=document.getElementById('input'),send=document.getElementById('send');
 
-/* Рамка поля ввода загорается только при клике/тапе в само поле и гаснет при потере фокуса */
-function setComposerGlow(on){
+/* Рамка поля ввода: загорается при клике/тапе в поле И горит, пока агент пишет ответ;
+   гаснет, когда агент закончил печатать (или при Стоп) */
+let composerUserLit = false;
+let composerBusyLit = false;
+function applyComposerGlow(){
   const b = document.getElementById('composerBox');
-  if (b) b.classList.toggle('user-glow', !!on);
+  if (b) b.classList.toggle('user-glow', !!(composerUserLit || composerBusyLit));
+}
+function setComposerGlow(on){
+  composerUserLit = !!on;
+  if (!on) composerBusyLit = false;
+  applyComposerGlow();
+}
+function setComposerBusyGlow(on){
+  composerBusyLit = !!on;
+  applyComposerGlow();
 }
 (function initComposerGlow(){
   const b = document.getElementById('composerBox');
@@ -211,11 +223,11 @@ function setComposerGlow(on){
   if (!b || !inp) return;
   const lit = function(ev){
     const t = ev && ev.target;
-    if (t === inp || (inp.contains && inp.contains(t))) setComposerGlow(true);
+    if (t === inp || (inp.contains && inp.contains(t))) { composerUserLit = true; applyComposerGlow(); }
   };
   try { b.addEventListener('pointerdown', lit, true); } catch(e){}
   try { b.addEventListener('touchstart', lit, {capture:true, passive:true}); } catch(e){}
-  inp.addEventListener('blur', function(){ setComposerGlow(false); });
+  inp.addEventListener('blur', function(){ composerUserLit = false; applyComposerGlow(); });
 })();
 let msgCount=0,stepCount=0;
 
@@ -1337,6 +1349,7 @@ let streamState = null;   // управление печатью: {stop()}
 let busy = false;
 function setBusy(on){
   busy = !!on;
+  try { setComposerBusyGlow(busy); } catch(e){}
   const b = document.getElementById('send');
   if (!b) return;
   b.classList.toggle('working', busy);
