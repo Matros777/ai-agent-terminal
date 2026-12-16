@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216y">
+<link rel="stylesheet" href="css/style.css?v=20261216z">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -230,6 +230,8 @@ const I18N = {
     "msg.copy": "Copy",
     "msg.copyCode": "Copy code",
     "msg.delete": "Delete",
+    "msg.edit": "Edit",
+    "msg.saveSend": "Save & send",
     "memory.title": "🧠 AGENT MEMORY",
     "memory.facts": "Facts",
     "memory.images": "Images",
@@ -521,6 +523,8 @@ const I18N = {
     "msg.copy": "Копировать",
     "msg.copyCode": "Копировать код",
     "msg.delete": "Удалить",
+    "msg.edit": "Изменить",
+    "msg.saveSend": "Сохранить и отправить",
     "memory.title": "🧠 ПАМЯТЬ АГЕНТА",
     "memory.facts": "Факты",
     "memory.images": "Изображения",
@@ -1266,6 +1270,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  if(msgId) m.dataset.mid=msgId;
  if(whoKey) m.dataset.whoKey=whoKey;
  m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
+   (cls === 'user' ? `<button class="edit-btn" title="${t('msg.edit')}" onclick="editMsg(this)">✎</button>` : '')+
    `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
    `</span></div><div class="bubble"></div>`;
@@ -1333,6 +1338,7 @@ async function submit(){
  input.value='';input.style.height='';input.classList.remove('has-scroll');
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
+ um.dataset.raw = text;
  if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
  msgCount++;typing(true);setBusy(true);
  currentController = new AbortController();
@@ -2280,6 +2286,7 @@ async function openChat(id){
       const el = bubble(isUser ? 'user' : 'bot', isUser ? 'user-who' : 'bot-who',
                         isUser ? t('who.you') : t('who.agent'), '', false, m.id, isUser ? 'who.you' : 'who.agent');
       const bub = el.querySelector('.bubble');
+      if (isUser) el.dataset.raw = m.content || '';
       let stepsArr = m.steps;
       if (typeof stepsArr === 'string') { try { stepsArr = JSON.parse(stepsArr); } catch(e) { stepsArr = null; } }
       if (!isUser && Array.isArray(stepsArr) && stepsArr.length) {
@@ -2336,6 +2343,74 @@ function addDelBtn(el){
   b.textContent = '🗑';
   b.onclick = function(){ deleteMsg(b); };
   acts.appendChild(b);
+}
+
+function editMsg(btn){
+  if (busy) return;
+  const m = btn.closest('.msg');
+  if (!m || m.classList.contains('editing')) return;
+  const b = m.querySelector('.bubble');
+  if (!b) return;
+  const raw = (m.dataset.raw != null && m.dataset.raw !== '') ? m.dataset.raw : (b.innerText || '');
+  m.dataset.editHtml = b.innerHTML;
+  m.classList.add('editing');
+  b.classList.add('edit-mode');
+  b.innerHTML = '<textarea class="edit-ta" rows="2"></textarea>' +
+    '<div class="edit-actions">' +
+    '<button type="button" class="edit-save">' + escapeHtml(t('msg.saveSend')) + '</button>' +
+    '<button type="button" class="edit-cancel">' + escapeHtml(t('common.cancel')) + '</button>' +
+    '</div>';
+  const ta = b.querySelector('.edit-ta');
+  ta.value = raw;
+  const grow = function(){ ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight || 60, 240) + 'px'; };
+  ta.addEventListener('input', grow);
+  grow();
+  setTimeout(function(){ try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch(e){} }, 0);
+  ta.addEventListener('keydown', function(ev){
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); saveEdit(m); }
+    if (ev.key === 'Escape') { ev.preventDefault(); cancelEdit(m); }
+  });
+  b.querySelector('.edit-save').addEventListener('click', function(){ saveEdit(m); });
+  b.querySelector('.edit-cancel').addEventListener('click', function(){ cancelEdit(m); });
+}
+function cancelEdit(m){
+  const b = m.querySelector('.bubble');
+  if (!b) return;
+  b.classList.remove('edit-mode');
+  b.innerHTML = m.dataset.editHtml || '';
+  delete m.dataset.editHtml;
+  m.classList.remove('editing');
+}
+async function saveEdit(m){
+  if (busy) return;
+  const b = m.querySelector('.bubble');
+  if (!b) return;
+  const ta = b.querySelector('.edit-ta');
+  if (!ta) return;
+  const newText = ta.value.trim();
+  if (!newText) { try { ta.focus(); } catch(e){} return; }
+  m.classList.remove('editing');
+  b.classList.remove('edit-mode');
+  delete m.dataset.editHtml;
+  const all = Array.from(chat.querySelectorAll('.msg'));
+  const idx = all.indexOf(m);
+  const toRemove = idx >= 0 ? all.slice(idx) : [m];
+  const ids = [];
+  toRemove.forEach(function(el){
+    const id = el.dataset.mid;
+    if (id) ids.push(Number(id));
+    el.remove();
+  });
+  msgCount = Math.max(0, msgCount - toRemove.length);
+  for (const id of ids) {
+    try {
+      await fetch('/api/messages/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
+    } catch(e){}
+  }
+  stats();
+  input.value = newText;
+  try { growInput(); } catch(e){}
+  submit();
 }
 
 function copyMsg(btn){

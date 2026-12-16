@@ -2434,3 +2434,25 @@ body.files-open .files-panel { margin-right: 0; }
 .gear.top-new-chat { font-size: 18px; font-weight: 500; color: #8fd9ea; font-family: 'Share Tech Mono', monospace; padding-bottom: 2px; }
 .gear.top-new-chat:hover { color: #d9f6ff; }
 @media (max-width: 860px) { .gear.top-new-chat { font-size: 19px; } }
+
+/* === EDIT SENT USER MESSAGE === */
+.msg-actions button.edit-btn:hover { background: rgba(139, 92, 246, 0.22); border-color: rgba(139, 92, 246, 0.55); color: #e6dcff; }
+.msg.editing .bubble { border-color: rgba(34, 211, 238, 0.45); }
+.bubble.edit-mode { padding: 10px 12px; }
+.edit-ta {
+  width: 100%; min-height: 54px; resize: vertical; outline: none;
+  background: rgba(2, 6, 14, 0.78); color: #e8fbff;
+  border: 1px solid rgba(34, 211, 238, 0.38); border-radius: 9px;
+  padding: 9px 11px; font-family: inherit; font-size: 13.5px; line-height: 1.5;
+}
+.edit-ta:focus { border-color: rgba(34, 211, 238, 0.72); box-shadow: 0 0 12px rgba(34, 211, 238, 0.16); }
+.edit-actions { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.edit-actions button {
+  padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .3px;
+  background: rgba(34, 211, 238, 0.10); color: #cfe9f5;
+  border: 1px solid rgba(34, 211, 238, 0.28); transition: .15s;
+}
+.edit-actions button:hover { background: rgba(34, 211, 238, 0.2); }
+.edit-actions button.edit-save { color: #05070c; background: linear-gradient(135deg, #22d3ee, #8b5cf6); border-color: transparent; font-weight: 600; }
+@media (max-width: 860px) { .edit-ta { font-size: 14px; } }
