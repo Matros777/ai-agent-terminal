@@ -1975,7 +1975,7 @@ function startEditFile(){
     '</div></div>';
   const ta = document.getElementById('fvEditTa');
   const editEl = body.querySelector('.fv-edit');
-  if (editEl) editEl.style.height = '';
+  if (editEl) editEl.style.height = Math.max(prevH, 260) + 'px';
   const fitTa = function(){
     try {
       const ar = body.querySelector('.fv-edit-area');
@@ -1992,7 +1992,10 @@ function startEditFile(){
     fvEditHlSize(ta);
     fvEditHighlightSoon();
   });
-  ta.addEventListener('scroll', fvEditSyncScroll);
+  ta.addEventListener('scroll', function(){
+    if (ta.scrollLeft > 1500) ta.scrollLeft = 1500;
+    fvEditSyncScroll();
+  });
   ta.addEventListener('keydown', function(ev){
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) { ev.preventDefault(); saveEditFile(); return; }
     if (ev.key === 'Tab') {
