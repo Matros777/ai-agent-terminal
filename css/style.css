@@ -2769,7 +2769,7 @@ body.files-open .files-panel { margin-right: 0; }
   position: absolute; left: 0; bottom: calc(100% + 8px);
   width: 48px; padding: 4px; max-height: 44vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 2px;
-  background: rgba(6, 12, 22, 0.98);
+  background: #050505;
   border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 10px;
   z-index: 62;
   box-shadow: 0 14px 44px rgba(0, 0, 0, 0.65);
