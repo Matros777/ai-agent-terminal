@@ -2506,7 +2506,7 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-body-wrap {
   flex: 0 1 auto; min-height: 0;
   max-height: calc(min(88vh, 860px) - 47px);
-  overflow-y: auto; overflow-x: hidden;
+  overflow: auto;
   background: #070b12;
   scrollbar-width: thin; scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
 }
@@ -2515,7 +2515,7 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-body-wrap::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.28); border-radius: 5px; border: 2px solid #070b12; }
 .fv-body-wrap::-webkit-scrollbar-thumb:hover { background: rgba(34, 211, 238, 0.45); }
 .fv-loading { padding: 18px 16px; font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #7f93a8; }
-.fv-code-grid { display: flex; align-items: stretch; width: 100%; min-width: 0; }
+.fv-code-grid { display: flex; align-items: stretch; width: max-content; min-width: 100%; }
 .fv-lines {
   flex: 0 0 auto; margin: 0; padding: 12px 10px 14px 14px;
   font-family: 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.55;
@@ -2523,12 +2523,7 @@ body.files-open .files-panel { margin-right: 0; }
   position: sticky; left: 0; z-index: 2;
   background: #070b12; border-right: 1px solid rgba(255,255,255,0.055);
 }
-.fv-code-scroll {
-  flex: 1 1 auto; min-width: 0; overflow-x: auto;
-  scrollbar-width: thin; scrollbar-color: rgba(34, 211, 238, 0.25) transparent;
-}
-.fv-code-scroll::-webkit-scrollbar { height: 9px; }
-.fv-code-scroll::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.25); border-radius: 5px; }
+.fv-code-scroll { flex: 1 1 auto; min-width: 0; overflow: visible; }
 .fv-code { margin: 0; padding: 12px 16px 14px 10px; background: transparent; white-space: pre; tab-size: 4; width: max-content; min-width: 100%; box-sizing: border-box; }
 .fv-code code, .fv-code code.hljs {
   display: block; padding: 0; background: transparent !important;
