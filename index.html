@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z32">
+<link rel="stylesheet" href="css/style.css?v=20261216z34">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -176,6 +176,20 @@
       <div class="fp-path" id="panelPath"></div>
       <div class="fp-list" id="panelList"></div>
       <div class="fp-hint" data-i18n="files.hint">Click — preview · 📎 attach · 🗑 delete</div>
+      <div class="fp-term" id="fpTerm">
+        <div class="fp-term-head" onclick="if(event.target===this||event.target.id==='fpTermTitle')toggleTerminal()">
+          <span class="fp-term-title" id="fpTermTitle">▸_ <span data-i18n="term.title">Terminal</span></span>
+          <button type="button" class="fp-btn fp-term-toggle" id="fpTermToggle" title="Collapse / expand" aria-label="Collapse / expand" onclick="toggleTerminal()">▾</button>
+        </div>
+        <div class="fp-term-body">
+          <div class="fp-term-out" id="fpTermOut" aria-live="polite"><div class="fp-term-welcome" id="fpTermWelcome" data-i18n="term.hint">Enter — run · ↑↓ history · cd changes folder</div></div>
+          <div class="fp-term-line">
+            <span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span>
+            <input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command">
+            <button type="button" class="fp-term-run" id="fpTermRun" title="Run" onclick="termRun()">↵</button>
+          </div>
+        </div>
+      </div>
     </aside>
   </div>
 
@@ -269,6 +283,10 @@ const I18N = {
     "memory.files": "Files",
     "files.title": "Files",
     "files.hint": "Click — preview · 📎 attach to message · 🗑 delete",
+    "term.title": "Terminal",
+    "term.hint": "Enter — run · ↑↓ history · cd changes folder",
+    "term.running": "running…",
+    "term.err": "Error: ",
     "attach.title": "Attach files",
     "attach.uploadFile": "Upload file",
     "attach.uploadImage": "Upload image",
@@ -577,6 +595,10 @@ const I18N = {
     "memory.files": "Файлы",
     "files.title": "Файлы",
     "files.hint": "Клик — просмотр · 📎 прикрепить к сообщению · 🗑 удалить",
+    "term.title": "Терминал",
+    "term.hint": "Enter — запуск · ↑↓ история · cd меняет папку",
+    "term.running": "выполняется…",
+    "term.err": "Ошибка: ",
     "attach.title": "Прикрепить файлы",
     "attach.uploadFile": "Загрузить файл",
     "attach.uploadImage": "Загрузить изображение",
@@ -1903,6 +1925,125 @@ function panelAttachClick(path){
   addAttachment(f);
   if(window.matchMedia && window.matchMedia('(max-width: 860px)').matches) toggleFilesPanel(false);
 }
+/* --- МИНИ-ТЕРМИНАЛ В ПАНЕЛИ ФАЙЛЫ --- */
+let termCwd = '';
+let termUser = 'sandbox';
+let termHost = 'open-terminal';
+let termHistory = [];
+let termHistPos = 0;
+let termBusy = false;
+let termInited = false;
+
+function termPromptText(){
+  const path = termCwd ? '~/' + termCwd : '~';
+  return (termUser || 'sandbox') + '@' + (termHost || 'open-terminal') + ':' + path + '$';
+}
+function termUpdatePrompt(){
+  const el = document.getElementById('fpTermPrompt');
+  if(el){
+    const txt = termPromptText();
+    el.textContent = txt;
+    el.title = txt;
+  }
+}
+async function termInit(){
+  if(termInited) return;
+  termInited = true;
+  try{
+    const r = await fetch('/api/term/info', {cache:'no-store'});
+    const d = await r.json();
+    if(d && d.ok){
+      termUser = d.user || 'sandbox';
+      termHost = d.host || 'open-terminal';
+    }
+  }catch(e){}
+  if(!termUser){ termUser = 'sandbox'; termHost = 'open-terminal'; }
+  termUpdatePrompt();
+}
+function toggleTerminal(){
+  const box = document.getElementById('fpTerm');
+  const btn = document.getElementById('fpTermToggle');
+  if(!box) return;
+  const collapsed = box.classList.toggle('collapsed');
+  if(btn) btn.textContent = collapsed ? '▸' : '▾';
+}
+function termAppendLine(cls, text){
+  const out = document.getElementById('fpTermOut');
+  if(!out) return null;
+  const el = document.createElement('div');
+  el.className = cls;
+  el.textContent = text;
+  out.appendChild(el);
+  return el;
+}
+async function termRun(){
+  const inp = document.getElementById('fpTermIn');
+  const out = document.getElementById('fpTermOut');
+  if(!inp || !out) return;
+  const cmd = inp.value.trim();
+  if(!cmd || termBusy) return;
+  const w = document.getElementById('fpTermWelcome'); if(w) w.remove();
+  termHistory.push(cmd); termHistPos = termHistory.length;
+  inp.value = '';
+  const row = document.createElement('div');
+  row.className = 'fp-term-row';
+  const sp = document.createElement('span'); sp.className = 'fp-term-ps'; sp.textContent = termPromptText() + ' ';
+  const sc = document.createElement('span'); sc.className = 'fp-term-cmd'; sc.textContent = cmd;
+  row.appendChild(sp); row.appendChild(sc); out.appendChild(row);
+  const run = document.createElement('div'); run.className = 'fp-term-running';
+  run.textContent = '… ' + (t('term.running') || 'running…');
+  out.appendChild(run);
+  out.scrollTop = out.scrollHeight;
+  termBusy = true;
+  const btn = document.getElementById('fpTermRun'); if(btn) btn.disabled = true;
+  try{
+    const r = await fetch('/api/term/exec', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({command: cmd, cwd: termCwd})});
+    const d = await r.json().catch(function(){ return {ok:false, error:'HTTP ' + r.status}; });
+    try{ run.remove(); }catch(e){}
+    if(d && d.user) termUser = d.user;
+    if(d && d.host) termHost = d.host;
+    if(d && typeof d.cwd === 'string') termCwd = d.cwd;
+    termUpdatePrompt();
+    if(d && d.ok){
+      const txt = String(d.output || '');
+      if(txt){
+        const pre = document.createElement('div');
+        pre.className = 'fp-term-out-pre';
+        pre.textContent = txt.replace(/\s+$/, '');
+        out.appendChild(pre);
+      }
+      if(!d.timedOut && d.exit !== 0 && d.exit !== null && d.exit !== undefined){
+        termAppendLine('fp-term-exit', '[exit ' + d.exit + ']');
+      }
+    } else {
+      termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + ((d && d.error) ? d.error : 'unknown'));
+    }
+  }catch(e){
+    try{ run.remove(); }catch(_e){}
+    termAppendLine('fp-term-err', (t('term.err') || 'Error: ') + String(e && e.message || e));
+  }
+  termBusy = false;
+  if(btn) btn.disabled = false;
+  out.scrollTop = out.scrollHeight;
+}
+(function(){
+  function bindTerm(){
+    const inp = document.getElementById('fpTermIn');
+    if(!inp || inp.dataset.wired) return;
+    inp.dataset.wired = '1';
+    inp.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); termRun(); }
+      else if(e.key === 'ArrowUp'){
+        if(termHistory.length){ e.preventDefault(); termHistPos = Math.max(0, termHistPos - 1); inp.value = termHistory[termHistPos] || ''; }
+      } else if(e.key === 'ArrowDown'){
+        if(termHistory.length){ e.preventDefault(); termHistPos = Math.min(termHistory.length, termHistPos + 1); inp.value = termHistPos >= termHistory.length ? '' : (termHistory[termHistPos] || ''); }
+      }
+    });
+    inp.addEventListener('click', function(){ termInit(); });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindTerm); else bindTerm();
+})();
+
 function toggleFilesPanel(force){
   const open = (typeof force === 'boolean') ? force : !document.body.classList.contains('files-open');
   document.body.classList.toggle('files-open', open);
@@ -1913,6 +2054,7 @@ function toggleFilesPanel(force){
       try{ toggleSidebar(false); }catch(e){}
     }
     loadPanelFiles(panelDir);
+    termInit();
   }
 }
 

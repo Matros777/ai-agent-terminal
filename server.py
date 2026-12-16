@@ -10,11 +10,15 @@ server.py — веб-сервер агента на порту 8020.
 """
 
 import base64
+import getpass
 import hashlib
 import hmac
 import json
 import os
+import posixpath
 import re
+import signal
+import socket
 import subprocess
 import threading
 import time
@@ -319,6 +323,174 @@ PUBLIC_PATHS = {
     "/assets/icon-192-v4.png", "/assets/icon-512-v4.png",
     "/assets/icon-192-v5.png", "/assets/icon-512-v5.png",
 }
+
+
+# === МИНИ-ТЕРМИНАЛ В ПАНЕЛИ ФАЙЛЫ ===
+TERM_TIMEOUT = 30
+TERM_MAX_OUT = 64000
+
+
+def _term_host() -> str:
+    try:
+        h = socket.gethostname() or "container"
+        if re.fullmatch(r"[0-9a-f]{12}", h or ""):
+            return "open-terminal"
+        return h
+    except Exception:
+        return "container"
+
+
+def _term_current_user() -> str:
+    try:
+        import real_tools as _rt
+        if _rt._isolate_shell_on():
+            sb, _why = _rt._sandbox_check()
+            if sb:
+                return sb
+            return getattr(_rt, "SANDBOX_USER", "sandbox")
+    except Exception:
+        pass
+    try:
+        return getpass.getuser()
+    except Exception:
+        return "user"
+
+
+def _term_resp(ok, output="", exit_code=0, cwd="", timedout=False, user=None, error=None):
+    d = {"ok": bool(ok), "output": output, "exit": exit_code, "cwd": cwd,
+         "timedOut": bool(timedout), "user": user or _term_current_user(), "host": _term_host()}
+    if error is not None:
+        d["error"] = error
+    return d
+
+
+def _term_cd_target(cur_rel: str, arg: str):
+    """Разрешить цель cd внутри workspace → (rel, error)."""
+    arg = (arg or "").strip()
+    if not arg or arg in ("~", "~/", "$HOME"):
+        target_rel = ""
+    else:
+        if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in ("'", '"'):
+            arg = arg[1:-1]
+        arg = arg.replace("\\", "/")
+        ws_abs = str(file_store.WORKSPACE.resolve())
+        if arg == ws_abs or arg == ws_abs + "/":
+            target_rel = ""
+        elif arg.startswith(ws_abs + "/"):
+            target_rel = arg[len(ws_abs) + 1:]
+        elif arg.startswith("/"):
+            return None, "outside"
+        elif arg.startswith("~/"):
+            target_rel = arg[2:]
+        else:
+            target_rel = posixpath.join(cur_rel, arg) if cur_rel else arg
+        target_rel = posixpath.normpath(target_rel)
+        if target_rel in (".", "/", ".."):
+            target_rel = ""
+        if target_rel.startswith("..") or target_rel.startswith("/"):
+            return None, "outside"
+    p = file_store._safe_path(target_rel) if target_rel else file_store._safe_path("")
+    if p is None or not p.is_dir():
+        return None, "missing"
+    return target_rel, ""
+
+
+def _term_exec(command: str, cwd: str) -> dict:
+    cmd = (command or "").strip()
+    if not cmd:
+        return _term_resp(True, output="", exit_code=0, cwd=(cwd or ""))
+    if len(cmd) > 4000:
+        return _term_resp(False, error="command too long", cwd=(cwd or ""))
+    cur_rel = (cwd or "").replace("\\", "/").strip("/")
+    cur_abs = file_store._safe_path(cur_rel) if cur_rel else file_store._safe_path("")
+    if cur_abs is None or not cur_abs.is_dir():
+        cur_rel, cur_abs = "", file_store._safe_path("")
+
+    while True:
+        m2 = re.match(r"^cd\s+([^\s;&|<>]+)\s*&&\s*(.+)$", cmd)
+        if m2:
+            target, err = _term_cd_target(cur_rel, m2.group(1))
+            if err:
+                msg = "cd: " + ("no such directory: " + m2.group(1) if err == "missing" else "outside workspace") + "\n"
+                return _term_resp(True, output=msg, exit_code=1, cwd=cur_rel)
+            cur_rel = target
+            cur_abs = file_store._safe_path(cur_rel) if cur_rel else file_store._safe_path("")
+            cmd = m2.group(2).strip()
+            if not cmd:
+                return _term_resp(True, output="", exit_code=0, cwd=cur_rel)
+            continue
+        m = re.match(r"^cd(?:\s+(.*))?$", cmd)
+        if m:
+            arg = (m.group(1) or "").strip()
+            target, err = _term_cd_target(cur_rel, arg)
+            if err:
+                msg = "cd: " + ("no such directory: " + arg if err == "missing" else "outside workspace") + "\n"
+                return _term_resp(True, output=msg, exit_code=1, cwd=cur_rel)
+            return _term_resp(True, output="", exit_code=0, cwd=target)
+        break
+
+    try:
+        import real_tools as _rt
+        cfg = settings.load()
+        if bool(cfg.get("approvals", True)):
+            for pat in _rt.DANGEROUS_CMD:
+                if re.search(pat, cmd, re.IGNORECASE):
+                    return _term_resp(True, output="Blocked: dangerous command (Approvals is ON).\n",
+                                      exit_code=126, cwd=cur_rel)
+        sandbox_user = ""
+        if _rt._isolate_shell_on():
+            sb, why = _rt._sandbox_check()
+            if not sb:
+                return _term_resp(False, error="Shell isolation is ON but sandbox user is unavailable: " + str(why), cwd=cur_rel)
+            sandbox_user = sb
+        if sandbox_user:
+            import pwd as _pwd
+            _ent = _pwd.getpwnam(sandbox_user)
+            env = {
+                "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "HOME": _ent.pw_dir,
+                "USER": sandbox_user,
+                "LOGNAME": sandbox_user,
+                "LANG": "C.UTF-8",
+                "TERM": "xterm",
+            }
+            use_shell = False
+            argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", cmd]
+        else:
+            env = None
+            use_shell = True
+            argv = cmd
+        p = subprocess.Popen(
+            argv, shell=use_shell, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, errors="replace", cwd=str(cur_abs), env=env,
+            start_new_session=True,
+        )
+        timed_out = False
+        try:
+            out, _ = p.communicate(timeout=TERM_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try:
+                os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+            except Exception:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+            try:
+                out, _ = p.communicate(timeout=3)
+            except Exception:
+                out = ""
+        out = out or ""
+        if len(out) > TERM_MAX_OUT:
+            out = out[:TERM_MAX_OUT] + "\n... [output truncated]\n"
+        if timed_out:
+            out = (out.rstrip("\n") + "\n" if out.strip() else "") + "[timeout %ds — process killed]\n" % TERM_TIMEOUT
+        return _term_resp(True, output=out, exit_code=(None if timed_out else p.returncode),
+                          cwd=cur_rel, timedout=timed_out, user=(sandbox_user or None))
+    except Exception as e:
+        return _term_resp(False, error=str(e)[:300], cwd=cur_rel)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -674,6 +846,14 @@ class Handler(SimpleHTTPRequestHandler):
                 print("[restart] error:", e, file=sys.stderr)
             return
 
+        if self.path == "/api/term/exec":
+            try:
+                data = self._body()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200]}, 400)
+            res = _term_exec(str(data.get("command") or ""), str(data.get("cwd") or ""))
+            return self._json(res, 200)
+
         if self.path == "/api/files/save":
             try:
                 data = self._body()
@@ -971,6 +1151,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"presets": mcp_client.presets()})
         if _path == "/api/mcp/tools":
             return self._json(mcp_client.get_registry())
+
+        if _path == "/api/term/info":
+            return self._json({"ok": True, "user": _term_current_user(), "host": _term_host()})
 
         if _path == "/api/files":
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
