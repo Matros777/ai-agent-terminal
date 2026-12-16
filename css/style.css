@@ -589,7 +589,7 @@ body::before {
   border-left: 3px solid var(--neon-blue);
   border-radius: 8px;
   padding: 14px 16px;
-  margin: 10px 0;
+  margin: 10px auto;
   overflow-x: auto;
   white-space: pre;
 }
@@ -1994,7 +1994,7 @@ pre.code-live {
 
 
 /* === COPY CODE BUTTON ON MARKDOWN CODE BLOCKS === */
-.code-wrap { position: relative; display: block; width: fit-content; max-width: 100%; margin: 10px 0; }
+.code-wrap { position: relative; display: block; width: fit-content; max-width: 100%; margin: 10px auto; }
 .code-wrap > pre { margin: 0 !important; }
 .code-copy {
   position: absolute; top: 6px; right: 6px; z-index: 3;
