@@ -57,6 +57,14 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 - Optional login: owner email + Resend key enable email OTP + PIN, rate limits, IP blocking, HttpOnly session cookies
 - Settings tabs: Providers, Models, General, Prompt, Tools, Guide, MCP, Tasks
 
+### Live results in chat (HTML preview and GIF/MP4)
+- **HTML/JS live preview** — the agent saves a self-contained `.html` into workspace and answers with a markdown link like `[live.html](workspace/demo/live.html)` — a **▶ Live** button appears next to the link; in the file viewer (double-click an `.html` / `.htm` / `.svg` in Files) the **▶** button in the header opens the same preview
+- The page runs in a full-window sandboxed iframe (`allow-scripts`, `allow-forms`, `allow-modals`, `allow-popups`, no same-origin access): animations play in real time, autoplay audio is allowed, ↻ reloads, ✕ / Esc closes
+- Files are served by `/api/preview/<token>/<path>` through a short-lived (2 h) HMAC token bound to the page folder — a sandboxed iframe has an opaque origin and does not send the `SameSite=Strict` session cookie, so the token replaces the cookie and the API / rest of the workspace stays closed (expired or foreign-folder token → 403)
+- Inside the HTML use **relative paths only** (`style.css`, `app.js`) — root-relative `/...` paths do not resolve in preview
+- **GIF / MP4 in the message** — `![alt](workspace/demo/anim.gif)` shows the GIF; `![alt](workspace/demo/anim.mp4)` (also `.webm`, `.mov`, `.m4v`, `.ogv`) plays video inline: autoplay, loop, muted, controls. `/api/files/raw` serves video/audio inline with the right `Content-Type` and HTTP Range support (206); relative paths and the `workspace/` prefix are normalised automatically
+- The built-in system prompt has a «ЖИВЫЕ ВИЗУАЛИЗАЦИИ» section that tells the agent to deliver results this way — just ask «сделай анимированную визуализацию в HTML» or «сделай короткий mp4 и покажи в чате»
+
 ### Dialog context
 - Settings → General → Dialog context: how much history the model sees (0 = off, N messages, or full history without compression)
 - Source: all chats (shared history) or current chat only; old messages stay searchable via the `chat_history` tool
