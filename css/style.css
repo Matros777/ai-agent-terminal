@@ -2424,3 +2424,8 @@ body.files-open .files-panel { margin-right: 0; }
   letter-spacing: 0.3px; color: #8fd9ea; background: rgba(34,211,238,0.10);
   border: 1px solid rgba(34,211,238,0.25); line-height: 1.35;
 }
+
+/* Tool steps in chat: single wrench icon instead of per-tool emoji */
+.ts-node { color: #8fd9ea; }
+.tool-step.bad .ts-node { color: #f472b6; }
+.ts-node svg { width: 12px; height: 12px; display: block; }

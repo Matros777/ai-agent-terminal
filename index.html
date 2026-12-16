@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216w">
+<link rel="stylesheet" href="css/style.css?v=20261216x">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1164,6 +1164,8 @@ function toolArg(s){
   return str.length > 56 ? str.slice(0, 56) + '…' : str;
 }
 
+const TS_WRENCH = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
+
 function toolChip(s){
   const info = toolInfo(s.tool, s.args);
   const ok = !/^(ОШИБКА|error)/i.test(String(s.result || ''));
@@ -1174,7 +1176,7 @@ function toolChip(s){
   const el = document.createElement('div');
   el.className = 'tool-step ' + (ok ? 'ok' : 'bad');
   el.innerHTML =
-    '<span class="ts-node">' + info.i + '</span>' +
+    '<span class="ts-node" aria-hidden="true">' + TS_WRENCH + '</span>' +
     '<button type="button" class="ts-row" onclick="toggleToolStep(this)">' +
       '<span class="ts-cmd">' +
         '<span class="ts-call">' + escapeHtml(String(s.tool || '')) + '</span>' +
