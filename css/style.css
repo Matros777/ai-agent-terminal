@@ -2567,7 +2567,8 @@ body.files-open .files-panel { margin-right: 0; }
   font-size: 12.5px; line-height: 1.55; color: #e6e6e6;
 }
 .fv-edit-hl code, .fv-edit-hl code.hljs {
-  display: block; padding: 0; margin: 0; background: transparent !important;
+  display: block; width: max-content; min-width: 100%; padding: 0; margin: 0;
+  background: transparent !important;
   font-family: inherit; font-size: inherit; line-height: inherit; white-space: pre; color: #e6e6e6;
 }
 .fv-edit-ta {
