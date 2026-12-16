@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z39">
+<link rel="stylesheet" href="css/style.css?v=20261216z40">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -182,7 +182,7 @@
           <button type="button" class="fp-btn fp-term-toggle" id="fpTermToggle" title="Collapse / expand" aria-label="Collapse / expand" onclick="toggleTerminal()">▾</button>
         </div>
         <div class="fp-term-body">
-          <div class="fp-term-screen" id="fpTermOut" aria-live="polite"><div class="fp-term-line" id="fpTermLine"><span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span><input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command"><button type="button" class="fp-term-stop" id="fpTermStop" style="display:none" title="Stop" data-i18n-title="term.stop" onclick="termStop()">■</button></div></div>
+          <div class="fp-term-screen" id="fpTermOut" aria-live="polite"><div class="fp-term-line" id="fpTermLine"><span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span><input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command"><span class="fp-term-running-label" id="fpTermRunLabel" style="display:none"></span><button type="button" class="fp-term-stop" id="fpTermStop" style="display:none" title="Stop" data-i18n-title="term.stop" onclick="termStop()">■</button></div></div>
         </div>
       </div>
     </aside>
@@ -1929,6 +1929,7 @@ let termHistPos = 0;
 let termBusy = false;
 let termInited = false;
 let termRunId = null;
+let termSlowTimer = null;
 
 function termPromptText(){
   const path = termCwd ? '~/' + termCwd : '~';
@@ -1976,10 +1977,30 @@ function termAppendLine(cls, text){
   el.textContent = text;
   return termInsert(el);
 }
+function termShowRunningUi(on){
+  const promptEl = document.getElementById('fpTermPrompt');
+  const inp = document.getElementById('fpTermIn');
+  const stopBtn = document.getElementById('fpTermStop');
+  const lab = document.getElementById('fpTermRunLabel');
+  const line = document.getElementById('fpTermLine');
+  if(line) line.classList.toggle('running', !!on);
+  if(promptEl) promptEl.style.display = on ? 'none' : '';
+  if(inp) inp.style.display = on ? 'none' : '';
+  if(stopBtn) stopBtn.style.display = on ? 'inline-flex' : 'none';
+  if(lab){
+    lab.style.display = on ? 'inline' : 'none';
+    if(on) lab.textContent = '… ' + (t('term.running') || 'running…');
+  }
+}
 function termSetRunning(running){
   termBusy = !!running;
-  const stopBtn = document.getElementById('fpTermStop');
-  if(stopBtn) stopBtn.style.display = running ? 'inline-flex' : 'none';
+  if(running){
+    if(termSlowTimer) clearTimeout(termSlowTimer);
+    termSlowTimer = setTimeout(function(){ termSlowTimer = null; if(termBusy) termShowRunningUi(true); }, 350);
+  } else {
+    if(termSlowTimer){ clearTimeout(termSlowTimer); termSlowTimer = null; }
+    termShowRunningUi(false);
+  }
 }
 async function termStop(){
   const id = termRunId;

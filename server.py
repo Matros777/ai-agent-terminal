@@ -520,7 +520,7 @@ def _term_exec(command: str, cwd: str) -> dict:
                 "TERM": "xterm",
             }
             use_shell = False
-            argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", cmd]
+            argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "export PYTHONUNBUFFERED=1; " + cmd]
         else:
             env = None
             use_shell = True
@@ -643,7 +643,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "LANG": "C.UTF-8", "TERM": "xterm", "PYTHONUNBUFFERED": "1",
                 }
                 use_shell = False
-                argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", cmd]
+                argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "export PYTHONUNBUFFERED=1; " + cmd]
             else:
                 env = os.environ.copy()
                 env["PYTHONUNBUFFERED"] = "1"

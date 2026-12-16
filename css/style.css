@@ -2701,3 +2701,17 @@ body.files-open .files-panel { margin-right: 0; }
   color: #ff6b6b; font-size: 8px; line-height: 1; cursor: pointer;
 }
 .fp-term-stop:hover { background: rgba(255, 80, 80, 0.18); border-color: rgba(255, 107, 107, 0.75); }
+
+/* === TERMINAL RUNNING STATE (long command) === */
+.fp-term-line.running { justify-content: space-between; }
+.fp-term-running-label {
+  flex: 1 1 auto; font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5;
+  color: #8a9bb0; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fp-term-stop {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; margin-left: 4px; align-self: baseline;
+  background: rgba(255, 80, 80, 0.08); border: 1px solid rgba(255, 107, 107, 0.45); border-radius: 4px;
+  color: #ff6b6b; font-size: 8px; line-height: 1; cursor: pointer;
+}
+.fp-term-stop:hover { background: rgba(255, 80, 80, 0.18); border-color: rgba(255, 107, 107, 0.75); }
