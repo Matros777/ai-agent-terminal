@@ -1270,7 +1270,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  if(msgId) m.dataset.mid=msgId;
  if(whoKey) m.dataset.whoKey=whoKey;
  m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
-   (cls === 'user' ? `<button class="edit-btn" title="${t('msg.edit')}" onclick="editMsg(this)">✎</button>` : '')+
+   (cls === 'user' ? `<button class="edit-btn" title="${t('msg.edit')}" data-i18n-title="msg.edit" onclick="editMsg(this)">✎</button>` : '')+
    `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
    `</span></div><div class="bubble"></div>`;
@@ -2357,8 +2357,8 @@ function editMsg(btn){
   b.classList.add('edit-mode');
   b.innerHTML = '<textarea class="edit-ta" rows="2"></textarea>' +
     '<div class="edit-actions">' +
-    '<button type="button" class="edit-save">' + escapeHtml(t('msg.saveSend')) + '</button>' +
-    '<button type="button" class="edit-cancel">' + escapeHtml(t('common.cancel')) + '</button>' +
+    '<button type="button" class="edit-save" data-i18n="msg.saveSend">' + escapeHtml(t('msg.saveSend')) + '</button>' +
+    '<button type="button" class="edit-cancel" data-i18n="common.cancel">' + escapeHtml(t('common.cancel')) + '</button>' +
     '</div>';
   const ta = b.querySelector('.edit-ta');
   ta.value = raw;
