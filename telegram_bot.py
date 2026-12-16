@@ -584,6 +584,12 @@ def _mime_for_ext(ext: str) -> str:
     return {
         ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
         ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp",
+        ".svg": "image/svg+xml",
+        ".html": "text/html", ".htm": "text/html", ".txt": "text/plain", ".pdf": "application/pdf",
+        ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+        ".m4v": "video/mp4", ".ogv": "video/ogg",
+        ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
+        ".oga": "audio/ogg", ".m4a": "audio/mp4", ".flac": "audio/flac", ".aac": "audio/aac",
     }.get((ext or "").lower(), "application/octet-stream")
 
 
@@ -607,14 +613,23 @@ def _resolve_local_url(url: str):
         path = urllib.parse.unquote(u.path or "")
         if path == "/api/files/raw":
             qs = urllib.parse.parse_qs(u.query or "")
-            rel = (qs.get("path") or [""])[0]
+            rel = (qs.get("path") or [""])[0].replace("\\", "/")
+            if rel.lower().startswith("workspace/"):
+                rel = rel[len("workspace/"):]
             return _safe_under(WORKSPACE, rel)
         if path.startswith("/generated/"):
             return _safe_under(BASE_DIR / "generated", path[len("/generated/"):])
         if path.startswith("/assets/"):
             return _safe_under(BASE_DIR / "assets", path[len("/assets/"):])
+        if path.startswith("/workspace/"):
+            path = path[len("/workspace/"):]
         if not u.scheme and path and not path.startswith("/"):
-            return _safe_under(WORKSPACE, path)
+            rel = path.replace("\\", "/")
+            while rel.startswith("./"):
+                rel = rel[2:]
+            if rel.lower().startswith("workspace/"):
+                rel = rel[len("workspace/"):]
+            return _safe_under(WORKSPACE, rel)
     except Exception:
         pass
     return None
@@ -639,47 +654,197 @@ def _load_media(url: str):
             name = os.path.basename(urllib.parse.urlparse(url).path) or "image"
             ext = os.path.splitext(name)[1]
             if not ext:
-                ext = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" }.get(ctype, ".png")
+                ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
+                       "image/gif": ".gif", "video/mp4": ".mp4", "video/webm": ".webm"}.get(ctype, ".png")
                 name += ext
-            mime = ctype or _mime_for_ext(ext)
+            mime = _mime_for_ext(ext) if (not ctype or ctype == "application/octet-stream") else ctype
             return data, name, mime
     except Exception:
         return None
     return None
 
 
-def send_image(token: str, chat_id, url: str, caption: str = None, parse_mode: str = None) -> bool:
-    media = _load_media(url)
-    if not media:
-        if url.startswith("http://") or url.startswith("https://"):
-            params = {"chat_id": chat_id, "photo": url}
-            if caption:
-                params["caption"] = str(caption)[:1024]
-                if parse_mode:
-                    params["parse_mode"] = parse_mode
-            r = api_call(token, "sendPhoto", params, timeout=60)
-            return bool(r.get("ok"))
-        return False
-    data, fname, mime = media
-    ext = os.path.splitext(fname)[1].lower()
-    is_img = mime.startswith("image/") or ext in (".png", ".jpg", ".jpeg", ".webp", ".gif")
+_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".m4v", ".ogv")
+_AUDIO_EXTS = (".mp3", ".wav", ".ogg", ".oga", ".m4a", ".flac", ".aac")
+_PHOTO_MIMES = ("image/png", "image/jpeg", "image/jpg", "image/webp")
+_PREVIEW_EXTS = (".html", ".htm", ".svg")
+
+
+def _media_route(ext: str, mime: str):
+    """(method, file_field, extra_fields) по расширению/MIME."""
+    e = (ext or "").lower()
+    m = (mime or "").lower()
+    if e == ".gif" or m == "image/gif":
+        return "sendAnimation", "animation", None
+    if e in _VIDEO_EXTS or m.startswith("video/"):
+        return "sendVideo", "video", {"supports_streaming": "true"}
+    if e in _AUDIO_EXTS or m.startswith("audio/"):
+        return "sendAudio", "audio", None
+    if m in _PHOTO_MIMES:
+        return "sendPhoto", "photo", None
+    return "sendDocument", "document", None
+
+
+def _media_upload(token: str, chat_id, method: str, file_field: str, fname: str,
+                  data: bytes, mime: str, caption: str = None, parse_mode: str = None,
+                  extra: dict = None) -> dict:
     fields = {"chat_id": chat_id}
     if caption:
         fields["caption"] = str(caption)[:1024]
         if parse_mode:
             fields["parse_mode"] = parse_mode
-    if is_img and mime in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
-        r = _multipart_api(token, "sendPhoto", fields, "photo", fname, data, mime)
-        if r.get("ok"):
-            return True
-    fields_doc = {"chat_id": chat_id}
+    for k, v in (extra or {}).items():
+        fields[k] = v
+    return _multipart_api(token, method, fields, file_field, fname, data,
+                          mime or "application/octet-stream", timeout=120)
+
+
+def _send_external_url_media(token: str, chat_id, url: str, caption: str = None, parse_mode: str = None) -> bool:
+    uext = os.path.splitext(urllib.parse.urlparse(url).path.lower())[1]
+    if uext == ".gif":
+        method, field = "sendAnimation", "animation"
+    elif uext in _VIDEO_EXTS:
+        method, field = "sendVideo", "video"
+    elif uext in _AUDIO_EXTS:
+        method, field = "sendAudio", "audio"
+    else:
+        method, field = "sendPhoto", "photo"
+    params = {"chat_id": chat_id, field: url}
+    if field == "video":
+        params["supports_streaming"] = True
     if caption:
-        fields_doc["caption"] = str(caption)[:1024]
+        params["caption"] = str(caption)[:1024]
         if parse_mode:
-            fields_doc["parse_mode"] = parse_mode
-    r = _multipart_api(token, "sendDocument", fields_doc, "document", fname, data, mime or "application/octet-stream")
+            params["parse_mode"] = parse_mode
+    r = api_call(token, method, params, timeout=60)
     return bool(r.get("ok"))
 
+
+def send_image(token: str, chat_id, url: str, caption: str = None, parse_mode: str = None) -> bool:
+    """Медиа из ответа: фото → sendPhoto, .gif → sendAnimation, видео → sendVideo (streaming),
+    аудио → sendAudio, остальное → sendDocument (с фолбэком на документ)."""
+    media = _load_media(url)
+    if not media:
+        if url.startswith("http://") or url.startswith("https://"):
+            return _send_external_url_media(token, chat_id, url, caption, parse_mode)
+        return False
+    data, fname, mime = media
+    ext = os.path.splitext(fname)[1].lower()
+    method, field, extra = _media_route(ext, mime)
+    r = _media_upload(token, chat_id, method, field, fname, data, mime, caption, parse_mode, extra)
+    if r.get("ok"):
+        return True
+    if method != "sendDocument":
+        r = _media_upload(token, chat_id, "sendDocument", "document", fname, data, mime, caption, parse_mode)
+        return bool(r.get("ok"))
+    return False
+
+
+def _public_base_url() -> str:
+    env = (os.environ.get("SITE_URL") or "").strip()
+    if not env:
+        try:
+            for line in (BASE_DIR / ".env").read_text(encoding="utf-8", errors="ignore").splitlines():
+                t = line.strip()
+                if t.startswith("SITE_URL="):
+                    env = t.split("=", 1)[1].strip().strip('"').strip("'")
+                    break
+        except Exception:
+            env = ""
+    env = env.rstrip("/")
+    if env.startswith("http") and "localhost" not in env and "127.0.0.1" not in env:
+        return env
+    return ""
+
+
+def _preview_maker():
+    fn = None
+    try:
+        import __main__
+        fn = getattr(__main__, "_preview_make_token", None)
+    except Exception:
+        fn = None
+    if fn is None:
+        try:
+            import server as _srv
+            fn = getattr(_srv, "_preview_make_token", None)
+        except Exception:
+            fn = None
+    return fn
+
+
+def _preview_url_for_path(p) -> str:
+    """Абсолютный URL живого предпросмотра (токен 2 ч) для .html/.htm/.svg из workspace."""
+    try:
+        p = Path(p)
+        if not p.is_file() or p.suffix.lower() not in _PREVIEW_EXTS:
+            return None
+        root = WORKSPACE.resolve()
+        rp = p.resolve()
+        if root not in rp.parents:
+            return None
+        make_tok = _preview_maker()
+        base = _public_base_url()
+        if make_tok is None or not base:
+            return None
+        rel = rp.relative_to(root).as_posix()
+        prefix = rel.rsplit("/", 1)[0] if "/" in rel else ""
+        tok = make_tok(prefix)
+        return base + "/api/preview/" + tok + "/" + urllib.parse.quote(rel)
+    except Exception:
+        return None
+
+
+def prepare_links(md: str):
+    """Markdown-ссылки на локальные HTML/SVG → URL живого предпросмотра (токен 2 ч).
+    Возвращает (новый markdown, [rel-пути html-файлов для отправки документом])."""
+    docs = []
+    seen = set()
+
+    def repl(m):
+        txt, href = m.group(1), m.group(2)
+        if href.startswith("http://") or href.startswith("https://"):
+            return m.group(0)
+        try:
+            p = _resolve_local_url(href)
+        except Exception:
+            p = None
+        if p is None or not p.is_file() or p.suffix.lower() not in _PREVIEW_EXTS:
+            return m.group(0)
+        url = _preview_url_for_path(p)
+        if url:
+            return "[%s](%s)" % (txt, url)
+        try:
+            rel = p.resolve().relative_to(WORKSPACE.resolve()).as_posix()
+            key = str(p.resolve())
+            if key not in seen:
+                seen.add(key)
+                docs.append(rel)
+        except Exception:
+            pass
+        return m.group(0)
+
+    new_md = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", repl, str(md or ""))
+    return new_md, docs
+
+
+def send_document_rel(token: str, chat_id, rel: str, caption: str = None) -> bool:
+    """Отправить файл workspace документом (фолбэк для HTML, когда ссылку-превью собрать нельзя)."""
+    try:
+        p = _safe_under(WORKSPACE, rel)
+        if p is None or not p.is_file():
+            return False
+        data = p.read_bytes()
+        if len(data) > 25 * 1024 * 1024:
+            return False
+    except Exception:
+        return False
+    fields = {"chat_id": chat_id}
+    if caption:
+        fields["caption"] = str(caption)[:1024]
+    r = _multipart_api(token, "sendDocument", fields, "document", p.name, data,
+                       _mime_for_ext(p.suffix), timeout=90)
+    return bool(r.get("ok"))
 
 def _send_welcome(token: str, tg_id) -> None:
     """One combined welcome/description message: logo photo + caption (fallback to text)."""
@@ -1007,13 +1172,19 @@ def _handle_update(token: str, update: dict) -> None:
             _delete_msg(token, tg_id, progress_mid)
 
     clean, imgs = extract_images(final)
+    clean, html_docs = prepare_links(clean)
     if clean:
         send_formatted(token, tg_id, clean)
     sent_img = 0
     for alt, url in imgs[:10]:
         if send_image(token, tg_id, url, caption=(None if clean else (alt or None))):
             sent_img += 1
-    if not clean and not imgs:
+    for rel in html_docs[:5]:
+        try:
+            send_document_rel(token, tg_id, rel, caption="Open in browser")
+        except Exception:
+            pass
+    if not clean and not imgs and not html_docs:
         _send_raw(token, tg_id, "(empty response)")
 
 
