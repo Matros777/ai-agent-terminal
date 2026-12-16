@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z19">
+<link rel="stylesheet" href="css/style.css?v=20261216z20">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1903,14 +1903,10 @@ function copyFileView(){
   if (b) { const o = b.textContent; b.textContent = '✓'; setTimeout(function(){ b.textContent = o; }, 900); }
 }
 function renderCodeViewer(wrap, f, txt){
-  const n = txt.split('\n').length;
-  let nums = '';
-  for (let i = 1; i <= n; i++) nums += (i > 1 ? '\n' : '') + i;
   wrap.innerHTML = '<div class="fv-code-grid">' +
     '<pre class="fv-lines" aria-hidden="true"></pre>' +
     '<div class="fv-code-scroll"><pre class="fv-code"><code id="fvCode"></code></pre></div>' +
     '</div>';
-  wrap.querySelector('.fv-lines').textContent = nums;
   const code = wrap.querySelector('#fvCode');
   code.textContent = txt || '';
   const lang = fvLangFor(f.name);
@@ -1920,6 +1916,25 @@ function renderCodeViewer(wrap, f, txt){
       hljs.highlightElement(code);
     } catch(e){}
   } else { code.className = 'hljs'; }
+  // line numbers for wrapped visual rows
+  try {
+    const cv = document.createElement('canvas');
+    const ctx = cv.getContext('2d');
+    const cs = getComputedStyle(code);
+    ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    const cw = ctx.measureText('M').width || 8;
+    const avail = Math.max(80, code.clientWidth);
+    const perRow = Math.max(10, Math.floor(avail / cw));
+    const lines = String(txt || '').split('\n');
+    const nums = [];
+    const expand = function(str){ let col = 0; for (let i = 0; i < str.length; i++){ if (str.charAt(i) === '\t') col += 4 - (col % 4); else col++; } return col; };
+    for (let i = 0; i < lines.length; i++){
+      const rows = Math.max(1, Math.ceil(expand(lines[i]) / perRow));
+      nums.push(String(i + 1));
+      for (let r = 1; r < rows; r++) nums.push('');
+    }
+    wrap.querySelector('.fv-lines').textContent = nums.join('\n');
+  } catch(e){}
 }
 function fvEditLang(){
   const lang = fvLangFor(fvState.name);
@@ -1966,7 +1981,7 @@ function startEditFile(){
   body.innerHTML = '<div class="fv-edit">' +
     '<div class="fv-edit-area">' +
       '<pre class="fv-edit-hl" id="fvEditHl" aria-hidden="true"><code class="hljs" id="fvEditHlCode"></code></pre>' +
-      '<textarea class="fv-edit-ta" id="fvEditTa" spellcheck="false" wrap="off"></textarea>' +
+      '<textarea class="fv-edit-ta" id="fvEditTa" spellcheck="false" wrap="soft"></textarea>' +
     '</div>' +
     '<div class="fv-edit-bar">' +
       '<span class="fv-edit-msg" id="fvEditMsg">Ctrl+S — ' + escapeHtml(t('fv.save').toLowerCase()) + '</span>' +
@@ -1980,6 +1995,8 @@ function startEditFile(){
     try {
       const ar = body.querySelector('.fv-edit-area');
       if (ar && ta) { const h = Math.round(ar.getBoundingClientRect().height); if (h > 0) ta.style.height = h + 'px'; }
+      const hlEl = body.querySelector('.fv-edit-hl');
+      if (hlEl && ta) { hlEl.style.boxSizing = 'border-box'; hlEl.style.right = 'auto'; hlEl.style.width = ta.clientWidth + 'px'; }
     } catch(e){}
   };
   requestAnimationFrame(fitTa);
