@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z16">
+<link rel="stylesheet" href="css/style.css?v=20261216z18">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1947,9 +1947,10 @@ function fvEditHighlight(){
   const lang = fvEditLang();
   code.className = 'hljs' + (lang ? ' language-' + lang : '');
   try { code.removeAttribute('data-highlighted'); } catch(e){}
-  if (lang && txt.length <= 120000) {
+  if (lang && txt.length <= 300000) {
     try { hljs.highlightElement(code); } catch(e){}
   }
+  fvEditSyncScroll();
 }
 function startEditFile(){
   if (!fvState || fvState.kind !== 'text' || fvState.editing) return;
@@ -1972,6 +1973,14 @@ function startEditFile(){
   const ta = document.getElementById('fvEditTa');
   const editEl = body.querySelector('.fv-edit');
   if (editEl) editEl.style.height = Math.max(prevH, 260) + 'px';
+  const fitTa = function(){
+    try {
+      const ar = body.querySelector('.fv-edit-area');
+      if (ar && ta) { const h = Math.round(ar.getBoundingClientRect().height); if (h > 0) ta.style.height = h + 'px'; }
+    } catch(e){}
+  };
+  requestAnimationFrame(fitTa);
+  setTimeout(fitTa, 60);
   ta.value = fvState.original;
   fvEditHlSize(ta);
   fvEditHighlight();
@@ -1995,7 +2004,7 @@ function startEditFile(){
   });
   const copyBtn = document.getElementById('fileViewCopy'); if (copyBtn) copyBtn.style.display = 'none';
   body.scrollTop = 0;
-  setTimeout(function(){ try { ta.focus(); ta.setSelectionRange(0, 0); } catch(e){} }, 30);
+  setTimeout(function(){ try { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; ta.scrollLeft = 0; fvEditSyncScroll(); } catch(e){} }, 100);
 }
 function cancelEditFile(){
   if (!fvState || !fvState.editing) return;
