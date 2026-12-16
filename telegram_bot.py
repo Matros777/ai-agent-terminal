@@ -103,21 +103,37 @@ def _parse_api_response(raw: str) -> dict:
 def api_call(token: str, method: str, params: dict = None, timeout: int = 30) -> dict:
     url = TG_API % (token, method)
     data = json.dumps(params or {}, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST",
-                                 headers={"Content-Type": "application/json", "User-Agent": UA})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return _parse_api_response(resp.read().decode("utf-8", "replace"))
-    except urllib.error.HTTPError as e:
+    last = {"ok": False, "error": "unknown"}
+    for attempt in range(3):
+        req = urllib.request.Request(url, data=data, method="POST",
+                                     headers={"Content-Type": "application/json", "User-Agent": UA})
         try:
-            body = e.read().decode("utf-8", "replace")
-            d = json.loads(body)
-            return {"ok": False, "error": d.get("description") or body[:200], "code": e.code}
-        except Exception:
-            return {"ok": False, "error": "HTTP %s" % e.code, "code": e.code}
-    except Exception as e:
-        return {"ok": False, "error": str(e)[:200]}
-
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                parsed = _parse_api_response(resp.read().decode("utf-8", "replace"))
+            if parsed.get("ok") or parsed.get("error") != "bad response":
+                return parsed
+            last = parsed
+        except urllib.error.HTTPError as e:
+            try:
+                body = e.read().decode("utf-8", "replace")
+                d = json.loads(body)
+                if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+                    last = {"ok": False, "error": d.get("description") or body[:200], "code": e.code}
+                    try:
+                        ra = float((d.get("parameters") or {}).get("retry_after") or 0)
+                    except Exception:
+                        ra = 0
+                    time.sleep(min(max(ra, 0.5 * (attempt + 1)), 3.0))
+                    continue
+                return {"ok": False, "error": d.get("description") or body[:200], "code": e.code}
+            except Exception:
+                return {"ok": False, "error": "HTTP %s" % e.code, "code": e.code}
+        except Exception as e:
+            # ConnectionResetError / URLError / timeout — api.telegram.org периодически рвёт соединение
+            last = {"ok": False, "error": str(e)[:200]}
+        if attempt < 2:
+            time.sleep(0.6 * (attempt + 1))
+    return last
 
 def _get_updates(token: str, offset: int, timeout: int = 25) -> dict:
     url = TG_API % (token, "getUpdates")
@@ -169,22 +185,28 @@ def _multipart_api(token: str, method: str, fields: dict, file_field: str,
     buf.append(file_bytes)
     buf.append(("\r\n--%s--\r\n" % boundary).encode("utf-8"))
     body = b"".join(buf)
-    req = urllib.request.Request(TG_API % (token, method), data=body, method="POST",
-                                 headers={"Content-Type": "multipart/form-data; boundary=" + boundary,
-                                          "User-Agent": UA})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return _parse_api_response(resp.read().decode("utf-8", "replace"))
-    except urllib.error.HTTPError as e:
+    last = {"ok": False, "error": "unknown"}
+    for attempt in range(2):
+        req = urllib.request.Request(TG_API % (token, method), data=body, method="POST",
+                                     headers={"Content-Type": "multipart/form-data; boundary=" + boundary,
+                                              "User-Agent": UA})
         try:
-            body_s = e.read().decode("utf-8", "replace")
-            d = json.loads(body_s)
-            return {"ok": False, "error": d.get("description") or body_s[:200], "code": e.code}
-        except Exception:
-            return {"ok": False, "error": "HTTP %s" % e.code, "code": e.code}
-    except Exception as e:
-        return {"ok": False, "error": str(e)[:200]}
-
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return _parse_api_response(resp.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            try:
+                body_s = e.read().decode("utf-8", "replace")
+                d = json.loads(body_s)
+                return {"ok": False, "error": d.get("description") or body_s[:200], "code": e.code}
+            except Exception:
+                return {"ok": False, "error": "HTTP %s" % e.code, "code": e.code}
+        except Exception as e:
+            last = {"ok": False, "error": str(e)[:200]}
+            if attempt == 0:
+                time.sleep(0.6)
+                continue
+            return last
+    return last
 
 def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) -> dict:
     """Multipart-запрос, где значение поля — str (текст) или (filename, bytes, mime) (файл)."""
@@ -1129,21 +1151,32 @@ def _handle_update(token: str, update: dict) -> None:
     user_mid = chats.add_message(cid, "user", stored)
     history = _context_history(cid, user_mid)
 
-    # initial progress message
+    # initial progress message (api_call сам ретраит обрывы сети)
     pr = _send_raw(token, tg_id, "⏳ Working...")
+    if not pr.get("ok"):
+        print("[telegram] progress send error:", str(pr.get("error"))[:200], file=sys.stderr)
     progress_mid = ((pr.get("result") or {}).get("message_id")) if pr.get("ok") else None
     labels = []
     last_edit = [0.0]
 
     def emit(ev):
+        nonlocal progress_mid
         try:
             if ev.get("type") == "step":
                 st = ev.get("step") or {}
                 labels.append(tool_label(st.get("tool")))
                 now = time.time()
-                if progress_mid and (now - last_edit[0] >= 1.2):
+                if not progress_mid:
+                    pr2 = _send_raw(token, tg_id, _progress_text(labels))
+                    if pr2.get("ok"):
+                        progress_mid = (pr2.get("result") or {}).get("message_id")
+                        last_edit[0] = now
+                    return
+                if now - last_edit[0] >= 1.2:
                     last_edit[0] = now
-                    _edit_raw(token, tg_id, progress_mid, _progress_text(labels))
+                    r_ed = _edit_raw(token, tg_id, progress_mid, _progress_text(labels))
+                    if not r_ed.get("ok"):
+                        print("[telegram] progress edit error:", str(r_ed.get("error"))[:200], file=sys.stderr)
         except Exception:
             pass
 
@@ -1167,7 +1200,9 @@ def _handle_update(token: str, update: dict) -> None:
     if progress_mid:
         summ = _summary_text(labels)
         if summ:
-            _edit_raw(token, tg_id, progress_mid, summ)
+            r_sum = _edit_raw(token, tg_id, progress_mid, summ)
+            if not r_sum.get("ok"):
+                print("[telegram] summary edit error:", str(r_sum.get("error"))[:200], file=sys.stderr)
         else:
             _delete_msg(token, tg_id, progress_mid)
 
