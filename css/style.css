@@ -2468,3 +2468,23 @@ body.files-open .files-panel { margin-right: 0; }
   .msg.user.editing .bubble.edit-mode { max-width: 100%; }
   .edit-ta { min-height: 54px; }
 }
+
+/* Edit mode: no inline buttons, tool-like subtle backing */
+.msg.user.editing .bubble.edit-mode {
+  background: transparent;
+  border-color: rgba(255,255,255,0.07);
+  box-shadow: none;
+  padding: 0;
+}
+.bubble.edit-mode { padding: 0; }
+.edit-ta {
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+}
+.edit-ta:focus {
+  background: rgba(255,255,255,0.03);
+  border-color: rgba(34,211,238,0.32);
+  box-shadow: none;
+}
+.edit-actions { display: none !important; }

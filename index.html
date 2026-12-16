@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z2">
+<link rel="stylesheet" href="css/style.css?v=20261216z3">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1307,6 +1307,8 @@ function setBusy(on){
 }
 function submitOrStop(){
   if (busy) { stopRequest(); return; }
+  const ed = document.querySelector('.msg.user.editing');
+  if (ed) { saveEdit(ed); return; }
   submit();
 }
 function stopRequest(){
@@ -2348,18 +2350,15 @@ function addDelBtn(el){
 function editMsg(btn){
   if (busy) return;
   const m = btn.closest('.msg');
-  if (!m || m.classList.contains('editing')) return;
+  if (!m) return;
+  if (m.classList.contains('editing')) { cancelEdit(m); return; }
   const b = m.querySelector('.bubble');
   if (!b) return;
   const raw = (m.dataset.raw != null && m.dataset.raw !== '') ? m.dataset.raw : (b.innerText || '');
   m.dataset.editHtml = b.innerHTML;
   m.classList.add('editing');
   b.classList.add('edit-mode');
-  b.innerHTML = '<textarea class="edit-ta" rows="2"></textarea>' +
-    '<div class="edit-actions">' +
-    '<button type="button" class="edit-save" data-i18n="msg.saveSend">' + escapeHtml(t('msg.saveSend')) + '</button>' +
-    '<button type="button" class="edit-cancel" data-i18n="common.cancel">' + escapeHtml(t('common.cancel')) + '</button>' +
-    '</div>';
+  b.innerHTML = '<textarea class="edit-ta" rows="2"></textarea>';
   const ta = b.querySelector('.edit-ta');
   ta.value = raw;
   const grow = function(){ ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight || 60, 240) + 'px'; };
@@ -2370,8 +2369,7 @@ function editMsg(btn){
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); saveEdit(m); }
     if (ev.key === 'Escape') { ev.preventDefault(); cancelEdit(m); }
   });
-  b.querySelector('.edit-save').addEventListener('click', function(){ saveEdit(m); });
-  b.querySelector('.edit-cancel').addEventListener('click', function(){ cancelEdit(m); });
+  setSendEditHint(true);
 }
 function cancelEdit(m){
   const b = m.querySelector('.bubble');
@@ -2380,6 +2378,14 @@ function cancelEdit(m){
   b.innerHTML = m.dataset.editHtml || '';
   delete m.dataset.editHtml;
   m.classList.remove('editing');
+  setSendEditHint(false);
+}
+function setSendEditHint(on){
+  const sb = document.getElementById('send');
+  if (!sb || busy) return;
+  const s2 = on ? t('msg.saveSend') : t('btn.send');
+  sb.title = s2;
+  sb.setAttribute('aria-label', s2);
 }
 async function saveEdit(m){
   if (busy) return;
@@ -2408,6 +2414,7 @@ async function saveEdit(m){
     } catch(e){}
   }
   stats();
+  setSendEditHint(false);
   input.value = newText;
   try { growInput(); } catch(e){}
   submit();
