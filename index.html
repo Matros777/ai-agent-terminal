@@ -1960,6 +1960,7 @@ function startEditFile(){
   fvState.dirty = false;
   fvState.original = fvState.text || '';
   const prevH = Math.round(body.getBoundingClientRect().height);
+  body.style.overflow = 'hidden';
   body.innerHTML = '<div class="fv-edit">' +
     '<div class="fv-edit-area">' +
       '<pre class="fv-edit-hl" id="fvEditHl" aria-hidden="true"><code class="hljs" id="fvEditHlCode"></code></pre>' +
@@ -1972,7 +1973,7 @@ function startEditFile(){
     '</div></div>';
   const ta = document.getElementById('fvEditTa');
   const editEl = body.querySelector('.fv-edit');
-  if (editEl) editEl.style.height = Math.max(prevH, 260) + 'px';
+  if (editEl) editEl.style.height = '';
   const fitTa = function(){
     try {
       const ar = body.querySelector('.fv-edit-area');
@@ -2013,6 +2014,7 @@ function cancelEditFile(){
   if (dirty && !window.confirm(t('fv.unsaved'))) return;
   fvState.editing = false; fvState.dirty = false;
   const body = document.getElementById('fileViewBody');
+  if (body) body.style.overflow = '';
   const copyBtn = document.getElementById('fileViewCopy'); if (copyBtn) copyBtn.style.display = (fvState.kind === 'text') ? '' : 'none';
   if (body) renderCodeViewer(body, { name: fvState.name }, fvState.text || '(empty)');
 }
@@ -2033,7 +2035,7 @@ async function saveEditFile(){
     const nameEl = document.getElementById('fileViewName');
     const copyBtn = document.getElementById('fileViewCopy'); if (copyBtn) copyBtn.style.display = '';
     const body = document.getElementById('fileViewBody');
-    if (body) renderCodeViewer(body, { name: fvState.name }, text || '(empty)');
+    if (body) { body.style.overflow = ''; renderCodeViewer(body, { name: fvState.name }, text || '(empty)'); }
     if (nameEl) {
       const base = fvState.name + ' · ' + fmtSize(fvState.size || 0);
       nameEl.textContent = base + ' · ' + t('fv.saved');
@@ -2051,6 +2053,7 @@ async function openFileViewer(f){
   const dl = document.getElementById('fileViewDl');
   const copyBtn = document.getElementById('fileViewCopy');
   if(!ov || !body) return;
+  body.style.overflow = '';
   fvRevokeBlob();
   ov.hidden = false;
   const kind = fvKind(f);
@@ -2111,6 +2114,7 @@ function closeFileViewer(){
   }
   const ov = document.getElementById('fileView');
   if(ov) ov.hidden = true;
+  const fvB = document.getElementById('fileViewBody'); if (fvB) fvB.style.overflow = '';
   fvRevokeBlob();
 }
 document.addEventListener('keydown', function(e){
