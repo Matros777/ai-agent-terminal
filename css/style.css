@@ -2662,10 +2662,10 @@ body.files-open .files-panel { margin-right: 0; }
 .fp-term-body { border-top: 1px solid rgba(255, 255, 255, 0.05); min-height: 0; }
 .fp-term.collapsed .fp-term-body { display: none; }
 .fp-term-screen {
-  height: 212px; max-height: 34dvh; overflow-y: auto; overscroll-behavior: contain;
+  height: 228px; max-height: 35dvh; overflow-y: auto; overscroll-behavior: contain;
   padding: 8px 10px; background: #030303;
   font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #d6d6d6;
-  white-space: pre-wrap; word-break: break-word;
+  white-space: normal; word-break: break-word;
   scrollbar-width: thin; scrollbar-color: #333 #030303;
 }
 .fp-term-screen::-webkit-scrollbar { width: 7px; }
@@ -2690,5 +2690,5 @@ body.files-open .files-panel { margin-right: 0; }
   font-size: 11px; line-height: 1.5; caret-color: #4ade80;
 }
 @media (max-width: 860px) {
-  .fp-term-screen { height: 168px; max-height: 30dvh; }
+  .fp-term-screen { height: 184px; max-height: 32dvh; }
 }

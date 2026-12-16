@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261216z36">
+<link rel="stylesheet" href="css/style.css?v=20261216z38">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -182,13 +182,7 @@
           <button type="button" class="fp-btn fp-term-toggle" id="fpTermToggle" title="Collapse / expand" aria-label="Collapse / expand" onclick="toggleTerminal()">▾</button>
         </div>
         <div class="fp-term-body">
-          <div class="fp-term-screen" id="fpTermOut" aria-live="polite">
-            <div class="fp-term-welcome" id="fpTermWelcome" data-i18n="term.hint">Enter — run · ↑↓ history · cd changes folder</div>
-            <div class="fp-term-line" id="fpTermLine">
-              <span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span>
-              <input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command">
-            </div>
-          </div>
+          <div class="fp-term-screen" id="fpTermOut" aria-live="polite"><div class="fp-term-line" id="fpTermLine"><span class="fp-term-prompt" id="fpTermPrompt">sandbox@open-terminal:~$</span><input type="text" id="fpTermIn" class="fp-term-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Terminal command"></div></div>
         </div>
       </div>
     </aside>
@@ -285,7 +279,6 @@ const I18N = {
     "files.title": "Files",
     "files.hint": "Click — preview · 📎 attach to message · 🗑 delete",
     "term.title": "Terminal",
-    "term.hint": "Enter — run · ↑↓ history · cd changes folder",
     "term.running": "running…",
     "term.err": "Error: ",
     "attach.title": "Attach files",
@@ -597,7 +590,6 @@ const I18N = {
     "files.title": "Файлы",
     "files.hint": "Клик — просмотр · 📎 прикрепить к сообщению · 🗑 удалить",
     "term.title": "Терминал",
-    "term.hint": "Enter — запуск · ↑↓ история · cd меняет папку",
     "term.running": "выполняется…",
     "term.err": "Ошибка: ",
     "attach.title": "Прикрепить файлы",
@@ -1987,7 +1979,6 @@ async function termRun(){
   if(!inp || !out) return;
   const cmd = inp.value.trim();
   if(!cmd || termBusy) return;
-  const w = document.getElementById('fpTermWelcome'); if(w) w.remove();
   termHistory.push(cmd); termHistPos = termHistory.length;
   inp.value = '';
   const row = document.createElement('div');
