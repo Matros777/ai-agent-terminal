@@ -706,9 +706,23 @@ def _normalize_history(history) -> list:
 def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, history=None, lang="en") -> dict:
     _en = str(lang or "").lower().startswith("en")
     user_content, user_text, has_images = _build_user_content(user_message, attachments)
+    _raw_hist = list(history or [])
     hist = _normalize_history(history)
+    _ctx_cfg = settings.load()
+    _ctx_limit = _ctx_cfg.get("context_limit", 2)
+    _ctx_scope = _ctx_cfg.get("context_scope") or "all"
+    _ctx_src = "только текущий чат" if str(_ctx_scope) == "chat" else "все чаты"
+    _sys_prompt = _system_prompt()
+    if history is not None:
+        _sys_prompt += (
+            "\n\n=== КОНТЕКСТ ДИАЛОГА (СЛУЖЕБНАЯ ИНФОРМАЦИЯ) ===\n"
+            "В этом запросе в историю выше текущего сообщения пользователя загружено сообщений: %d "
+            "(лимит настройки: %s, источник: %s, после нормализации блоков: %d). "
+            "Если спрашивают, сколько сообщений истории пришло в контексте, — называй это число."
+            % (len(_raw_hist), _ctx_limit, _ctx_src, len(hist))
+        )
     messages = [
-        {"role": "system", "content": _system_prompt()},
+        {"role": "system", "content": _sys_prompt},
         *hist,
         {"role": "user", "content": user_content},
     ]
