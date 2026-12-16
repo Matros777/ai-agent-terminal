@@ -2429,3 +2429,8 @@ body.files-open .files-panel { margin-right: 0; }
 .ts-node { color: #8fd9ea; }
 .tool-step.bad .ts-node { color: #f472b6; }
 .ts-node svg { width: 12px; height: 12px; display: block; }
+
+/* Header: + new chat button next to settings gear */
+.gear.top-new-chat { font-size: 18px; font-weight: 500; color: #8fd9ea; font-family: 'Share Tech Mono', monospace; padding-bottom: 2px; }
+.gear.top-new-chat:hover { color: #d9f6ff; }
+@media (max-width: 860px) { .gear.top-new-chat { font-size: 19px; } }
