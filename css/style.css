@@ -2587,3 +2587,11 @@ body.files-open .files-panel { margin-right: 0; }
 .folder-svg path:first-child { stroke: rgba(255, 255, 255, 0.18); stroke-width: .5; }
 .am-item:hover .folder-svg { filter: drop-shadow(0 0 9px rgba(159, 179, 200, 0.50)); transform: translateY(-1px); }
 .gear.files-btn .folder-svg { width: 19px; height: 19px; }
+
+/* === NO SELECTION / TAP FLASH ON FILE ROWS === */
+.am-item, .am-item * {
+  -webkit-user-select: none; -moz-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.am-item::selection, .am-item *::selection { background: transparent; color: inherit; }
+.am-item:focus, .am-item:active, .am-item:focus-visible { outline: none; }
