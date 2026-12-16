@@ -64,6 +64,7 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 - Inside the HTML use **relative paths only** (`style.css`, `app.js`) — root-relative `/...` paths do not resolve in preview
 - **GIF / MP4 in the message** — `![alt](workspace/demo/anim.gif)` shows the GIF; `![alt](workspace/demo/anim.mp4)` (also `.webm`, `.mov`, `.m4v`, `.ogv`) plays video inline: autoplay, loop, muted, controls. `/api/files/raw` serves video/audio inline with the right `Content-Type` and HTTP Range support (206); relative paths and the `workspace/` prefix are normalised automatically
 - The built-in system prompt has a «ЖИВЫЕ ВИЗУАЛИЗАЦИИ» section that tells the agent to deliver results this way — just ask «сделай анимированную визуализацию в HTML» or «сделай короткий mp4 и покажи в чате»
+- **Phones and tablets** — ▶ Live opens the page in a separate browser tab (Chrome / the default browser) instead of the in-app frame; if the tab cannot be opened (popup blocked or error), the HTML file is downloaded automatically so you can open it yourself. The plain link in the message still points to the raw file (download)
 
 ### Dialog context
 - Settings → General → Dialog context: how much history the model sees (0 = off, N messages, or full history without compression)
