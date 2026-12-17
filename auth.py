@@ -50,7 +50,7 @@ _load_env()
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 AUTH_EMAIL = (os.environ.get("AUTH_EMAIL") or "").strip().lower()
 AUTH_FROM = os.environ.get("AUTH_FROM") or "AI Agent <onboarding@resend.dev>"
-SITE_URL = os.environ.get("SITE_URL") or "https://aiagent.servebeer.com"
+SITE_URL = (os.environ.get("SITE_URL") or "").strip().rstrip("/")
 
 
 def _cfg_setting(name: str) -> str:
@@ -252,7 +252,7 @@ def send_email(to: str, code: str) -> bool:
         "to": [to],
         "subject": f"Код входа: {code}",
         "html": _mail_html(code),
-        "text": f"Код входа: {code}\nДействует 10 минут.\n{SITE_URL}",
+        "text": f"Код входа: {code}\nДействует 10 минут." + (f"\n{SITE_URL}" if SITE_URL else ""),
     }).encode("utf-8")
     req = urllib.request.Request(
         "https://api.resend.com/emails",
@@ -261,7 +261,7 @@ def send_email(to: str, code: str) -> bool:
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "aiagent-auth/1.0 (+https://aiagent.servebeer.com)",
+            "User-Agent": "aiagent-auth/1.0 (+https://github.com/Matros777/ai-agent-terminal)",
         },
     )
     try:
