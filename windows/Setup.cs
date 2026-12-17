@@ -9,9 +9,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCompany("Matros777 / AI Agent Terminal")]
 [assembly: AssemblyProduct("AI Agent Terminal")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Matros777")]
-[assembly: AssemblyVersion("0.1.2.0")]
-[assembly: AssemblyFileVersion("0.1.2.0")]
-[assembly: AssemblyInformationalVersion("0.1.2")]
+[assembly: AssemblyVersion("0.1.3.0")]
+[assembly: AssemblyFileVersion("0.1.3.0")]
+[assembly: AssemblyInformationalVersion("0.1.3")]
 [assembly: ComVisible(false)]
 
 namespace AiAgentTerminalSetup
