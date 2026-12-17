@@ -466,7 +466,70 @@ def _model_name(model_id: str) -> str:
     return model_id
 
 
-def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, model: str = None):
+def _usage_add(acc: dict, u) -> bool:
+    """Добавить usage из ответа API (OpenAI-совместимый формат) в аккумулятор."""
+    if not isinstance(u, dict):
+        return False
+    p = u.get("prompt_tokens") or u.get("input_tokens") or 0
+    c = u.get("completion_tokens") or u.get("output_tokens") or 0
+    t = u.get("total_tokens") or 0
+    try:
+        p, c, t = int(p or 0), int(c or 0), int(t or 0)
+    except Exception:
+        return False
+    if not p and not c and not t:
+        return False
+    if not t:
+        t = p + c
+    acc["prompt"] = int(acc.get("prompt", 0)) + p
+    acc["completion"] = int(acc.get("completion", 0)) + c
+    acc["total"] = int(acc.get("total", 0)) + t
+    acc["calls"] = int(acc.get("calls", 0)) + 1
+    return True
+
+
+def _est_tokens(value) -> int:
+    try:
+        s = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        return max(1, int(len(s) / 4) + 1)
+    except Exception:
+        return 0
+
+
+def _usage_estimate(acc: dict, messages, reply_text: str) -> bool:
+    """Оценка токенов, если провайдер не вернул usage (≈ 4 символа на токен)."""
+    p = _est_tokens(messages)
+    c = _est_tokens(reply_text) if (reply_text or "") else 0
+    acc["prompt"] = int(acc.get("prompt", 0)) + p
+    acc["completion"] = int(acc.get("completion", 0)) + c
+    acc["total"] = int(acc.get("total", 0)) + p + c
+    acc["calls"] = int(acc.get("calls", 0)) + 1
+    acc["estimated"] = True
+    return True
+
+
+def _usage_merge(dst: dict, src: dict):
+    if not src:
+        return
+    for k in ("prompt", "completion", "total", "calls"):
+        dst[k] = int(dst.get(k, 0)) + int(src.get(k, 0))
+    if src.get("estimated"):
+        dst["estimated"] = True
+
+
+def _usage_snapshot(acc: dict):
+    if not acc or not int(acc.get("calls", 0)):
+        return None
+    return {
+        "prompt": int(acc.get("prompt", 0)),
+        "completion": int(acc.get("completion", 0)),
+        "total": int(acc.get("total", 0)),
+        "calls": int(acc.get("calls", 0)),
+        "estimated": bool(acc.get("estimated")),
+    }
+
+
+def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, model: str = None, usage_out=None):
     """Запрос к модели. Повторяет при перегрузке (429/5xx) и обрывах сети."""
     model_id = model or get_model()
     cfg = _provider_config(model_id)
@@ -489,7 +552,12 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
         )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
+                data = json.loads(resp.read().decode("utf-8"))
+                content = data["choices"][0]["message"]["content"]
+                if usage_out is not None:
+                    if not _usage_add(usage_out, data.get("usage")):
+                        _usage_estimate(usage_out, messages, content or "")
+                return content
         except urllib.error.HTTPError as e:
             raw = b""
             try:
@@ -519,7 +587,7 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
 
 
 
-def _llm_chat_stream(messages, timeout: int = 180, model: str = None):
+def _llm_chat_stream(messages, timeout: int = 180, model: str = None, usage_out=None):
     """Генератор кусков текста потока. При невозможности стрима — обычный вызов."""
     model_id = model or get_model()
     cfg = _provider_config(model_id)
@@ -534,16 +602,34 @@ def _llm_chat_stream(messages, timeout: int = 180, model: str = None):
         "temperature": 0.2,
         "max_tokens": _mt if _mt > 0 else cfg["maxTokens"],
         "stream": True,
+        "stream_options": {"include_usage": True},
     }
     payload.update(cfg["extraBody"])
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
                                  headers=headers, method="POST")
+    resp = None
     try:
         resp = urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        # некоторые провайдеры не понимают stream_options — пробуем без него
+        if e.code == 400:
+            try:
+                payload.pop("stream_options", None)
+                req2 = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                              headers=headers, method="POST")
+                resp = urllib.request.urlopen(req2, timeout=timeout)
+            except Exception:
+                resp = None
+        if resp is None:
+            text = _llm_chat(messages, timeout=timeout, model=model_id, usage_out=usage_out)
+            yield text
+            return
     except Exception:
-        text = _llm_chat(messages, timeout=timeout, model=model_id)
+        text = _llm_chat(messages, timeout=timeout, model=model_id, usage_out=usage_out)
         yield text
         return
+    chunks_text = []
+    got_usage = False
     try:
         buf = b""
         while True:
@@ -561,13 +647,22 @@ def _llm_chat_stream(messages, timeout: int = 180, model: str = None):
                     return
                 try:
                     j = json.loads(data.decode("utf-8", "replace"))
+                    if j.get("usage") and usage_out is not None:
+                        if _usage_add(usage_out, j.get("usage")):
+                            got_usage = True
                     delta = (j.get("choices") or [{}])[0].get("delta") or {}
                     txt = delta.get("content") or ""
                     if txt:
+                        chunks_text.append(txt)
                         yield txt
                 except Exception:
                     continue
     finally:
+        if usage_out is not None and not got_usage:
+            try:
+                _usage_estimate(usage_out, messages, "".join(chunks_text))
+            except Exception:
+                pass
         try:
             resp.close()
         except Exception:
@@ -634,17 +729,17 @@ def run_agent_stream(user_message: str, emit, log=print, attachments=None, histo
     return result
 
 
-def _llm_chat_safe(messages, log=print, timeout: int = 180):
+def _llm_chat_safe(messages, log=print, timeout: int = 180, usage_out=None):
     """Основная модель; при перегрузке — резервная. Возвращает (текст, модель, был_фолбэк)."""
     primary = get_model()
     try:
-        return _llm_chat(messages, timeout=timeout, model=primary), primary, False
+        return _llm_chat(messages, timeout=timeout, model=primary, usage_out=usage_out), primary, False
     except LLMCallError as e:
         fb = FALLBACK_MODELS.get(primary)
         if not (e.retryable and fb):
             raise
         log(f"  ⚠ {primary} перегружен (HTTP {e.code}) — переключаюсь на {fb}")
-        return _llm_chat(messages, timeout=timeout, model=fb), fb, True
+        return _llm_chat(messages, timeout=timeout, model=fb, usage_out=usage_out), fb, True
 
 
 def _parse_json(raw: str) -> dict:
@@ -820,6 +915,8 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     ]
     steps, final = [], None
     proposals = []
+    usage_total = {}
+    models_used = []
     mcp_images = []
     nudged = False
     fallback_note = None
@@ -830,16 +927,23 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     for step_i in range(1, _steps + 1):
         _steer_drain(steer, messages, emit)
         try:
+            _u = {}
             if emit is not None:
                 raw = ""
-                for _chunk in _llm_chat_stream(messages):
+                for _chunk in _llm_chat_stream(messages, usage_out=_u):
                     raw += _chunk
                     _pf = _partial_final(raw)
                     if _pf is not None:
                         emit({"type": "text", "text": _pf})
                 used_model, fell_back = get_model(), False
             else:
-                raw, used_model, fell_back = _llm_chat_safe(messages, log)
+                raw, used_model, fell_back = _llm_chat_safe(messages, log, usage_out=_u)
+            _usage_merge(usage_total, _u)
+            try:
+                if used_model and used_model not in models_used:
+                    models_used.append(used_model)
+            except Exception:
+                pass
             if fell_back and not fallback_note:
                 if _en:
                     fallback_note = (f"_{_model_name(get_model())} was overloaded — "
@@ -1009,7 +1113,14 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             messages.append({"role": "user", "content":
                 "Лимит шагов (10) исчерпан. Сейчас дай финальный ответ {\"final\": \"...\"} "
                 "по тому, что уже известно. Без новых вызовов инструментов."})
-            raw, used_model, fell_back = _llm_chat_safe(messages, log)
+            _u = {}
+            raw, used_model, fell_back = _llm_chat_safe(messages, log, usage_out=_u)
+            _usage_merge(usage_total, _u)
+            try:
+                if used_model and used_model not in models_used:
+                    models_used.append(used_model)
+            except Exception:
+                pass
             if fell_back and not fallback_note:
                 if _en:
                     fallback_note = (f"_{_model_name(get_model())} was overloaded — "
@@ -1034,9 +1145,17 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         result_final = vision_note + "\n\n" + result_final
     if fallback_note:
         result_final = fallback_note + "\n\n" + result_final
+    _tok = _usage_snapshot(usage_total)
+    if _tok:
+        try:
+            _last_m = models_used[-1] if models_used else get_model()
+            _tok["model"] = _model_name(_last_m)
+            _tok["model_id"] = str(_last_m)
+        except Exception:
+            pass
     if emit is not None:
-        emit({"type": "final", "text": result_final})
-    return {"steps": steps, "final": result_final, "proposals": proposals}
+        emit({"type": "final", "text": result_final, "tokens": _tok})
+    return {"steps": steps, "final": result_final, "proposals": proposals, "tokens": _tok}
 
 
 def run_agent(user_message: str, log=print, attachments=None, history=None, lang="en") -> dict:

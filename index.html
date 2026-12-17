@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261217z45">
+<link rel="stylesheet" href="css/style.css?v=20261217z47">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -273,6 +273,7 @@ const I18N = {
     "msg.memPurged": "🧹 MEMORY BANKS PURGED.",
     "msg.copy": "Copy",
     "msg.copyCode": "Copy code",
+    "msg.tokens": "tokens",
     "msg.delete": "Delete",
     "msg.edit": "Edit",
     "msg.revert": "Return to input",
@@ -589,6 +590,7 @@ const I18N = {
     "msg.memPurged": "🧹 ПАМЯТЬ ОЧИЩЕНА.",
     "msg.copy": "Копировать",
     "msg.copyCode": "Копировать код",
+    "msg.tokens": "токенов",
     "msg.delete": "Удалить",
     "msg.edit": "Изменить",
     "msg.revert": "Вернуть в поле ввода",
@@ -906,6 +908,7 @@ function applyI18n(){
     if(w.firstChild && w.firstChild.nodeType === 3) w.firstChild.nodeValue = t(key);
     else w.insertBefore(document.createTextNode(t(key)), w.firstChild);
   });
+  if (typeof renderAllMsgTokens === 'function') { try { renderAllMsgTokens(); } catch(e){} }
   if (typeof busy !== 'undefined'){
     if (typeof refreshSendButton === 'function') { try { refreshSendButton(); } catch(e){} }
     else { const sb = document.getElementById('send'); if (sb){ const s = busy ? t('btn.stop') : t('btn.send'); sb.title = s; sb.setAttribute('aria-label', s); } }
@@ -1410,7 +1413,8 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
    (cls === 'user' ? `<button class="revert-btn" title="${t('msg.revert')}" data-i18n-title="msg.revert" onclick="revertMsg(this)">↩</button>`+`<button class="edit-btn" title="${t('msg.edit')}" data-i18n-title="msg.edit" onclick="editMsg(this)">✎</button>` : '')+
    `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
-   `</span></div><div class="bubble"></div>`;
+   `</span></div><div class="bubble"></div>`+
+   `<div class="msg-foot"><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`;
  m.querySelector('.bubble').textContent=text;
  chat.appendChild(m);
  if(anchorTop){
@@ -1587,6 +1591,7 @@ async function submit(){
       } else if(ev.type === 'done'){
         if(ev.chat_id) currentChatId = ev.chat_id;
         if(ev.assistant_mid && botMsg) botMsg.dataset.mid = ev.assistant_mid;
+        if(ev.tokens && botMsg){ try{ renderMsgTokens(botMsg, ev.tokens); }catch(e){} }
         if(ev.final) { finalText = ev.final; gotFinal = true; }
       }
     }
@@ -3062,6 +3067,7 @@ async function openChat(id){
       }
       el.querySelectorAll('pre code').forEach(function(b){ try{ hljs.highlightElement(b); }catch(e){} });
       try { addCopyButtons(bub); } catch(e){}
+      if (!isUser) { try { renderMsgTokens(el, m.tokens); } catch(e){} }
     }
     chat.scrollTop = chat.scrollHeight;
   }catch(e){}
@@ -3212,6 +3218,32 @@ async function revertMsg(btn){
   try { loadChats(); } catch(e){}
 }
 
+function renderMsgTokens(el, tok){
+  if(!el) return;
+  el._tokens = tok || null;
+  const box = el.querySelector('.msg-tokens');
+  if(!box) return;
+  const mbox = el.querySelector('.msg-model');
+  if(mbox){
+    if(tok && tok.model){ mbox.hidden = false; mbox.textContent = tok.model; }
+    else { mbox.hidden = true; mbox.textContent = ''; }
+  }
+  if(!tok || !(Number(tok.total) > 0)){ box.hidden = true; box.textContent = ''; box.title = ''; return; }
+  const ru = (typeof LANG !== 'undefined' && LANG === 'ru');
+  const fmt = function(n){ try { return Number(n).toLocaleString(ru ? 'ru-RU' : 'en-US'); } catch(e){ return String(n); } };
+  const est = !!tok.estimated;
+  box.hidden = false;
+  box.textContent = (est ? '≈ ' : '') + fmt(tok.total) + ' ' + t('msg.tokens');
+  let title = ru ? 'Израсходовано токенов: ' : 'Tokens spent: ';
+  title += fmt(tok.total);
+  if(tok.prompt != null && tok.completion != null) title += (ru ? ' · запрос: ' : ' · prompt: ') + fmt(tok.prompt) + (ru ? ', ответ: ' : ', completion: ') + fmt(tok.completion);
+  if(tok.calls) title += (ru ? ' · вызовов модели: ' : ' · model calls: ') + tok.calls;
+  if(est) title += ru ? ' (оценка)' : ' (estimated)';
+  box.title = title;
+}
+function renderAllMsgTokens(){
+  try{ document.querySelectorAll('.msg').forEach(function(m){ if(m._tokens) renderMsgTokens(m, m._tokens); }); }catch(e){}
+}
 function copyMsg(btn){
   const m = btn.closest('.msg');
   const txt = m ? m.querySelector('.bubble').innerText : '';

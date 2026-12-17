@@ -1267,8 +1267,8 @@ class Handler(SimpleHTTPRequestHandler):
                             _ACTIVE_RUNS.pop(chat_id, None)
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
-                asst_mid = chat_store.add_message(chat_id, "assistant", final, steps=_store_steps(result.get("steps")))
-                sse({"type": "done", "chat_id": chat_id, "assistant_mid": asst_mid, "final": final})
+                asst_mid = chat_store.add_message(chat_id, "assistant", final, steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))
+                sse({"type": "done", "chat_id": chat_id, "assistant_mid": asst_mid, "final": final, "tokens": result.get("tokens")})
             except Exception as e:
                 sse({"type": "error", "message": str(e)})
             return
@@ -1313,7 +1313,7 @@ class Handler(SimpleHTTPRequestHandler):
                     _lang = "en"
                 result = run_agent(msg, attachments=att, history=history, lang=_lang)
                 result["final"] = _autosave_svg(result.get("final") or "")
-                asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "", steps=_store_steps(result.get("steps")))
+                asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "", steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))
                 result["chat_id"] = chat_id
                 result["message_ids"] = {"user": user_mid, "assistant": asst_mid}
                 self._json(result)

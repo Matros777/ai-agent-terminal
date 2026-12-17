@@ -46,7 +46,8 @@ def init():
                 role TEXT,
                 content TEXT,
                 ts REAL,
-                steps TEXT
+                steps TEXT,
+                tokens TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
             CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts
@@ -57,6 +58,8 @@ def init():
         cols = [r[1] for r in c.execute("PRAGMA table_info(messages)").fetchall()]
         if "steps" not in cols:
             c.execute("ALTER TABLE messages ADD COLUMN steps TEXT")
+        if "tokens" not in cols:
+            c.execute("ALTER TABLE messages ADD COLUMN tokens TEXT")
         ccols = [r[1] for r in c.execute("PRAGMA table_info(chats)").fetchall()]
         if "source" not in ccols:
             c.execute("ALTER TABLE chats ADD COLUMN source TEXT DEFAULT 'web'")
@@ -85,7 +88,7 @@ def chat_exists(chat_id: str) -> bool:
     return bool(row)
 
 
-def add_message(chat_id: str, role: str, content: str, steps=None) -> int:
+def add_message(chat_id: str, role: str, content: str, steps=None, tokens=None) -> int:
     now = time.time()
     steps_json = None
     if steps:
@@ -93,10 +96,16 @@ def add_message(chat_id: str, role: str, content: str, steps=None) -> int:
             steps_json = json.dumps(steps, ensure_ascii=False)
         except Exception:
             steps_json = None
+    tokens_json = None
+    if tokens:
+        try:
+            tokens_json = json.dumps(tokens, ensure_ascii=False)
+        except Exception:
+            tokens_json = None
     with _conn() as c:
         cur = c.execute(
-            "INSERT INTO messages(chat_id, role, content, ts, steps) VALUES (?,?,?,?,?)",
-            (chat_id, role, content, now, steps_json),
+            "INSERT INTO messages(chat_id, role, content, ts, steps, tokens) VALUES (?,?,?,?,?,?)",
+            (chat_id, role, content, now, steps_json, tokens_json),
         )
         c.execute(
             "INSERT INTO messages_fts(content, chat_id, ts) VALUES (?,?,?)",
@@ -135,7 +144,7 @@ def list_chats(limit: int = 100) -> list:
 def get_messages(chat_id: str, limit: int = 500) -> list:
     with _conn() as c:
         rows = c.execute(
-            "SELECT id, role, content, ts, steps FROM messages WHERE chat_id=? ORDER BY id ASC LIMIT ?",
+            "SELECT id, role, content, ts, steps, tokens FROM messages WHERE chat_id=? ORDER BY id ASC LIMIT ?",
             (chat_id, limit),
         ).fetchall()
     out = []
@@ -149,6 +158,14 @@ def get_messages(chat_id: str, limit: int = 500) -> list:
                 d["steps"] = None
         else:
             d["steps"] = None
+        tk = d.get("tokens")
+        if tk:
+            try:
+                d["tokens"] = json.loads(tk)
+            except Exception:
+                d["tokens"] = None
+        else:
+            d["tokens"] = None
         out.append(d)
     return out
 
