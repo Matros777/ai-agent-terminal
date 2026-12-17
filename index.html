@@ -1434,6 +1434,7 @@ function typing(on){
 let currentController = null;
 let streamState = null;   // управление печатью: {stop()}
 let busy = false;
+let activeBotMsg = null;  // текущий стримящийся пузырь бота (для перестановки при follow-up)
 function composerHasContent(){
   try { if (input && input.value && input.value.trim()) return true; } catch(e){}
   try { if (pendingAttachments && pendingAttachments.length) return true; } catch(e){}
@@ -1465,6 +1466,7 @@ function submitOrStop(){
   submit();
 }
 function stopRequest(){
+  activeBotMsg = null;
   // 1) если текст уже печатается — останавливаем печать, оставляя напечатанное
   if (streamState){
     try { streamState.stop(); } catch(e){}
@@ -1512,6 +1514,7 @@ async function submit(){
    if(botMsg) return;
    typing(false);
    botMsg = bubble('bot','bot-who',t('who.agent'),'',true,null,'who.agent');
+   activeBotMsg = botMsg;
    const b = botMsg.querySelector('.bubble');
    b.innerHTML = '<div class="tool-flow"></div><div class="answer"></div>';
    flowEl = b.querySelector('.tool-flow');
@@ -1604,7 +1607,7 @@ async function submit(){
       m.querySelector('.bubble').classList.add('err-b');
     }
  }
- currentController=null;setBusy(false);
+ currentController=null;activeBotMsg=null;setBusy(false);
  stats();
  try { setComposerGlow(false); if(document.activeElement === input) input.blur(); } catch(e){}
 }
@@ -1622,7 +1625,9 @@ async function submitFollowUp(){
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
  um.dataset.raw=text;
  if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
+ try{ if(activeBotMsg && activeBotMsg.parentNode===chat){ chat.appendChild(activeBotMsg); } }catch(e){}
  msgCount++; stats();
+ try{ chat.scrollTop=chat.scrollHeight; }catch(e){}
  try{
   const r=await fetch('/api/agent/inject',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({chat_id:cid, message:text, attachments:atts.map(function(a){return {path:a.path,name:a.name};})})});
