@@ -164,6 +164,9 @@ Windows — установщик в один клик (скачай, запус�
 Если Windows всё равно блокирует скачанный файл — правый клик по нему -> **Свойства** -> галочка **Разблокировать** -> ОК,
 или в PowerShell: `Unblock-File .\AI-Agent-Terminal-Setup.exe`.
 
+Проверка целостности (необязательно): сравни `(Get-FileHash .\AI-Agent-Terminal-Setup.exe -Algorithm SHA256).Hash.ToLower()`
+с файлом `SHA256SUMS.txt` на [странице релиза](https://github.com/Matros777/ai-agent-terminal/releases/latest).
+
 Или через PowerShell (нужен Docker Desktop):
 
 ```powershell

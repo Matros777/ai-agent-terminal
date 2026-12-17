@@ -163,6 +163,9 @@ It installs Docker Desktop if missing (sign-in can be skipped), downloads the pr
 If Windows still blocks the downloaded file, right-click it -> **Properties** -> tick **Unblock** -> OK,
 or run in PowerShell: `Unblock-File .\AI-Agent-Terminal-Setup.exe`.
 
+Integrity check (optional): compare `(Get-FileHash .\AI-Agent-Terminal-Setup.exe -Algorithm SHA256).Hash.ToLower()`
+with `SHA256SUMS.txt` on the [release page](https://github.com/Matros777/ai-agent-terminal/releases/latest).
+
 Or via PowerShell (Docker Desktop required):
 
 ```powershell
