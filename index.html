@@ -907,8 +907,8 @@ function applyI18n(){
     else w.insertBefore(document.createTextNode(t(key)), w.firstChild);
   });
   if (typeof busy !== 'undefined'){
-    const sb = document.getElementById('send');
-    if (sb){ const s = busy ? t('btn.stop') : t('btn.send'); sb.title = s; sb.setAttribute('aria-label', s); }
+    if (typeof refreshSendButton === 'function') { try { refreshSendButton(); } catch(e){} }
+    else { const sb = document.getElementById('send'); if (sb){ const s = busy ? t('btn.stop') : t('btn.send'); sb.title = s; sb.setAttribute('aria-label', s); } }
   }
 }
 function setLang(l){
@@ -1434,19 +1434,32 @@ function typing(on){
 let currentController = null;
 let streamState = null;   // управление печатью: {stop()}
 let busy = false;
+function composerHasContent(){
+  try { if (input && input.value && input.value.trim()) return true; } catch(e){}
+  try { if (pendingAttachments && pendingAttachments.length) return true; } catch(e){}
+  return false;
+}
+function refreshSendButton(){
+  const b = document.getElementById('send');
+  if (!b) return;
+  const follow = !!busy && composerHasContent();
+  b.classList.toggle('working', !!busy && !follow);
+  b.textContent = (busy && !follow) ? '■' : '➤';
+  const label = busy ? (follow ? t('btn.send') : t('btn.stop')) : t('btn.send');
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  b.disabled = false;
+}
 function setBusy(on){
   busy = !!on;
   try { setComposerBusyGlow(busy); } catch(e){}
-  const b = document.getElementById('send');
-  if (!b) return;
-  b.classList.toggle('working', busy);
-  b.textContent = busy ? '■' : '➤';
-  b.title = busy ? t('btn.stop') : t('btn.send');
-  b.setAttribute('aria-label', b.title);
-  b.disabled = false;
+  refreshSendButton();
 }
 function submitOrStop(){
-  if (busy) { stopRequest(); return; }
+  if (busy) {
+    if (composerHasContent()) { submitFollowUp(); return; }
+    stopRequest(); return;
+  }
   const ed = document.querySelector('.msg.user.editing');
   if (ed) { saveEdit(ed); return; }
   submit();
@@ -1596,13 +1609,49 @@ async function submit(){
  try { setComposerGlow(false); if(document.activeElement === input) input.blur(); } catch(e){}
 }
 
-input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});
+async function submitFollowUp(){
+ if(voiceOn) stopVoice();
+ const atts=pendingAttachments.slice();
+ let text=input.value.trim();
+ if(!text && atts.length) text=t('msg.withAttach');
+ if(!text && !atts.length) return;
+ const cid=currentChatId;
+ if(!cid) return;
+ input.value='';input.style.height='';input.classList.remove('has-scroll');
+ pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();refreshSendButton();
+ const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
+ um.dataset.raw=text;
+ if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
+ msgCount++; stats();
+ try{
+  const r=await fetch('/api/agent/inject',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({chat_id:cid, message:text, attachments:atts.map(function(a){return {path:a.path,name:a.name};})})});
+  const d=await r.json().catch(function(){return {ok:false,error:'HTTP '+r.status};});
+  if(d.ok){ if(d.user_mid) um.dataset.mid=d.user_mid; return; }
+  try{ um.remove(); }catch(e){}
+  if(d.error === 'no active run' && !busy){
+    input.value=text; pendingAttachments=atts; growInput(); renderAttachChips(); refreshSendButton(); submit(); return;
+  }
+  bubble('bot','bot-who',t('who.system'),'⚠ '+(d.error||'inject failed'),false,null,'who.system');
+ }catch(e){
+  bubble('bot','bot-who',t('who.system'),'⚠ '+e,false,null,'who.system');
+ }
+}
+
+input.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){
+    e.preventDefault();
+    if(busy){ if(composerHasContent()) submitFollowUp(); }
+    else submit();
+  }
+});
 function growInput(){
- if(!input.value){ input.style.height=''; input.classList.remove('has-scroll'); return; }
+ if(!input.value){ input.style.height=''; input.classList.remove('has-scroll'); refreshSendButton(); return; }
  input.style.height='auto';
  const need=input.scrollHeight, max=92;
  input.style.height=Math.min(need,max)+'px';
  input.classList.toggle('has-scroll', need>max+1);
+ refreshSendButton();
 }
 input.addEventListener('input', growInput);
 try{ growInput(); }catch(e){}
@@ -1644,7 +1693,7 @@ function attachMarkdown(items){
 function renderAttachChips(){
   const box = document.getElementById('attachChips');
   if(!box) return;
-  if(!pendingAttachments.length){ box.hidden = true; box.innerHTML = ''; return; }
+  if(!pendingAttachments.length){ box.hidden = true; box.innerHTML = ''; try { refreshSendButton(); } catch(e){} return; }
   box.hidden = false;
   box.innerHTML = pendingAttachments.map(function(a, i){
     const thumb = a.kind === 'image'
@@ -1654,6 +1703,7 @@ function renderAttachChips(){
       '<span class="ac-name">' + escapeHtml(a.name) + '</span>' +
       '<button type="button" title="' + escapeHtml(t('attach.remove')) + '" onclick="removeAttachment(' + i + ')">✕</button></span>';
   }).join('');
+  try { refreshSendButton(); } catch(e){}
 }
 
 function removeAttachment(i){

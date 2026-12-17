@@ -616,14 +616,14 @@ def _build_user_content(user_message: str, attachments=None):
     return text, text, False
 
 
-def run_agent_stream(user_message: str, emit, log=print, attachments=None, history=None, lang="en") -> dict:
+def run_agent_stream(user_message: str, emit, log=print, attachments=None, history=None, lang="en", steer=None) -> dict:
     """Как run_agent, но с событиями: step / text / final."""
     if not _llm_configured():
         result = plan_and_execute(user_message, log)
         emit({"type": "final", "text": result.get("final") or ""})
         return result
     try:
-        result = _run_llm_cycle(user_message, log, emit=emit, attachments=attachments, history=history, lang=lang)
+        result = _run_llm_cycle(user_message, log, emit=emit, attachments=attachments, history=history, lang=lang, steer=steer)
     except Exception as e:
         log(f"  ⚠ stream LLM error: {e}")
         result = plan_and_execute(user_message, log)
@@ -764,7 +764,37 @@ def _normalize_history(history) -> list:
     return out
 
 
-def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, history=None, lang="en") -> dict:
+def _steer_has(steer) -> bool:
+    try:
+        return bool(steer and steer.has_pending())
+    except Exception:
+        return False
+
+
+def _steer_drain(steer, messages, emit=None) -> list:
+    """Доп. сообщения пользователя, отправленные во время ответа: подмешиваем в текущий диалог."""
+    if steer is None:
+        return []
+    try:
+        items = steer.drain()
+    except Exception:
+        items = []
+    out = []
+    for item in (items or []):
+        txt = str(item or "").strip()
+        if not txt:
+            continue
+        messages.append({
+            "role": "user",
+            "content": "ПОЛЬЗОВАТЕЛЬ ДОПОЛНИЛ ЗАДАЧУ ВО ВРЕМЯ ТВОЕГО ОТВЕТА — обязательно учти это: " + txt,
+        })
+        out.append(txt)
+        if emit is not None:
+            emit({"type": "steer", "text": txt})
+    return out
+
+
+def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, history=None, lang="en", steer=None) -> dict:
     _en = str(lang or "").lower().startswith("en")
     user_content, user_text, has_images = _build_user_content(user_message, attachments)
     _raw_hist = list(history or [])
@@ -797,6 +827,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     seen = {}
     _steps = int(settings.load().get('steps_limit') or 10)
     for step_i in range(1, _steps + 1):
+        _steer_drain(steer, messages, emit)
         try:
             if emit is not None:
                 raw = ""
@@ -875,6 +906,10 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                     "Ты не вызвал ни одного инструмента. Без него данные будут выдуманными. "
                     "Сейчас вызови art_search с полями query и artist и ответь по его результату."})
                 continue
+            if _steer_has(steer):
+                messages.append({"role": "assistant", "content": raw})
+                _steer_drain(steer, messages, emit)
+                continue
             final = decision["final"]
             break
         tool, args = decision.get("tool", ""), decision.get("args", {})
@@ -883,6 +918,10 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         # модель иногда зовёт «final» как инструмент — это не вызов, а финальный ответ
         if tool in ("", "final", "answer", "response"):
             text = decision.get("args", {}).get("text") if isinstance(decision.get("args"), dict) else None
+            if _steer_has(steer):
+                messages.append({"role": "assistant", "content": raw})
+                _steer_drain(steer, messages, emit)
+                continue
             final = text or decision.get("thought") or "Готово."
             break
 

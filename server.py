@@ -45,6 +45,32 @@ import telegram_bot
 
 SESSION_COOKIE = "ai_session"
 
+# Активные SSE-прогоны агента: chat_id -> очередь доп. сообщений (follow-up во время ответа)
+_ACTIVE_RUNS = {}
+_ACTIVE_RUNS_LOCK = threading.Lock()
+
+
+class _RunSteer:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._q = []
+
+    def push(self, text: str):
+        with self._lock:
+            self._q.append(str(text))
+
+    def drain(self):
+        with self._lock:
+            if not self._q:
+                return []
+            items = self._q[:]
+            self._q.clear()
+            return items
+
+    def has_pending(self) -> bool:
+        with self._lock:
+            return bool(self._q)
+
 # Живой предпросмотр HTML в sandbox-iframe: доступ по краткоживущему токену в пути
 # (sandbox-iframe имеет opaque origin и не отправляет SameSite=Strict cookie сессии).
 PREVIEW_TTL = 7200
@@ -1222,6 +1248,9 @@ class Handler(SimpleHTTPRequestHandler):
                 except Exception:
                     pass
 
+            steer = _RunSteer()
+            with _ACTIVE_RUNS_LOCK:
+                _ACTIVE_RUNS[chat_id] = steer
             try:
                 stored = msg + _attachments_markdown(att.get("files"))
                 user_mid = chat_store.add_message(chat_id, "user", stored)
@@ -1230,7 +1259,12 @@ class Handler(SimpleHTTPRequestHandler):
                 _lang = str(data.get("lang") or "en").lower()
                 if _lang not in ("ru", "en"):
                     _lang = "en"
-                result = run_agent_stream(msg, sse, attachments=att, history=history, lang=_lang)
+                try:
+                    result = run_agent_stream(msg, sse, attachments=att, history=history, lang=_lang, steer=steer)
+                finally:
+                    with _ACTIVE_RUNS_LOCK:
+                        if _ACTIVE_RUNS.get(chat_id) is steer:
+                            _ACTIVE_RUNS.pop(chat_id, None)
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
                 asst_mid = chat_store.add_message(chat_id, "assistant", final, steps=_store_steps(result.get("steps")))
@@ -1238,6 +1272,27 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:
                 sse({"type": "error", "message": str(e)})
             return
+
+        if self.path == "/api/agent/inject":
+            data = self._body()
+            chat_id = (data.get("chat_id") or "").strip()
+            msg = (data.get("message") or "").strip()
+            att = file_store.prepare_attachments(data.get("attachments") or [])
+            if not msg and att.get("files"):
+                msg = "Посмотри вложение"
+            if not chat_id or not msg:
+                return self._json({"ok": False, "error": "chat_id и message обязательны"}, 400)
+            with _ACTIVE_RUNS_LOCK:
+                steer = _ACTIVE_RUNS.get(chat_id)
+            if steer is None:
+                return self._json({"ok": False, "error": "no active run"}, 409)
+            stored = msg + _attachments_markdown(att.get("files"))
+            try:
+                user_mid = chat_store.add_message(chat_id, "user", stored)
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+            steer.push(stored)
+            return self._json({"ok": True, "user_mid": user_mid, "chat_id": chat_id})
 
         if self.path == "/api/agent":
             data = self._body()
