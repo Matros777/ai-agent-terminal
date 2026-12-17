@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # AI Agent Terminal - Linux installer
 # Usage: install.sh [--install-docker]
 set -euo pipefail
