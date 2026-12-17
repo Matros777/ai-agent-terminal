@@ -41,7 +41,7 @@ your model provider key.
 
 ## Screenshots
 
-![Interface](assets/ui.png)
+![Interface](assets/ui-v2.png)
 
 The UI is English by default; the `EN | RU` switch in the top bar changes the interface language and is remembered per browser.
 
