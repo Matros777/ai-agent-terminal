@@ -102,6 +102,19 @@ def _llm_configured() -> bool:
         return False
 
 
+def _asi1_provider() -> dict:
+    """Сохранённый в Settings → Providers провайдер ASI1 (base_url содержит asi1.ai) с ключом."""
+    try:
+        for p in providers.list_providers():
+            if "asi1.ai" in (p.get("base_url") or "").lower() and p.get("has_key"):
+                full = providers.get_provider(p.get("id") or "") or {}
+                if (full.get("api_key") or "").strip():
+                    return full
+    except Exception:
+        pass
+    return {}
+
+
 def _provider_config(model_id: str) -> dict:
     """Вернуть baseUrl/apiKey/maxTokens для модели по её провайдеру."""
     # пользовательский провайдер (добавлен в настройках)
@@ -118,7 +131,15 @@ def _provider_config(model_id: str) -> dict:
                 "maxTokens": 3000, "extraBody": {"reasoning_effort": "none"},
                 "model": model_id}
     # по умолчанию — ASI1 (reasoning на минимум: экономия токенов и времени)
-    return {"baseUrl": ASI1_BASE_URL, "apiKey": ASI1_API_KEY,
+    # ключ: из .env (LLM_API_KEY), иначе из сохранённого провайдера ASI1 (Settings → Providers)
+    _base = ASI1_BASE_URL
+    _key = ASI1_API_KEY
+    if not _key:
+        _p = _asi1_provider()
+        if _p:
+            _base = ((_p.get("base_url") or ASI1_BASE_URL).strip().rstrip("/")) or ASI1_BASE_URL
+            _key = (_p.get("api_key") or "").strip()
+    return {"baseUrl": _base, "apiKey": _key,
             "maxTokens": 8000,
             "extraBody": {"reasoning_effort": "low", "enable_thinking": False},
             "model": model_id}
@@ -150,6 +171,15 @@ def llm_chat_as(model_id: str, messages, timeout: int = 120) -> str:
 def set_model(model_id: str) -> dict:
     """Переключить модель на лету. Возвращает {'ok': bool, 'model': dict|None}"""
     global CURRENT_MODEL
+    # скрытый дубль провайдера ASI1 (provider::asi1 / provider::asi1-mini) → встроенная модель
+    if "::" in model_id:
+        _pid, _, _mid = model_id.partition("::")
+        _p = providers.get_provider(_pid) or {}
+        if "asi1.ai" in (_p.get("base_url") or "").lower():
+            for m in AVAILABLE_MODELS:
+                if m["id"] == _mid and m.get("provider") == "asi1":
+                    CURRENT_MODEL = _mid
+                    return {"ok": True, "model": m}
     for m in AVAILABLE_MODELS:
         if m["id"] == model_id:
             CURRENT_MODEL = model_id
@@ -167,9 +197,14 @@ def get_model() -> str:
 
 def _custom_models() -> list:
     """Модели пользовательских провайдеров в формате списка моделей."""
+    builtin_asi1 = {m["id"] for m in AVAILABLE_MODELS if m.get("provider") == "asi1"}
     out = []
     for p in providers.list_providers():
+        is_asi1 = "asi1.ai" in (p.get("base_url") or "").lower()
         for mid in p.get("models") or []:
+            # дубли встроенных ASI1/ASI1 Mini не показываем — остаются встроенные записи
+            if is_asi1 and mid in builtin_asi1:
+                continue
             out.append({
                 "id": f"{p['id']}::{mid}",
                 "name": mid,
@@ -184,7 +219,17 @@ def _custom_models() -> list:
 def get_models_list() -> list:
     """Список моделей с пометкой текущей."""
     models = list(AVAILABLE_MODELS) + _custom_models()
-    return [dict(m, current=(m["id"] == CURRENT_MODEL)) for m in models]
+    cur = CURRENT_MODEL
+    # если выбрана скрытая дубль-модель ASI1-провайдера — подсветим встроенную
+    if "::" in cur:
+        _pid, _, _mid = cur.partition("::")
+        _p = providers.get_provider(_pid) or {}
+        if "asi1.ai" in (_p.get("base_url") or "").lower():
+            for m in AVAILABLE_MODELS:
+                if m["id"] == _mid and m.get("provider") == "asi1":
+                    cur = _mid
+                    break
+    return [dict(m, current=(m["id"] == cur)) for m in models]
 
 SYSTEM_PROMPT = """Ты — автономный ИИ-агент. Отвечай ТОЛЬКО одним JSON-объектом:
 {"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент
