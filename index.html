@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261217z47">
+<link rel="stylesheet" href="css/style.css?v=20261217z48">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -3218,6 +3218,15 @@ async function revertMsg(btn){
   try { loadChats(); } catch(e){}
 }
 
+function shortModelBadge(n){
+  let s = String(n || '');
+  if(s.length <= 20) return s;
+  const slash = s.lastIndexOf('/');
+  if(slash >= 0 && slash < s.length - 1) s = s.slice(slash + 1);
+  s = s.replace(/:free$/i, '');
+  if(s.length <= 20) return s;
+  return s.slice(0, 11) + '…' + s.slice(-8);
+}
 function renderMsgTokens(el, tok){
   if(!el) return;
   el._tokens = tok || null;
@@ -3225,7 +3234,7 @@ function renderMsgTokens(el, tok){
   if(!box) return;
   const mbox = el.querySelector('.msg-model');
   if(mbox){
-    if(tok && tok.model){ mbox.hidden = false; mbox.textContent = tok.model; }
+    if(tok && tok.model){ mbox.hidden = false; mbox.dataset.full = tok.model; mbox.textContent = shortModelBadge(tok.model); mbox.title = tok.model; }
     else { mbox.hidden = true; mbox.textContent = ''; }
   }
   if(!tok || !(Number(tok.total) > 0)){ box.hidden = true; box.textContent = ''; box.title = ''; return; }

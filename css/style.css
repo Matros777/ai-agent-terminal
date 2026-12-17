@@ -1151,7 +1151,13 @@ pre.code-live {
 .msg-tokens { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .2px; color: #70767f; white-space: nowrap; }
 .msg-meta { display: inline-flex; align-items: center; gap: 6px; opacity: 0; transition: opacity .15s; }
 .msg:hover .msg-meta, .msg:focus-within .msg-meta { opacity: 1; }
-.msg-model { font-family: 'Share Tech Mono', monospace; font-size: 10px; line-height: 1.4; color: #8fa6b8; padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 4px; white-space: nowrap; }
+.msg-model { font-family: 'Share Tech Mono', monospace; font-size: 10px; line-height: 1.4; color: #8fa6b8; padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 4px; white-space: nowrap; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+@media (max-width: 700px) {
+  .msg-foot { flex-wrap: wrap; row-gap: 3px; }
+  .msg-meta { flex-wrap: wrap; gap: 4px; max-width: calc(100vw - 64px); }
+  .msg-model { font-size: 9.5px; padding: 1px 4px; max-width: 58vw; }
+  .msg-tokens { font-size: 9.5px; }
+}
 .msg-model:not([hidden]) + .msg-tokens:not([hidden])::before { content: "· "; color: #5b626b; }
 @media (hover: none) { .msg-meta { opacity: 1; } }
 
