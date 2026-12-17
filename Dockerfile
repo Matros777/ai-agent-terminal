@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && pip install --no-cache-dir pydub SpeechRecognition \
     && useradd -m -u 1000 app \
     && useradd -m -u 1001 -s /bin/sh sandbox \
+    && usermod -aG sandbox app \
     && printf 'app ALL=(sandbox) NOPASSWD: ALL\n' > /etc/sudoers.d/agent-sandbox \
     && chmod 440 /etc/sudoers.d/agent-sandbox
 

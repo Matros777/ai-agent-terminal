@@ -117,6 +117,49 @@ def _sandbox_check():
         return "", str(e)
 
 
+def _write_text_shared(path: Path, content: str, append: bool = False):
+    """Записать текст в файл (создаёт каталоги).
+    При включённой «Изоляции shell» пишет от того же пользователя (sandbox), что и shell,
+    чтобы файлы инструментов и shell были доступны обоим. Если запись от sandbox невозможна
+    (например, папка принадлежит пользователю сервера) — пишет напрямую от текущего пользователя.
+    → (ok, error)."""
+    if _isolate_shell_on():
+        try:
+            sb, _why = _sandbox_check()
+        except Exception:
+            sb = ""
+        if sb:
+            code = (
+                "import json,os,sys\n"
+                "os.umask(0o002)\n"
+                "d=json.load(sys.stdin)\n"
+                "p=d['path']\n"
+                "par=os.path.dirname(p)\n"
+                "if par: os.makedirs(par, exist_ok=True)\n"
+                "open(p,d.get('mode','w'),encoding='utf-8').write(d['content'])\n"
+                "print('OK')\n"
+            )
+            try:
+                import json as _json
+                r = subprocess.run(
+                    ["sudo", "-n", "-H", "-u", sb, "python3", "-c", code],
+                    input=_json.dumps({"path": str(path), "content": content,
+                                       "mode": "a" if append else "w"}, ensure_ascii=False),
+                    capture_output=True, text=True, timeout=30, cwd=str(WORKSPACE_DIR),
+                )
+                if r.returncode == 0 and "OK" in (r.stdout or ""):
+                    return True, ""
+            except Exception:
+                pass
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a" if append else "w", encoding="utf-8") as f:
+            f.write(content)
+        return True, ""
+    except Exception as e:
+        return False, str(e)
+
+
 # ----------------------------------------------------------------------------
 # Инструменты
 # ----------------------------------------------------------------------------
@@ -173,7 +216,7 @@ def tool_shell(args: dict) -> str:
                 "TERM": "xterm",
             }
             r = subprocess.run(
-                ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", cmd],
+                ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask 0002; " + cmd],
                 capture_output=True, text=True, timeout=timeout,
                 cwd=str(WORKSPACE_DIR), env=_safe_env,
             )
@@ -218,12 +261,10 @@ def tool_write_file(args: dict) -> str:
     if perr:
         return perr
     content = args.get("content", "")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
-        return f"OK: записано {len(content)} символов в {path}"
-    except Exception as e:
-        return f"ОШИБКА: {e}"
+    ok, err = _write_text_shared(path, content)
+    if not ok:
+        return f"ОШИБКА: {err}"
+    return f"OK: записано {len(content)} символов в {path}"
 
 
 def tool_list_dir(args: dict) -> str:
@@ -1407,7 +1448,7 @@ def tool_edit_file(args: dict) -> str:
         return "ОШИБКА: нужен path"
     if old is None or new is None:
         return "ОШИБКА: нужны поля old и new"
-    p, perr = _guard_path(path, WORKSPACE_DIR)
+    p, perr = _guard_path(path, BASE_DIR)
     if perr:
         return perr
     if not p.exists():
@@ -1427,7 +1468,9 @@ def tool_edit_file(args: dict) -> str:
         return (f"ОШИБКА: фрагмент встречается {count} раз. Уточни контекст "
                 "или передай all=true для замены всех вхождений.")
     text = text.replace(old, new) if args.get("all") else text.replace(old, new, 1)
-    p.write_text(text, encoding="utf-8")
+    ok, err = _write_text_shared(p, text)
+    if not ok:
+        return f"ОШИБКА записи: {err}"
     return f"OK: изменён {p} (заменено вхождений: {count if args.get('all') else 1})"
 
 
