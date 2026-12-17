@@ -153,6 +153,17 @@ Or use the installer:
 curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.sh | bash
 ```
 
+On Ubuntu/Debian the installer can also install Docker Engine + the Compose plugin itself
+(asks for sudo):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.sh | bash -s -- --install-docker
+```
+
+If Docker is present but the `docker compose` plugin is missing, the installer installs
+`docker-compose-plugin` via apt-get automatically. Re-running the installer in an existing
+folder runs `git pull` and keeps your `.env`.
+
 Windows - one-click installer (download, double-click, follow the prompts):
 
 **[Download AI-Agent-Terminal-Setup.exe](https://github.com/Matros777/ai-agent-terminal/releases/latest/download/AI-Agent-Terminal-Setup.exe)**

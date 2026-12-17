@@ -154,6 +154,17 @@ docker compose up -d --build  # http://localhost:8020
 curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.sh | bash
 ```
 
+На Ubuntu/Debian установщик может сам поставить Docker Engine и плагин Compose
+(спросит sudo):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.sh | bash -s -- --install-docker
+```
+
+Если Docker уже есть, а плагина `docker compose` нет — установщик сам поставит
+`docker-compose-plugin` через apt-get. При повторном запуске в существующей папке
+делается `git pull`, а ваш `.env` сохраняется.
+
 Windows — установщик в один клик (скачай, запусти двойным кликом и следуй подсказкам):
 
 **[Скачать AI-Agent-Terminal-Setup.exe](https://github.com/Matros777/ai-agent-terminal/releases/latest/download/AI-Agent-Terminal-Setup.exe)**
