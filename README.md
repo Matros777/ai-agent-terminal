@@ -214,7 +214,7 @@ See [`.env.example`](.env.example). Every key is optional except your provider k
 | Variable | Purpose |
 | --- | --- |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Main provider |
-| `FARM_BASE_URL`, `FARM_API_KEY` | Secondary/local provider shown in the model picker |
+| `FARM_BASE_URL`, `FARM_API_KEY`, `FARM_MODELS` | Optional local Ollama/secondary provider: comma-separated model ids shown in the model picker |
 | `EXA_API_KEY` | Semantic web search |
 | `IMAGE_API_URL`, `IMAGE_MODEL` | Image generation endpoint |
 | `BTC_API_BASE` | BTC observer API |

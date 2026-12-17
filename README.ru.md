@@ -215,7 +215,7 @@ prompt-based вызов инструментов.
 | Переменная | Назначение |
 | --- | --- |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Основной провайдер |
-| `FARM_BASE_URL`, `FARM_API_KEY` | Вторичный/локальный провайдер в выборе моделей |
+| `FARM_BASE_URL`, `FARM_API_KEY`, `FARM_MODELS` | Вторичный/локальный провайдер Ollama (необязательно): список id моделей через запятую в выборе моделей |
 | `EXA_API_KEY` | Семантический веб-поиск |
 | `IMAGE_API_URL`, `IMAGE_MODEL` | Эндпоинт генерации изображений |
 | `BTC_API_BASE` | BTC observer API |

@@ -4,7 +4,7 @@ agent.py — мозг агента. Двухуровневая архитект�
 
   1) planner (всегда) — мгновенные сценарии без сети
   2) LLM ReAct-цикл (опционально) — включается, если доступна модель
-     Провайдеры: ASI1 (api.asi1.ai) + Farm (Ollama 192.168.0.105:11434)
+     Провайдеры: ASI1 (api.asi1.ai) + локальный Ollama (FARM_BASE_URL, FARM_MODELS)
 
 Единая точка входа: run_agent(message) -> {"steps", "final", "brain"}
 """
@@ -51,9 +51,11 @@ _load_dotenv()
 ASI1_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.asi1.ai/v1").rstrip("/")
 ASI1_API_KEY = os.environ.get("LLM_API_KEY", "")
 
-# === Провайдер 2: Ollama Farm ===
-FARM_BASE_URL = os.environ.get("FARM_BASE_URL", "http://192.168.0.105:11434/v1").rstrip("/")
-FARM_API_KEY = os.environ.get("FARM_API_KEY", "ollama")
+# === Провайдер 2: локальный Ollama / вторичный провайдер (необязательно) ===
+# Задаётся через .env: FARM_BASE_URL, FARM_API_KEY, FARM_MODELS=model1,model2
+FARM_BASE_URL = os.environ.get("FARM_BASE_URL", "").rstrip("/")
+FARM_API_KEY = os.environ.get("FARM_API_KEY", "")
+FARM_MODELS = [m.strip() for m in os.environ.get("FARM_MODELS", "").split(",") if m.strip()]
 
 LLM_MODEL = os.environ.get("LLM_MODEL", "asi1")
 
@@ -64,26 +66,40 @@ AVAILABLE_MODELS = [
      "desc": "ASI1 — оркестрирующая модель с агентными возможностями"},
     {"id": "asi1-mini", "name": "ASI1 Mini", "ctx": "550K", "icon": "⚡", "provider": "asi1",
      "desc": "ASI1 Mini — быстрая лёгкая версия (4096 max tokens)"},
-    # --- Ollama Farm 105 (локальная сеть) ---
-    {"id": "qwen3.5:9b", "name": "Qwen 3.5 9B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
-     "desc": "Qwen 3.5 9B на Ollama Farm"},
-    {"id": "bonsai-2:27b", "name": "Bonsai 2 27B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
-     "desc": "Bonsai 2 27B на Ollama Farm"},
-    {"id": "mimo-v2.6:9b", "name": "MiMo v2.6 9B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
-     "desc": "MiMo v2.6 9B на Ollama Farm"},
-    {"id": "ornith:9b", "name": "Ornith 9B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
-     "desc": "Ornith 9B на Ollama Farm"},
-    {"id": "qwen2.5:7b", "name": "Qwen 2.5 7B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
-     "desc": "Qwen 2.5 7B на Ollama Farm"},
-    {"id": "qwen3.5:4b", "name": "Qwen 3.5 4B (farm)", "ctx": "131K", "icon": "🚜", "provider": "farm",
-     "desc": "Qwen 3.5 4B на Ollama Farm"},
 ]
+
+# --- Локальный Ollama / вторичный провайдер: модели из .env (FARM_MODELS=a,b,c) ---
+if FARM_BASE_URL and FARM_MODELS:
+    _known_model_ids = {m["id"] for m in AVAILABLE_MODELS}
+    for _mid in FARM_MODELS:
+        if _mid in _known_model_ids:
+            continue
+        AVAILABLE_MODELS.append({
+            "id": _mid,
+            "name": "%s (farm)" % _mid,
+            "ctx": "—",
+            "icon": "🚜",
+            "provider": "farm",
+            "desc": "Локальная модель Ollama (FARM_BASE_URL)",
+        })
 
 # Текущая модель (меняется через API без перезапуска)
 CURRENT_MODEL = LLM_MODEL
 
 # Индекс: id модели -> её конфиг (для быстрого поиска провайдера)
 _MODEL_INDEX = {m["id"]: m for m in AVAILABLE_MODELS}
+
+
+def _llm_configured() -> bool:
+    """Есть ли настроенный провайдер: ключ, локальный FARM_BASE_URL или пользовательский провайдер."""
+    if ASI1_API_KEY or FARM_API_KEY:
+        return True
+    if FARM_BASE_URL:
+        return True
+    try:
+        return bool(providers.list_providers())
+    except Exception:
+        return False
 
 
 def _provider_config(model_id: str) -> dict:
@@ -557,7 +573,7 @@ def _build_user_content(user_message: str, attachments=None):
 
 def run_agent_stream(user_message: str, emit, log=print, attachments=None, history=None, lang="en") -> dict:
     """Как run_agent, но с событиями: step / text / final."""
-    if not (ASI1_API_KEY or FARM_API_KEY):
+    if not _llm_configured():
         result = plan_and_execute(user_message, log)
         emit({"type": "final", "text": result.get("final") or ""})
         return result
@@ -945,7 +961,7 @@ def run_agent(user_message: str, log=print, attachments=None, history=None, lang
     При ошибке API — понятное сообщение вместо падения (500).
     Если LLM не настроена — встроенный планировщик (мгновенно).
     """
-    if ASI1_API_KEY or FARM_API_KEY:
+    if _llm_configured():
         log(f"  🧠 Мозг: LLM-цикл ReAct [{get_model()}]")
         try:
             result = _run_llm_cycle(user_message, log, attachments=attachments, history=history, lang=lang)
