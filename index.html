@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261217z50">
+<link rel="stylesheet" href="css/style.css?v=20261217z51">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -274,6 +274,7 @@ const I18N = {
     "aria.menu": "Menu",
     "who.you": "You",
     "who.agent": "Agent",
+    "status.working": "Working...",
     "who.system": "System",
     "msg.stopped": "⏹ Request stopped.",
     "msg.memPurged": "🧹 MEMORY BANKS PURGED.",
@@ -593,6 +594,7 @@ const I18N = {
     "aria.menu": "Меню",
     "who.you": "Вы",
     "who.agent": "Агент",
+    "status.working": "Работает...",
     "who.system": "Система",
     "msg.stopped": "⏹ Запрос остановлен.",
     "msg.memPurged": "🧹 ПАМЯТЬ ОЧИЩЕНА.",
@@ -1437,7 +1439,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
 }
 function typing(on){
  if(on){const box=document.createElement('div');box.className='msg bot';box.id='typing';box.dataset.whoKey='who.agent';
-  box.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><i></i><i></i><i></i></div>';
+  box.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><span class="orb" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span><span class="typing-label" data-i18n="status.working">'+t('status.working')+'</span></div>';
   chat.appendChild(box);chat.scrollTop=chat.scrollHeight;}
  else document.getElementById('typing')?.remove();
 }
