@@ -3237,17 +3237,18 @@ function renderMsgTokens(el, tok){
     if(tok && tok.model){ mbox.hidden = false; mbox.dataset.full = tok.model; mbox.textContent = shortModelBadge(tok.model); mbox.title = tok.model; }
     else { mbox.hidden = true; mbox.textContent = ''; }
   }
-  if(!tok || !(Number(tok.total) > 0)){ box.hidden = true; box.textContent = ''; box.title = ''; return; }
   const ru = (typeof LANG !== 'undefined' && LANG === 'ru');
   const fmt = function(n){ try { return Number(n).toLocaleString(ru ? 'ru-RU' : 'en-US'); } catch(e){ return String(n); } };
-  const est = !!tok.estimated;
+  const hasMsg = tok && tok.message != null && Number(tok.message) >= 0;
+  const mainVal = hasMsg ? Number(tok.message) : (tok && Number(tok.total) ? Number(tok.total) : 0);
+  if(!tok || !(mainVal > 0)){ box.hidden = true; box.textContent = ''; box.title = ''; return; }
   box.hidden = false;
-  box.textContent = (est ? '≈ ' : '') + fmt(tok.total) + ' ' + t('msg.tokens');
-  let title = ru ? 'Израсходовано токенов: ' : 'Tokens spent: ';
-  title += fmt(tok.total);
-  if(tok.prompt != null && tok.completion != null) title += (ru ? ' · запрос: ' : ' · prompt: ') + fmt(tok.prompt) + (ru ? ', ответ: ' : ', completion: ') + fmt(tok.completion);
+  box.textContent = fmt(mainVal) + ' ' + t('msg.tokens');
+  let title = hasMsg ? (ru ? 'Текст ответа: ' : 'Message text: ') : (ru ? 'Израсходовано токенов: ' : 'Tokens spent: ');
+  title += fmt(mainVal) + (hasMsg ? (ru ? ' токенов (оценка по тексту)' : ' tokens (estimated from text)') : '');
+  if(tok.total && tok.prompt != null && tok.completion != null) title += (ru ? ' · весь запрос: ' : ' · full request: ') + fmt(tok.total) + ' (' + (ru ? 'запрос ' : 'prompt ') + fmt(tok.prompt) + (ru ? ', ответ ' : ', completion ') + fmt(tok.completion) + ')';
   if(tok.calls) title += (ru ? ' · вызовов модели: ' : ' · model calls: ') + tok.calls;
-  if(est) title += ru ? ' (оценка)' : ' (estimated)';
+  if(tok.estimated) title += ru ? ' · оценка API-usage' : ' · API usage estimated';
   box.title = title;
 }
 function renderAllMsgTokens(){

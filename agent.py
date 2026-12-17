@@ -466,6 +466,23 @@ def _model_name(model_id: str) -> str:
     return model_id
 
 
+def text_token_count(text: str) -> int:
+    """Оценка числа токенов в тексте сообщения (без системного промпта/истории/обвязки)."""
+    if not text:
+        return 0
+    s = str(text)
+    n = s.count("\n")
+    for m in re.finditer(r"[A-Za-z0-9_]+|[А-Яа-яЁё]+|[^\sA-Za-z0-9_А-Яа-яЁё]", s):
+        w = m.group(0)
+        if re.fullmatch(r"[А-Яа-яЁё]+", w):
+            n += max(1, int(round(len(w) / 2.5)))
+        elif re.fullmatch(r"[A-Za-z0-9_]+", w):
+            n += 1 if len(w) <= 4 else (1 + (len(w) - 4) // 4)
+        else:
+            n += 1
+    return max(1, n)
+
+
 def _usage_add(acc: dict, u) -> bool:
     """Добавить usage из ответа API (OpenAI-совместимый формат) в аккумулятор."""
     if not isinstance(u, dict):
@@ -1151,6 +1168,11 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             _last_m = models_used[-1] if models_used else get_model()
             _tok["model"] = _model_name(_last_m)
             _tok["model_id"] = str(_last_m)
+        except Exception:
+            pass
+        try:
+            _tok["message"] = text_token_count(result_final or "")
+            _tok["message_estimated"] = True
         except Exception:
             pass
     if emit is not None:

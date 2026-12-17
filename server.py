@@ -1458,7 +1458,22 @@ class Handler(SimpleHTTPRequestHandler):
             cid = (qs.get("chat_id") or [""])[0]
             if not cid:
                 return self._json({"ok": False, "error": "Нужен chat_id"}, 400)
-            return self._json({"ok": True, "messages": chat_store.get_messages(cid)})
+            msgs = chat_store.get_messages(cid)
+            try:
+                import agent as _agent_mod
+                for _m in msgs:
+                    if _m.get("role") != "assistant":
+                        continue
+                    _tk = _m.get("tokens")
+                    if not isinstance(_tk, dict):
+                        _tk = {}
+                    if _tk.get("message") is None:
+                        _tk["message"] = _agent_mod.text_token_count(_m.get("content") or "")
+                        _tk["message_estimated"] = True
+                        _m["tokens"] = _tk
+            except Exception:
+                pass
+            return self._json({"ok": True, "messages": msgs})
 
         if self.path.startswith("/api/chats/search"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
