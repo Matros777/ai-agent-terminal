@@ -117,48 +117,79 @@ def _sandbox_check():
         return "", str(e)
 
 
+def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: bool = False):
+    """Записать файл от имени sandbox-пользователя. → (ok, error)."""
+    code = (
+        "import json,os,sys\n"
+        "os.umask(0o002)\n"
+        "d=json.load(sys.stdin)\n"
+        "p=d['path']\n"
+        "par=os.path.dirname(p)\n"
+        "if par: os.makedirs(par, exist_ok=True)\n"
+        "open(p,d.get('mode','w'),encoding='utf-8').write(d['content'])\n"
+        "print('OK')\n"
+    )
+    try:
+        import json as _json
+        r = subprocess.run(
+            ["sudo", "-n", "-H", "-u", sandbox_user, "python3", "-c", code],
+            input=_json.dumps({"path": str(path), "content": content,
+                               "mode": "a" if append else "w"}, ensure_ascii=False),
+            capture_output=True, text=True, timeout=30, cwd=str(WORKSPACE_DIR),
+        )
+        if r.returncode == 0 and "OK" in (r.stdout or ""):
+            return True, ""
+        return False, ((r.stderr or r.stdout or "").strip() or "sandbox write failed")
+    except Exception as e:
+        return False, str(e)
+
+
+def _write_text_direct(path: Path, content: str, append: bool = False):
+    """Записать файл от текущего пользователя сервера. → (ok, error|exception)."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a" if append else "w", encoding="utf-8") as f:
+            f.write(content)
+        return True, None
+    except Exception as e:
+        return False, e
+
+
 def _write_text_shared(path: Path, content: str, append: bool = False):
     """Записать текст в файл (создаёт каталоги).
     При включённой «Изоляции shell» пишет от того же пользователя (sandbox), что и shell,
-    чтобы файлы инструментов и shell были доступны обоим. Если запись от sandbox невозможна
-    (например, папка принадлежит пользователю сервера) — пишет напрямую от текущего пользователя.
-    → (ok, error)."""
-    if _isolate_shell_on():
+    чтобы файлы инструментов и shell были доступны обоим (с откатом на пользователя сервера).
+    При выключенной изоляции пишет от пользователя сервера, а при Permission denied
+    (старые файлы/папки, принадлежащие sandbox) — повторяет запись через sandbox. → (ok, error)."""
+    isolate = False
+    try:
+        isolate = _isolate_shell_on()
+    except Exception:
+        isolate = False
+    if isolate:
         try:
             sb, _why = _sandbox_check()
         except Exception:
             sb = ""
         if sb:
-            code = (
-                "import json,os,sys\n"
-                "os.umask(0o002)\n"
-                "d=json.load(sys.stdin)\n"
-                "p=d['path']\n"
-                "par=os.path.dirname(p)\n"
-                "if par: os.makedirs(par, exist_ok=True)\n"
-                "open(p,d.get('mode','w'),encoding='utf-8').write(d['content'])\n"
-                "print('OK')\n"
-            )
-            try:
-                import json as _json
-                r = subprocess.run(
-                    ["sudo", "-n", "-H", "-u", sb, "python3", "-c", code],
-                    input=_json.dumps({"path": str(path), "content": content,
-                                       "mode": "a" if append else "w"}, ensure_ascii=False),
-                    capture_output=True, text=True, timeout=30, cwd=str(WORKSPACE_DIR),
-                )
-                if r.returncode == 0 and "OK" in (r.stdout or ""):
-                    return True, ""
-            except Exception:
-                pass
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a" if append else "w", encoding="utf-8") as f:
-            f.write(content)
+            ok, _err = _sandbox_write_text(sb, path, content, append)
+            if ok:
+                return True, ""
+        ok, err = _write_text_direct(path, content, append)
+        return (True, "") if ok else (False, str(err))
+    ok, err = _write_text_direct(path, content, append)
+    if ok:
         return True, ""
-    except Exception as e:
-        return False, str(e)
-
+    if isinstance(err, PermissionError):
+        try:
+            sb, _why = _sandbox_check()
+        except Exception:
+            sb = ""
+        if sb:
+            ok2, _err2 = _sandbox_write_text(sb, path, content, append)
+            if ok2:
+                return True, ""
+    return False, str(err)
 
 # ----------------------------------------------------------------------------
 # Инструменты
