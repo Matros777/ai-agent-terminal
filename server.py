@@ -546,11 +546,11 @@ def _term_exec(command: str, cwd: str) -> dict:
                 "TERM": "xterm",
             }
             use_shell = False
-            argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask 0002; export PYTHONUNBUFFERED=1; " + cmd]
+            argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask " + _rt._workspace_umask() + "; export PYTHONUNBUFFERED=1; " + cmd]
         else:
             env = None
             use_shell = True
-            argv = cmd
+            argv = (("umask " + _rt._workspace_umask() + "; ") + cmd) if os.name == "posix" else cmd
         p = subprocess.Popen(
             argv, shell=use_shell, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -669,12 +669,12 @@ class Handler(SimpleHTTPRequestHandler):
                     "LANG": "C.UTF-8", "TERM": "xterm", "PYTHONUNBUFFERED": "1",
                 }
                 use_shell = False
-                argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask 0002; export PYTHONUNBUFFERED=1; " + cmd]
+                argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask " + _rt._workspace_umask() + "; export PYTHONUNBUFFERED=1; " + cmd]
             else:
                 env = os.environ.copy()
                 env["PYTHONUNBUFFERED"] = "1"
                 use_shell = True
-                argv = cmd
+                argv = (("umask " + _rt._workspace_umask() + "; ") + cmd) if os.name == "posix" else cmd
             p = subprocess.Popen(argv, shell=use_shell, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  text=True, errors="replace", bufsize=1,
@@ -1529,6 +1529,13 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
+    try:
+        import real_tools as _rt_init
+        _rt_init.ensure_workspace_shared()
+        if os.name == "posix":
+            os.umask(0o000 if getattr(_rt_init, "_WORKSPACE_SHARE_MODE", "group") == "world" else 0o002)
+    except Exception as e:
+        print("[workspace] init warning:", e, file=sys.stderr)
     port = 8020
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("=" * 56)

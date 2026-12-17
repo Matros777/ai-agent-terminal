@@ -12,6 +12,8 @@ import shutil
 import json
 import os
 import re
+import sys
+import stat
 import base64
 import urllib.request
 import urllib.error
@@ -117,11 +119,151 @@ def _sandbox_check():
         return "", str(e)
 
 
+# --- Совместный доступ к workspace (пользователь сервера + sandbox shell) ---
+_WORKSPACE_SHARE_MODE = "group"   # "group" — общая группа (664/775); "world" — общий доступ внутри контейнера
+
+
+def _share_bits(is_dir: bool, world: bool, mode: int = 0) -> int:
+    """Доп. биты прав, чтобы файл/папку в workspace могли менять оба пользователя."""
+    if is_dir:
+        return (0o077 if world else 0o070) | 0o2000
+    add = 0o066 if world else 0o060
+    if mode & 0o111:
+        add |= 0o011 if world else 0o010
+    return add
+
+
+def _workspace_umask() -> str:
+    """umask для shell: новые файлы/папки в workspace доступны обоим пользователям."""
+    return "0000" if _WORKSPACE_SHARE_MODE == "world" else "0002"
+
+
+def _chmod_shared_tree(root: Path, only_uid=None, world: bool = False):
+    """Выставить общие права на файлы/папки workspace (владельца only_uid или все подряд)."""
+    for dirpath, dirnames, filenames in os.walk(str(root)):
+        paths = [dirpath] + [os.path.join(dirpath, n) for n in (dirnames + filenames)]
+        for p in paths:
+            try:
+                st = os.lstat(p)
+                if not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
+                    continue
+                if only_uid is not None and st.st_uid != only_uid:
+                    continue
+                mode = stat.S_IMODE(st.st_mode)
+                new = mode | _share_bits(stat.S_ISDIR(st.st_mode), world, mode)
+                if new != mode:
+                    os.chmod(p, new)
+            except Exception:
+                continue
+
+
+_SB_CHMOD_CODE = (
+    "import os, stat, sys\n"
+    "root, uid, world = sys.argv[1], int(sys.argv[2]), sys.argv[3] == '1'\n"
+    "for dirpath, dirnames, filenames in os.walk(root):\n"
+    "    for p in [dirpath] + [os.path.join(dirpath, n) for n in (dirnames + filenames)]:\n"
+    "        try:\n"
+    "            st = os.lstat(p)\n"
+    "            if not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):\n"
+    "                continue\n"
+    "            if st.st_uid != uid:\n"
+    "                continue\n"
+    "            mode = stat.S_IMODE(st.st_mode)\n"
+    "            if stat.S_ISDIR(st.st_mode):\n"
+    "                add = (0o077 if world else 0o070) | 0o2000\n"
+    "            else:\n"
+    "                add = 0o066 if world else 0o060\n"
+    "                if mode & 0o111:\n"
+    "                    add |= 0o011 if world else 0o010\n"
+    "            new = mode | add\n"
+    "            if new != mode:\n"
+    "                os.chmod(p, new)\n"
+    "        except Exception:\n"
+    "            pass\n"
+)
+
+
+def _chmod_tree_as_sandbox(sandbox_user: str, root: Path, uid: int, world: bool = False):
+    """То же для файлов, принадлежащих sandbox (он владелец — chmod через sudo от его имени)."""
+    try:
+        subprocess.run(
+            ["sudo", "-n", "-H", "-u", sandbox_user, "python3", "-c", _SB_CHMOD_CODE,
+             str(root), str(uid), "1" if world else "0"],
+            capture_output=True, text=True, timeout=120,
+        )
+    except Exception:
+        pass
+
+
+def _workspace_dirs_writable(root: Path) -> bool:
+    try:
+        for dirpath, _dn, _fn in os.walk(str(root)):
+            if not os.access(dirpath, os.W_OK | os.X_OK):
+                return False
+        return True
+    except Exception:
+        return True
+
+
+def ensure_workspace_shared():
+    """Идемпотентно: workspace должен быть доступен на запись и серверу, и sandbox (shell).
+    Вызывается при старте сервера. data/ и .env не затрагиваются.
+    Если общая группа недоступна (например, sandbox не в группе пользователя сервера) —
+    автоматически включает общий доступ внутри контейнера (world) только для workspace."""
+    global _WORKSPACE_SHARE_MODE
+    try:
+        WORKSPACE_DIR.mkdir(exist_ok=True)
+        if os.name != "posix" or not hasattr(os, "geteuid"):
+            _WORKSPACE_SHARE_MODE = "group"
+            return
+        me = os.geteuid()
+        _chmod_shared_tree(WORKSPACE_DIR, only_uid=me, world=False)
+        sb = ""
+        try:
+            sb, _why = _sandbox_check()
+        except Exception:
+            sb = ""
+        sb_uid = None
+        if sb:
+            try:
+                import pwd as _pwd
+                sb_uid = _pwd.getpwnam(sb).pw_uid
+            except Exception:
+                sb_uid = None
+        if sb and sb_uid is not None:
+            _chmod_tree_as_sandbox(sb, WORKSPACE_DIR, sb_uid, world=False)
+        need_world = False
+        if sb and sb_uid is not None:
+            pid = os.getpid()
+            try:
+                r = subprocess.run(
+                    ["sudo", "-n", "-H", "-u", sb, "sh", "-c",
+                     "touch .perm_probe_%d && rm -f .perm_probe_%d" % (pid, pid)],
+                    cwd=str(WORKSPACE_DIR), capture_output=True, text=True, timeout=15,
+                )
+                if r.returncode != 0:
+                    need_world = True
+            except Exception:
+                pass
+        if not need_world and not _workspace_dirs_writable(WORKSPACE_DIR):
+            need_world = True
+        if need_world:
+            _chmod_shared_tree(WORKSPACE_DIR, only_uid=me, world=True)
+            if sb and sb_uid is not None:
+                _chmod_tree_as_sandbox(sb, WORKSPACE_DIR, sb_uid, world=True)
+            _WORKSPACE_SHARE_MODE = "world"
+        else:
+            _WORKSPACE_SHARE_MODE = "group"
+    except Exception as e:
+        print("[workspace] ensure_workspace_shared warning:", e, file=sys.stderr)
+
+
 def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: bool = False):
     """Записать файл от имени sandbox-пользователя. → (ok, error)."""
+    um = "0o000" if _WORKSPACE_SHARE_MODE == "world" else "0o002"
     code = (
         "import json,os,sys\n"
-        "os.umask(0o002)\n"
+        "os.umask(" + um + ")\n"
         "d=json.load(sys.stdin)\n"
         "p=d['path']\n"
         "par=os.path.dirname(p)\n"
@@ -146,10 +288,25 @@ def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: boo
 
 def _write_text_direct(path: Path, content: str, append: bool = False):
     """Записать файл от текущего пользователя сервера. → (ok, error|exception)."""
+    world = (_WORKSPACE_SHARE_MODE == "world")
     try:
+        missing = []
+        cur = path.parent
+        while cur and not cur.exists() and cur != cur.parent:
+            missing.append(cur)
+            cur = cur.parent
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a" if append else "w", encoding="utf-8") as f:
             f.write(content)
+        try:
+            for d in reversed(missing):
+                st = os.stat(d)
+                os.chmod(d, stat.S_IMODE(st.st_mode) | _share_bits(True, world))
+            st = os.stat(path)
+            mode = stat.S_IMODE(st.st_mode)
+            os.chmod(path, mode | _share_bits(False, world, mode))
+        except Exception:
+            pass
         return True, None
     except Exception as e:
         return False, e
@@ -160,7 +317,7 @@ def _write_text_shared(path: Path, content: str, append: bool = False):
     При включённой «Изоляции shell» пишет от того же пользователя (sandbox), что и shell,
     чтобы файлы инструментов и shell были доступны обоим (с откатом на пользователя сервера).
     При выключенной изоляции пишет от пользователя сервера, а при Permission denied
-    (старые файлы/папки, принадлежащие sandbox) — повторяет запись через sandbox. → (ok, error)."""
+    (файлы/папки, принадлежащие sandbox) — повторяет запись через sandbox. → (ok, error)."""
     isolate = False
     try:
         isolate = _isolate_shell_on()
@@ -247,13 +404,14 @@ def tool_shell(args: dict) -> str:
                 "TERM": "xterm",
             }
             r = subprocess.run(
-                ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask 0002; " + cmd],
+                ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask " + _workspace_umask() + "; " + cmd],
                 capture_output=True, text=True, timeout=timeout,
                 cwd=str(WORKSPACE_DIR), env=_safe_env,
             )
         else:
+            _cmd = (("umask " + _workspace_umask() + "; ") + cmd) if os.name == "posix" else cmd
             r = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=timeout,
+                _cmd, shell=True, capture_output=True, text=True, timeout=timeout,
                 cwd=str(WORKSPACE_DIR),
             )
         out = (r.stdout or "").strip()
