@@ -154,7 +154,16 @@ docker compose up -d --build  # http://localhost:8020
 curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.sh | bash
 ```
 
-Windows (PowerShell, нужен Docker Desktop):
+Windows — установщик в один клик (скачай, запусти двойным кликом и следуй подсказкам):
+
+**[Скачать AI-Agent-Terminal-Setup.exe](https://github.com/Matros777/ai-agent-terminal/releases/latest/download/AI-Agent-Terminal-Setup.exe)**
+
+Он установит Docker Desktop, если его нет (вход в аккаунт можно пропустить), скачает проект в
+`%USERPROFILE%\ai-agent-terminal`, соберёт и запустит контейнер, откроет `http://localhost:8020`
+и создаст ярлык на Рабочем столе. EXE пока не подписан, поэтому при предупреждении SmartScreen
+нажми **Подробнее -> Выполнить всё равно**.
+
+Или через PowerShell (нужен Docker Desktop):
 
 ```powershell
 irm https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.ps1 | iex
@@ -231,7 +240,7 @@ prompt-based вызов инструментов.
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Основной провайдер |
 | `FARM_BASE_URL`, `FARM_API_KEY`, `FARM_MODELS` | Вторичный/локальный провайдер Ollama (необязательно): список id моделей через запятую в выборе моделей |
 | `EXA_API_KEY` | Семантический веб-поиск |
-| `IMAGE_API_URL`, `IMAGE_MODEL` | Эндпоинт генерации изображений |
+| `IMAGE_API_URL`, `IMAGE_MODEL`, `IMAGE_API_KEY` | Эндпоинт генерации изображений |
 | `BTC_API_BASE` | BTC observer API |
 | `AUTH_EMAIL`, `RESEND_API_KEY`, `AUTH_FROM`, `SITE_URL` | Вход по email OTP + PIN |
 
@@ -278,6 +287,7 @@ assets/         иконки и превью
 Dockerfile      образ (Python 3.12 + Node 22 + Chromium)
 docker-compose.yml
 install.sh / install.ps1 / update.sh / update.ps1
+windows/        Setup.cs, app.manifest, build.ps1 (установщик для Windows)
 ```
 
 ## Дорожная карта

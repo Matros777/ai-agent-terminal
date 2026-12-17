@@ -153,7 +153,16 @@ Or use the installer:
 curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.sh | bash
 ```
 
-Windows (PowerShell, Docker Desktop required):
+Windows - one-click installer (download, double-click, follow the prompts):
+
+**[Download AI-Agent-Terminal-Setup.exe](https://github.com/Matros777/ai-agent-terminal/releases/latest/download/AI-Agent-Terminal-Setup.exe)**
+
+It installs Docker Desktop if missing (sign-in can be skipped), downloads the project to
+`%USERPROFILE%\ai-agent-terminal`, builds and starts the container, opens
+`http://localhost:8020` and creates a desktop shortcut. The EXE is not code-signed yet, so if
+SmartScreen appears, click **More info -> Run anyway**.
+
+Or via PowerShell (Docker Desktop required):
 
 ```powershell
 irm https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/install.ps1 | iex
@@ -230,7 +239,7 @@ See [`.env.example`](.env.example). Every key is optional except your provider k
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Main provider |
 | `FARM_BASE_URL`, `FARM_API_KEY`, `FARM_MODELS` | Optional local Ollama/secondary provider: comma-separated model ids shown in the model picker |
 | `EXA_API_KEY` | Semantic web search |
-| `IMAGE_API_URL`, `IMAGE_MODEL` | Image generation endpoint |
+| `IMAGE_API_URL`, `IMAGE_MODEL`, `IMAGE_API_KEY` | Image generation endpoint |
 | `BTC_API_BASE` | BTC observer API |
 | `AUTH_EMAIL`, `RESEND_API_KEY`, `AUTH_FROM`, `SITE_URL` | Email OTP + PIN login |
 
@@ -277,6 +286,7 @@ assets/         icons and preview images
 Dockerfile      container image (Python 3.12 + Node 22 + Chromium)
 docker-compose.yml
 install.sh / install.ps1 / update.sh / update.ps1
+windows/        Setup.cs, app.manifest, build.ps1 (Windows one-click setup EXE)
 ```
 
 ## Roadmap
