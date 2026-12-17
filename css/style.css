@@ -2812,3 +2812,24 @@ body.files-open .files-panel { margin-right: 0; }
   .ctx-pick { height: 32px; padding: 0 4px; font-size: 10.5px; }
   .ctx-pick .cp-name { font-size: 11px; }
 }
+
+/* === HIDE TOP BAR (double-click on dots) + RESTORE TAB === */
+.topbar { transition: height .22s ease, padding .22s ease, opacity .18s ease, border-color .22s ease; overflow: hidden; }
+body.topbar-hidden .topbar { height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border-bottom-color: transparent !important; opacity: 0; pointer-events: none; }
+.topbar .path.path-dots { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.topbar .path.path-dots:hover { border-color: rgba(34, 211, 238, 0.35); }
+.topbar-restore {
+  display: none; position: fixed; right: 0; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 95;
+  align-items: center; gap: 5px; height: 34px; padding: 0 9px 0 11px;
+  background: #0b0e13; color: #8fd9ea;
+  border: 1px solid rgba(34, 211, 238, 0.38); border-right: 0; border-radius: 10px 0 0 10px;
+  box-shadow: -6px 6px 18px rgba(0, 0, 0, 0.45); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background .15s, color .15s, padding .15s;
+}
+.topbar-restore .term-dots { margin-right: 0; gap: 4px; }
+.topbar-restore .term-dots i { width: 8px; height: 8px; }
+.topbar-restore .tr-chev { font-size: 11px; line-height: 1; opacity: .8; }
+.topbar-restore:hover, .topbar-restore:active { background: #111a22; color: #d9f6ff; padding-right: 12px; }
+body.topbar-hidden .topbar-restore { display: inline-flex; }
+body.topbar-hidden .chat { padding-top: 20px; }

@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261217z48">
+<link rel="stylesheet" href="css/style.css?v=20261217z49">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -113,7 +113,7 @@
 
       <div class="topbar">
         <button class="burger" id="burger" aria-label="Menu" data-i18n-aria="aria.menu" onclick="toggleSidebar()">☰</button>
-        <span class="path path-dots" aria-hidden="true"><span class="term-dots"><i></i><i></i><i></i></span></span>
+        <span class="path path-dots" id="topbarDots" role="button" tabindex="0" title="Double-click: hide top bar" data-i18n-title="topbar.hideHint" ondblclick="setTopbarHidden(true)" onkeydown="if(event.key==='Enter'){setTopbarHidden(true);}"><span class="term-dots"><i></i><i></i><i></i></span></span>
         <span style="flex:1"></span>
         <button class="gear top-new-chat" id="topNewChat" title="New chat" data-i18n-title="newChatTitle" onclick="newChat()">+</button>
         <button class="gear" id="gearBtn" title="Settings" aria-label="Settings" data-i18n-aria="settings.title" onclick="openSettings()">⚙</button>
@@ -124,6 +124,10 @@
         <button class="gear files-btn" id="filesBtn" title="Files" aria-label="Files" data-i18n-title="files.title" onclick="toggleFilesPanel()"><svg class="folder-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4.2c.5 0 1 .2 1.4.6l1.3 1.4H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="currentColor"/><path d="M3 9.6h18V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6z" fill="#000" opacity=".26"/><path d="M5 5.7h4.2c.4 0 .8.15 1.1.45l1 1.05" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/></svg></button>
         <span class="right">STATUS: <b>ONLINE</b> · ReAct ENGINE v2.0</span>
       </div>
+
+      <button type="button" class="topbar-restore" id="topbarRestore" title="Show top bar" aria-label="Show top bar" data-i18n-title="topbar.show" data-i18n-aria="topbar.show" onclick="setTopbarHidden(false)">
+        <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tr-chev" aria-hidden="true">▾</span>
+      </button>
 
       <div class="chat" id="chat">
         <div class="welcome">
@@ -253,6 +257,8 @@ const I18N = {
     "nav.tools": "// Tool arsenal",
     "newChat": "+ New chat",
     "newChatTitle": "New chat",
+    "topbar.hideHint": "Double-click the three dots to hide the top bar",
+    "topbar.show": "Show top bar",
     "foot.domino": "Domino",
     "foot.memory": "Memory",
     "foot.purge": "Purge",
@@ -570,6 +576,8 @@ const I18N = {
     "nav.tools": "// Арсенал инструментов",
     "newChat": "+ Новый чат",
     "newChatTitle": "Новый чат",
+    "topbar.hideHint": "Двойной клик по трём кружкам — скрыть верхнюю панель",
+    "topbar.show": "Показать верхнюю панель",
     "foot.domino": "Домино",
     "foot.memory": "Память",
     "foot.purge": "Очистить",
@@ -3601,6 +3609,24 @@ try{
     el.textContent = vals.join('  ');
   });
 }catch(e){}
+
+/* === TOPBAR HIDE / RESTORE (double-click on the three dots) === */
+function setTopbarHidden(hidden){
+  const h = !!hidden;
+  document.body.classList.toggle('topbar-hidden', h);
+  try { localStorage.setItem('ai_topbar_hidden', h ? '1' : '0'); } catch(e){}
+}
+(function(){
+  try { if(localStorage.getItem('ai_topbar_hidden') === '1') document.body.classList.add('topbar-hidden'); } catch(e){}
+  const dots = document.getElementById('topbarDots');
+  if(!dots) return;
+  let lastTap = 0;
+  dots.addEventListener('touchend', function(ev){
+    const now = Date.now();
+    if(now - lastTap < 380){ try{ ev.preventDefault(); }catch(e){} setTopbarHidden(true); }
+    lastTap = now;
+  }, {passive:false});
+})();
 
 /* restore desktop sidebar state */
 try{ if(localStorage.getItem('side_collapsed') === '1' && window.matchMedia('(min-width: 861px)').matches) document.body.classList.add('side-collapsed'); }catch(e){}
