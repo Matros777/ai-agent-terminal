@@ -1414,7 +1414,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
    `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
    `</span></div><div class="bubble"></div>`+
-   `<div class="msg-foot"><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`;
+   (cls === 'user' ? '' : `<div class="msg-foot"><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`);
  m.querySelector('.bubble').textContent=text;
  chat.appendChild(m);
  if(anchorTop){
