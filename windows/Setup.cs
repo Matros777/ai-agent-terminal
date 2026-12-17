@@ -2,6 +2,17 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+
+[assembly: AssemblyTitle("AI Agent Terminal Windows Setup")]
+[assembly: AssemblyDescription("One-click Windows installer for AI Agent Terminal (Docker)")]
+[assembly: AssemblyCompany("Matros777 / AI Agent Terminal")]
+[assembly: AssemblyProduct("AI Agent Terminal")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Matros777")]
+[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyFileVersion("0.1.2.0")]
+[assembly: AssemblyInformationalVersion("0.1.2")]
+[assembly: ComVisible(false)]
 
 namespace AiAgentTerminalSetup
 {

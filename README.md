@@ -159,8 +159,9 @@ Windows - one-click installer (download, double-click, follow the prompts):
 
 It installs Docker Desktop if missing (sign-in can be skipped), downloads the project to
 `%USERPROFILE%\ai-agent-terminal`, builds and starts the container, opens
-`http://localhost:8020` and creates a desktop shortcut. The EXE is not code-signed yet, so if
-SmartScreen appears, click **More info -> Run anyway**.
+`http://localhost:8020` and creates a desktop shortcut. The EXE is not code-signed yet, so if SmartScreen appears, click **More info -> Run anyway**.
+If Windows still blocks the downloaded file, right-click it -> **Properties** -> tick **Unblock** -> OK,
+or run in PowerShell: `Unblock-File .\AI-Agent-Terminal-Setup.exe`.
 
 Or via PowerShell (Docker Desktop required):
 
