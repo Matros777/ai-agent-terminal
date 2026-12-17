@@ -340,7 +340,7 @@ def tool_forget(args: dict) -> str:
     return f"OK: удалено {removed} фактов по фильтру «{query}»"
 
 
-IMAGE_API_URL = os.environ.get("IMAGE_API_URL", "https://api.asi1.ai/v1/image/generate")
+IMAGE_API_URL = (os.environ.get("IMAGE_API_URL") or "https://api.asi1.ai/v1/image/generate").strip()
 GENERATED_DIR = BASE_DIR / "generated"
 
 
@@ -605,7 +605,7 @@ def tool_web_search(args: dict) -> str:
 # BTC Observer (REST API)
 # ----------------------------------------------------------------------------
 
-BTC_API = os.environ.get("BTC_API_BASE", "https://btc-observer.ivanbenks7-e96.workers.dev").rstrip("/")
+BTC_API = (os.environ.get("BTC_API_BASE") or "https://btc-observer.ivanbenks7-e96.workers.dev").strip().rstrip("/")
 
 
 def _btc_get(path: str) -> Any:

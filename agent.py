@@ -48,7 +48,7 @@ def _load_dotenv():
 _load_dotenv()
 
 # === Провайдер 1: ASI1 ===
-ASI1_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.asi1.ai/v1").rstrip("/")
+ASI1_BASE_URL = (os.environ.get("LLM_BASE_URL") or "https://api.asi1.ai/v1").strip().rstrip("/")
 ASI1_API_KEY = os.environ.get("LLM_API_KEY", "")
 
 # === Провайдер 2: локальный Ollama / вторичный провайдер (необязательно) ===
@@ -57,7 +57,7 @@ FARM_BASE_URL = os.environ.get("FARM_BASE_URL", "").rstrip("/")
 FARM_API_KEY = os.environ.get("FARM_API_KEY", "")
 FARM_MODELS = [m.strip() for m in os.environ.get("FARM_MODELS", "").split(",") if m.strip()]
 
-LLM_MODEL = os.environ.get("LLM_MODEL", "asi1")
+LLM_MODEL = (os.environ.get("LLM_MODEL") or "asi1").strip()
 
 # === Все модели (переключение на лету, каждая со своим провайдером) ===
 AVAILABLE_MODELS = [
