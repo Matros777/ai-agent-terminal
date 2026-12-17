@@ -167,6 +167,20 @@ shows each model's context window.
 Docker volumes: `aat-data` (settings, chats, keys, providers, MCP and cron configs), `aat-workspace`
 (agent working folder, uploads, skills, screenshots), `aat-generated` (generated media).
 
+## Update (existing installation)
+
+To update an already installed Docker instance to the latest version from GitHub, run in the
+project folder (`.env`, chats, keys and settings in the Docker volumes stay intact):
+
+```bash
+cd ai-agent-terminal
+git pull
+docker compose up -d --build
+```
+
+Or use the helper script: `./update.sh` (Linux/macOS) or `.\update.ps1` (Windows PowerShell).
+After the rebuild the container restarts automatically — refresh the browser page (Ctrl+F5).
+
 ## Quick start (from source)
 
 Requirements: Python 3.10+ (3.12 tested), `librsvg2-bin` (for SVG → PNG preview), optionally ImageMagick.
@@ -262,7 +276,7 @@ css/            styles
 assets/         icons and preview images
 Dockerfile      container image (Python 3.12 + Node 22 + Chromium)
 docker-compose.yml
-install.sh / install.ps1
+install.sh / install.ps1 / update.sh / update.ps1
 ```
 
 ## Roadmap

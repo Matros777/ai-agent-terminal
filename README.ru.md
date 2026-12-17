@@ -168,6 +168,20 @@ OpenAI-совместимого провайдера: пресет (ASI1, OpenRo
 Тома Docker: `aat-data` (настройки, чаты, ключи, провайдеры, конфиги MCP и cron), `aat-workspace`
 (рабочая папка агента, загрузки, скиллы, скриншоты), `aat-generated` (сгенерированные медиа).
 
+## Обновление (уже установленного)
+
+Чтобы обновить установленный Docker-инстанс до последней версии с GitHub, выполни в папке проекта
+(`.env`, чаты, ключи и настройки в Docker-томах сохраняются):
+
+```bash
+cd ai-agent-terminal
+git pull
+docker compose up -d --build
+```
+
+Или скриптом: `./update.sh` (Linux/macOS) / `.\update.ps1` (Windows PowerShell).
+После пересборки контейнер перезапустится сам — обнови страницу в браузере (Ctrl+F5).
+
 ## Быстрый старт (из исходников)
 
 Требования: Python 3.10+ (проверено на 3.12), `librsvg2-bin` (для превью SVG → PNG), опционально ImageMagick.
@@ -263,7 +277,7 @@ css/            стили
 assets/         иконки и превью
 Dockerfile      образ (Python 3.12 + Node 22 + Chromium)
 docker-compose.yml
-install.sh / install.ps1
+install.sh / install.ps1 / update.sh / update.ps1
 ```
 
 ## Дорожная карта
