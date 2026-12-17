@@ -1,0 +1,78 @@
+name: Windows installer release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and update (e.g. v0.1.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-upload:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+      - name: Build AI-Agent-Terminal-Setup.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./windows/build.ps1
+          $f = Get-Item ./AI-Agent-Terminal-Setup.exe
+          $vi = $f.VersionInfo
+          Write-Host ("Built: {0} ({1} bytes)" -f $f.Name, $f.Length)
+          Write-Host ("Product: {0} {1}" -f $vi.ProductName, $vi.ProductVersion)
+          Write-Host ("Company: {0}" -f $vi.CompanyName)
+
+      - name: Compute SHA-256, upload assets, update release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:TAG
+          $exe = 'AI-Agent-Terminal-Setup.exe'
+          $sumsFile = 'SHA256SUMS.txt'
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) $sumsFile), "$hash  $exe`n", $utf8)
+          Write-Host "SHA256: $hash"
+
+          gh release upload $tag $exe $sumsFile --clobber
+
+          $body = (gh release view $tag --json body --jq .body | Out-String).TrimEnd()
+          $marker = '### Verify download (optional)'
+          $idx = $body.IndexOf($marker)
+          if ($idx -ge 0) { $body = $body.Substring(0, $idx).TrimEnd() }
+
+          $section = @(
+            '### Verify download (optional)',
+            '',
+            '`SHA256SUMS.txt` is attached to this release. In PowerShell:',
+            '',
+            '```powershell',
+            '(Get-FileHash .\AI-Agent-Terminal-Setup.exe -Algorithm SHA256).Hash.ToLower()',
+            '```',
+            '',
+            ('Expected SHA-256 for `AI-Agent-Terminal-Setup.exe`: `' + $hash + '`')
+          ) -join "`n"
+
+          if ($body.Length -gt 0) { $newBody = $body + "`n`n" + $section } else { $newBody = $section }
+          $bodyFile = Join-Path $env:RUNNER_TEMP 'release-body.md'
+          [System.IO.File]::WriteAllText($bodyFile, $newBody + "`n", $utf8)
+          gh release edit $tag --notes-file $bodyFile
+          Write-Host "Release $tag updated (assets + SHA-256 in notes)."
