@@ -2113,10 +2113,10 @@ pre.code-live {
 /* === LOADER LOGO (original logo on app boot / mobile splash) === */
 .loader-logo {
   display: block;
-  width: clamp(138px, calc(36vw + 10px), 200px);
+  width: clamp(128px, 36vw, 190px);
   height: auto;
   margin: 0 auto 26px;
-  border-radius: 26px;
+  border-radius: 20px;
   border: 1px solid rgba(34, 211, 238, 0.28);
   box-shadow: 0 0 44px rgba(34, 211, 238, 0.22), 0 0 90px rgba(236, 72, 153, 0.12);
   animation: loaderLogoIn .7s ease both;
@@ -2124,6 +2124,13 @@ pre.code-live {
 @keyframes loaderLogoIn {
   from { opacity: 0; transform: scale(.94); }
   to   { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 700px) {
+  .loader-logo {
+    width: clamp(138px, calc(36vw + 10px), 200px);
+    border-radius: 26px;
+  }
 }
 
 
