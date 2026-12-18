@@ -2116,7 +2116,7 @@ pre.code-live {
   width: clamp(128px, 36vw, 190px);
   height: auto;
   margin: 0 auto 26px;
-  border-radius: 20px;
+  border-radius: 26px;
   border: 1px solid rgba(34, 211, 238, 0.28);
   box-shadow: 0 0 44px rgba(34, 211, 238, 0.22), 0 0 90px rgba(236, 72, 153, 0.12);
   animation: loaderLogoIn .7s ease both;
