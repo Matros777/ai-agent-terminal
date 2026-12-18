@@ -4793,9 +4793,9 @@ async function cronDeleteJob(id){
 async function renderPrompt(){
   const body = document.getElementById('setBody');
   body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
-  let cur = '', def = '';
+  let cur = '', def = '', defEn = '';
   try { cur = (await (await fetch('/api/settings')).json()).system_prompt || ''; } catch(e){}
-  try { def = (await (await fetch('/api/prompt')).json()).default || ''; } catch(e){}
+  try { const pj = await (await fetch('/api/prompt')).json(); def = pj.default || ''; defEn = pj.default_en || ''; } catch(e){}
   body.innerHTML = '<div class="set-form">'
     + '<div class="set-hint">' + t('settings.promptHint') + '</div>'
     + '<div class="set-row"><label>' + t('settings.promptField') + '</label>'
@@ -4808,7 +4808,7 @@ async function renderPrompt(){
     + '<div class="set-status" id="setStatus"></div></div>'
     + '<pre id="spDefault" class="sp-default" style="display:none"></pre>';
   document.getElementById('spPrompt').value = cur;
-  document.getElementById('spDefault').textContent = def;
+  document.getElementById('spDefault').textContent = (LANG === 'ru') ? (def || defEn) : (defEn || def);
 }
 
 async function savePrompt(){

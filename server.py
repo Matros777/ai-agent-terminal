@@ -1400,8 +1400,9 @@ class Handler(SimpleHTTPRequestHandler):
             })
 
         if _path == "/api/prompt":
-            from agent import SYSTEM_PROMPT as _DEF
+            from agent import SYSTEM_PROMPT as _DEF, SYSTEM_PROMPT_EN as _DEF_EN
             return self._json({"default": _DEF,
+                               "default_en": _DEF_EN,
                                "current": (settings.load().get("system_prompt") or "")})
 
         if _path == "/api/settings":
