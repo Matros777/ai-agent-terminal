@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
-<title>AI AGENT | CYBERPUNK 2084</title>
-<meta name="description" content="Локальный ИИ-агент с реальными инструментами. Неоновый киберпанк-интерфейс.">
+<title>AI Agent Terminal — Self-Hosted AI Agent in One Docker Container</title>
+<meta name="description" content="Self-hosted AI agent in one Docker container: 35 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
 <meta name="theme-color" content="#05070c">
 <link rel="manifest" href="/manifest.webmanifest?v=11">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=5">
@@ -15,27 +15,28 @@
 
 <!-- Open Graph / соцсети -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="AI AGENT">
-<meta property="og:title" content="AI AGENT · NEURAL LINK ACTIVE">
-<meta property="og:description" content="Локальный автономный ИИ-агент: 20 инструментов, долговременная память, домино, BTC-анализ, генерация изображений.">
+<meta property="og:site_name" content="AI Agent Terminal">
+<meta property="og:title" content="AI Agent Terminal — Self-Hosted AI Agent in One Docker Container">
+<meta property="og:description" content="Self-hosted AI agent in one Docker container: 35 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
 <meta property="og:url" content="{{BASE_URL}}/">
 <meta property="og:image" content="{{BASE_URL}}/assets/og-cover.jpg">
 <meta property="og:image:secure_url" content="{{BASE_URL}}/assets/og-cover.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="720">
-<meta property="og:image:alt" content="AI AGENT — NEURAL LINK ACTIVE">
+<meta property="og:image:alt" content="AI Agent Terminal — self-hosted AI agent in one Docker container">
 
 <!-- Twitter / X -->
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="AI AGENT · NEURAL LINK ACTIVE">
-<meta name="twitter:description" content="Локальный автономный ИИ-агент: 20 инструментов, память, домино, BTC-анализ.">
+<meta name="twitter:title" content="AI Agent Terminal — Self-Hosted AI Agent in One Docker Container">
+<meta name="twitter:description" content="Self-hosted AI agent in one Docker container: 35 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
 <meta name="twitter:image" content="{{BASE_URL}}/assets/og-cover.jpg">
+<meta name="twitter:image:alt" content="AI Agent Terminal — self-hosted AI agent in one Docker container">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261218z56">
+<link rel="stylesheet" href="css/style.css?v=20261218z57">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -54,18 +55,18 @@
   <div class="loader" id="loader">
     <div class="loader-inner">
       <img class="loader-logo" src="/assets/logo.png" alt="AI Agent">
-      <div class="loader-glitch" data-text="SYSTEM BOOT">AI AGENT</div>
+      <div class="loader-glitch" data-text="AI AGENT">AI AGENT</div>
       <div class="loader-progress-bar">
         <div class="loader-progress-fill"></div>
       </div>
-      <div class="loader-status" id="loaderStatus">INITIALIZING NEURAL CORE...</div>
+      <div class="loader-status" id="loaderStatus">LOADING LOCAL AI AGENT...</div>
     </div>
   </div>
 
   <div class="app" id="app">
 
     <!-- декоративные «обложки» по бокам (видны, когда панель свёрнута) -->
-    <div class="decor decor-l" aria-hidden="true"><span class="decor-net"></span><span class="decor-ports">USB-C · RJ45 · HDMI · UART · I2C · SPI · GPIO</span><span class="decor-nums"></span><span class="decor-text">NEURAL LINK · 24 TOOLS</span></div>
+    <div class="decor decor-l" aria-hidden="true"><span class="decor-net"></span><span class="decor-ports">USB-C · RJ45 · HDMI · UART · I2C · SPI · GPIO</span><span class="decor-nums"></span><span class="decor-text">35 TOOLS · LOCAL FIRST</span></div>
     <div class="decor decor-r" aria-hidden="true"><span class="decor-net"></span><span class="decor-ports">PCIe · NVMe · USB3 · JTAG · SWD · CAN</span><span class="decor-nums"></span><span class="decor-text">x402 · LOCAL FIRST</span></div>
 
     <!-- ===================== SIDEBAR ===================== -->
@@ -75,7 +76,7 @@
         <div class="logo"><img src="/assets/logo.png" alt="AI Agent" width="40" height="40"></div>
         <div>
           <h1>AI <span style="color:var(--neon-pink); text-shadow:0 0 12px var(--neon-pink)">AGENT</span></h1>
-          <div class="st">NEURAL LINK ACTIVE</div>
+          <div class="st">LOCAL AI AGENT</div>
         </div>
       </div>
 
@@ -991,7 +992,7 @@ function setLang(l){
   try { localStorage.setItem('ai_lang', LANG); } catch(e) {}
   applyI18n();
 }
-const loaderStatusTexts=['INITIALIZING NEURAL CORE...','LOADING TOOL ARSENAL...','CONNECTING MEMORY BANKS...','CALIBRATING ReAct ENGINE...','SYSTEM READY'];
+const loaderStatusTexts=['LOADING LOCAL AI AGENT...','LOADING TOOL ARSENAL...','CONNECTING MEMORY BANKS...','CALIBRATING ReAct ENGINE...','SYSTEM READY'];
 let lsIdx=0;
 const lsTimer=setInterval(()=>{lsIdx=(lsIdx+1)%loaderStatusTexts.length;document.getElementById('loaderStatus').textContent=loaderStatusTexts[lsIdx];},450);
 

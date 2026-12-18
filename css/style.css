@@ -1,5 +1,5 @@
 /* =========================================
-   AI AGENT — CYBERPUNK 2084 (NEON EDITION)
+   AI AGENT TERMINAL — terminal-style web UI for a local AI agent
    ========================================= */
 
 :root {
@@ -1075,7 +1075,6 @@ pre.code-live {
   .ts-node { width: 21px; height: 21px; font-size: 11px; top: 2px; }
   .ts-cmd { font-size: 11px; }
   .ts-summary { margin-left: 24px; }
-}
 }
 
 /* три точки «думает» */

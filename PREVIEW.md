@@ -12,7 +12,7 @@ Russian) and a battery of working tools. Bring your own provider key — OpenRou
 ASI1 or any OpenAI-compatible endpoint — or run fully local with Ollama, LM Studio, vLLM or
 llama.cpp. Chats, files, memory and keys stay in local Docker volumes.
 
-![AI Agent Terminal — interface](https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/assets/ui.png)
+![AI Agent Terminal — interface](https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/assets/ui-v2.png)
 
 ## Highlights
 

@@ -344,7 +344,7 @@ PUBLIC_PATHS = {
     "/assets/og-cover.jpg",
     "/assets/logo.png",
     "/manifest.webmanifest", "/assets/icon-192.png", "/assets/icon-512.png",
-    "/icon.svg", "/icon-192.png", "/icon-512.png",
+    "/icon.svg", "/icon-192.png",
     "/favicon-16x16.png", "/favicon-32x32.png", "/favicon-48x48.png",
     "/favicon-96x96.png", "/favicon-192x192.png",
     "/assets/apple-touch-icon.png",
@@ -1531,7 +1531,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(_load_memory())
         if _path.startswith(("/css/", "/assets/", "/generated/")) or _path in (
             "/favicon.ico", "/robots.txt", "/manifest.webmanifest",
-            "/icon.svg", "/icon-192.png", "/icon-512.png",
+            "/icon.svg", "/icon-192.png",
             "/favicon-16x16.png", "/favicon-32x32.png", "/favicon-48x48.png",
             "/favicon-96x96.png", "/favicon-192x192.png",
         ):

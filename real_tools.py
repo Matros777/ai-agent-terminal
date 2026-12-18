@@ -965,7 +965,7 @@ def tool_generate_image(args: dict) -> str:
             "⚠ Провайдер изображений недоступен или исчерпан лимит.\n"
             f"Причина: {reason}\n\n"
             "Показываю фирменную картинку агента (fallback):\n\n"
-            "![AI AGENT — NEURAL LINK ACTIVE](/assets/ai-agent-16x9.png)"
+            "![AI Agent Terminal](/assets/ai-agent-16x9.png)"
         )
     return "Не удалось сгенерировать. Попытки:\n" + "\n".join(errors)
 
