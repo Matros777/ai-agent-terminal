@@ -478,7 +478,7 @@ def tool_list_dir(args: dict) -> str:
 
 
 def tool_search_text(args: dict) -> str:
-    """Поиск текста в файлах каталога (рекурсивно)."""
+    """Поиск текста в файле или в файлах каталога (рекурсивно)."""
     pattern = args.get("pattern", "")
     root, perr = _guard_path(args.get("path", ".") or ".", BASE_DIR)
     if perr:
@@ -489,12 +489,16 @@ def tool_search_text(args: dict) -> str:
         rx = re.compile(pattern)
     except re.error as e:
         return f"ОШИБКА regex: {e}"
+    if not root.exists():
+        return f"ОШИБКА: путь не найден: {root}"
+    # path может быть как каталогом, так и отдельным файлом
+    candidates = [root] if root.is_file() else sorted(root.rglob("*"))
     hits = []
     try:
-        for p in sorted(root.rglob("*")):
-            if not p.is_file() or p.stat().st_size > 2_000_000:
-                continue
+        for p in candidates:
             try:
+                if not p.is_file() or p.stat().st_size > 2_000_000:
+                    continue
                 for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
                     if rx.search(line):
                         hits.append(f"{p}:{i}: {line.strip()[:160]}")
@@ -505,7 +509,7 @@ def tool_search_text(args: dict) -> str:
             if len(hits) >= 40:
                 break
     except FileNotFoundError:
-        return f"ОШИБКА: каталог не найден: {root}"
+        return f"ОШИБКА: путь не найден: {root}"
     return "\n".join(hits) if hits else "Ничего не найдено"
 
 
@@ -1787,7 +1791,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "search_text": {
         "fn": tool_search_text,
-        "description": "Найти текст/regex в файлах",
+        "description": "Найти текст/regex в файлах (path — папка или отдельный файл)",
         "args": '{"pattern": "...", "path": "."}',
     },
     "http_get": {
