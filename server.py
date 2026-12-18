@@ -350,6 +350,10 @@ PUBLIC_PATHS = {
     "/assets/apple-touch-icon.png",
     "/assets/icon-192-v4.png", "/assets/icon-512-v4.png",
     "/assets/icon-192-v5.png", "/assets/icon-512-v5.png",
+    "/assets/icon-192-v6.png", "/assets/icon-512-v6.png", "/assets/icon-512-v6-maskable.png",
+    "/assets/icon-192-v7.png", "/assets/icon-512-v7.png", "/assets/icon-512-v7-maskable.png",
+    "/assets/icon-192-v8.png", "/assets/icon-512-v8.png",
+    "/assets/icon-192-v10.png", "/assets/icon-512-v10.png", "/assets/icon-512-v10-maskable.png",
 }
 
 
@@ -918,6 +922,8 @@ class Handler(SimpleHTTPRequestHandler):
         if not auth.enabled():
             return True
         if path in PUBLIC_PATHS:
+            return True
+        if path.startswith("/assets/icon-") and path.endswith(".png"):
             return True
         if self._session():
             return True
