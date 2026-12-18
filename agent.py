@@ -234,6 +234,7 @@ def get_models_list() -> list:
 SYSTEM_PROMPT = """Ты — автономный ИИ-агент. Отвечай ТОЛЬКО одним JSON-объектом:
 {"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент
 {"final": "ответ"} — дать финальный ответ
+Аргументы инструмента ВСЕГДА передавай объектом в поле "args" (не строкой и не на верхнем уровне): {"tool": "calculate", "args": {"expression": "2+2*2"}}. Если инструменту нужны данные, args не может быть пустым.
 
 ЗАПРЕЩЕНО вставлять в final ссылки вида /generated/... или markdown-картинки, если в этом же ответе ты не вызывал инструмент, который их вернул. Каждый запрос «нарисуй / сгенерируй картинку / фото» требует НОВОГО вызова generate_image, а «svg / иконка / логотип» — нового вызова svg_create. НО если просят GIF / анимацию / видео / бесшовный луп — generate_image НЕ вызывай (он отдаёт только статичный PNG): сразу собирай анимацию программно по блоку «ЖИВЫЕ ВИЗУАЛИЗАЦИИ».
 
@@ -801,6 +802,44 @@ def _parse_json(raw: str) -> dict:
     raise json.JSONDecodeError("не удалось разобрать JSON", raw[:120], 0)
 
 
+def _normalize_decision(decision) -> dict:
+    """Привести аргументы вызова инструмента к виду {"args": {...}}.
+    Модели иногда кладут аргументы строкой, в arguments/parameters или на верхний уровень."""
+    if not isinstance(decision, dict):
+        return {}
+    d = dict(decision)
+    tool = d.get("tool")
+    if not isinstance(tool, str) or not tool:
+        return d
+    args = d.get("args")
+    if isinstance(args, str):
+        try:
+            args = json.loads(args, strict=False)
+        except Exception:
+            args = {}
+    if not isinstance(args, dict):
+        args = {}
+    if not args:
+        for k in ("arguments", "parameters", "params", "input"):
+            v = d.get(k)
+            if isinstance(v, str):
+                try:
+                    v = json.loads(v, strict=False)
+                except Exception:
+                    v = None
+            if isinstance(v, dict) and v:
+                args = v
+                break
+    if not args and tool not in ("final", "answer", "response"):
+        reserved = {"tool", "thought", "args", "final", "arguments", "parameters", "params", "input"}
+        extra = {k: v for k, v in d.items()
+                 if k not in reserved and v not in (None, "", [], {})}
+        if extra:
+            args = extra
+    d["args"] = args
+    return d
+
+
 def _llm_available() -> bool:
     """????????? ??????????? ?????????? ??????? ?????? (????????? ? ?????????? /models)."""
     cfg = _provider_config(get_model())
@@ -1014,7 +1053,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                 emit({"type": "final", "text": _fin})
             return {"steps": steps, "final": _fin}
         try:
-            decision = _parse_json(raw)
+            decision = _normalize_decision(_parse_json(raw))
         except json.JSONDecodeError:
             final = raw.strip()
             break
@@ -1146,7 +1185,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                     fallback_note = (f"_{_model_name(get_model())} был перегружен — "
                                      f"ответ получен от {_model_name(used_model)}._")
             try:
-                decision = _parse_json(raw)
+                decision = _normalize_decision(_parse_json(raw))
                 final = decision.get("final") or raw.strip()
             except Exception:
                 final = raw.strip()

@@ -691,9 +691,14 @@ def tool_datetime(args: dict) -> str:
 
 def tool_calculate(args: dict) -> str:
     """Безопасно вычислить арифметическое выражение."""
-    expr = args.get("expression", "").strip()
+    if isinstance(args, str):
+        args = {"expression": args}
+    elif not isinstance(args, dict):
+        args = {}
+    expr = args.get("expression") or args.get("expr") or args.get("formula") or args.get("value") or ""
+    expr = str(expr).strip()
     if not expr:
-        return "ОШИБКА: пустое выражение"
+        return 'ОШИБКА: пустое выражение — передай args: {"expression": "2+2*2"}'
     if not re.fullmatch(r"[\d\s\+\-\*/\.\(\)%]+", expr):
         return "ОШИБКА: допустимы только числа и + - * / . ( ) %"
     try:
