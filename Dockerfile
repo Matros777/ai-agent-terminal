@@ -20,7 +20,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && useradd -m -u 1001 -s /bin/sh sandbox \
     && usermod -aG sandbox app \
     && printf 'app ALL=(sandbox) NOPASSWD: ALL\n' > /etc/sudoers.d/agent-sandbox \
-    && chmod 440 /etc/sudoers.d/agent-sandbox
+    && chmod 440 /etc/sudoers.d/agent-sandbox \
+    && git config --system --add safe.directory '*' \
+    && git config --system user.name 'AI Agent Terminal' \
+    && git config --system user.email 'agent@localhost' \
+    && mkdir -p /home/sandbox/.ssh \
+    && chown sandbox:sandbox /home/sandbox/.ssh \
+    && chmod 700 /home/sandbox/.ssh
 
 WORKDIR /app
 COPY . .

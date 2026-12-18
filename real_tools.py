@@ -7,6 +7,7 @@ shell, файлы, поиск, HTTP, память. Никаких заглуше
 """
 
 import subprocess
+import shlex
 import time
 import shutil
 import json
@@ -258,6 +259,185 @@ def ensure_workspace_shared():
         print("[workspace] ensure_workspace_shared warning:", e, file=sys.stderr)
 
 
+GIT_SECRETS_DIR = WORKSPACE_DIR / ".secrets" / "git"
+GIT_IDENTITY_NAME = "AI Agent Terminal"
+GIT_IDENTITY_EMAIL = "agent@localhost"
+
+
+def _sandbox_pwd(sandbox_user: str):
+    try:
+        import pwd
+        return pwd.getpwnam(sandbox_user)
+    except Exception:
+        return None
+
+
+def _read_secret_bytes(path: Path, sandbox_user: str):
+    try:
+        return path.read_bytes()
+    except Exception:
+        pass
+    try:
+        r = subprocess.run(["sudo", "-n", "-H", "-u", sandbox_user, "cat", str(path)],
+                           capture_output=True, timeout=8)
+        if r.returncode == 0 and r.stdout:
+            return r.stdout
+    except Exception:
+        pass
+    return None
+
+
+def _sandbox_cat(sandbox_user: str, dest: str):
+    try:
+        r = subprocess.run(["sudo", "-n", "-H", "-u", sandbox_user, "cat", dest],
+                           capture_output=True, timeout=8)
+        return r.stdout if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def _sandbox_write_private(sandbox_user: str, data: bytes, sh_tail: str):
+    try:
+        r = subprocess.run(
+            ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", sh_tail],
+            input=data, capture_output=True, timeout=10,
+        )
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def _prepare_sandbox_git_creds(sandbox_user: str) -> dict:
+    """Скопировать SSH-ключ/credentials из workspace/.secrets/git в дом sandbox (chmod 600).
+    Возвращает {'ssh_key': path|'', 'credentials': path|''} (пути внутри sandbox)."""
+    out = {"ssh_key": "", "credentials": ""}
+    ent = _sandbox_pwd(sandbox_user)
+    if not ent:
+        return out
+    home = ent.pw_dir
+    try:
+        key_src = ""
+        for nm in ("id_ed25519", "id_ecdsa", "id_rsa", "id_dsa"):
+            p = GIT_SECRETS_DIR / nm
+            if p.exists():
+                key_src = str(p)
+                break
+        if key_src:
+            data = _read_secret_bytes(Path(key_src), sandbox_user)
+            if data:
+                dest = home + "/.ssh/agent_id"
+                cur = _sandbox_cat(sandbox_user, dest)
+                if cur == data:
+                    out["ssh_key"] = dest
+                else:
+                    sh = ('umask 077; mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" && '
+                          'touch "$HOME/.ssh/known_hosts" && chmod 600 "$HOME/.ssh/known_hosts" && '
+                          'cat > "$HOME/.ssh/agent_id" && chmod 600 "$HOME/.ssh/agent_id"')
+                    if _sandbox_write_private(sandbox_user, data, sh):
+                        out["ssh_key"] = dest
+        cred_src = ""
+        for nm in ("credentials", ".git-credentials"):
+            p = GIT_SECRETS_DIR / nm
+            if p.exists():
+                cred_src = str(p)
+                break
+        if cred_src:
+            data = _read_secret_bytes(Path(cred_src), sandbox_user)
+            if data:
+                dest = home + "/.git-credentials"
+                cur = _sandbox_cat(sandbox_user, dest)
+                if cur == data:
+                    out["credentials"] = dest
+                else:
+                    sh = 'umask 077; cat > "$HOME/.git-credentials" && chmod 600 "$HOME/.git-credentials"'
+                    if _sandbox_write_private(sandbox_user, data, sh):
+                        out["credentials"] = dest
+    except Exception:
+        pass
+    return out
+
+
+def _sandbox_git_env_prefix(sandbox_user: str) -> str:
+    """Экспорт для shell (sandbox): safe.directory, GIT_TERMINAL_PROMPT=0,
+    SSH-ключ / HTTPS credentials из workspace/.secrets/git."""
+    entries = [("safe.directory", "*")]
+    try:
+        creds = _prepare_sandbox_git_creds(sandbox_user)
+    except Exception:
+        creds = {}
+    if creds.get("credentials"):
+        entries.append(("credential.helper", "store --file=" + creds["credentials"]))
+    exports = ["export GIT_TERMINAL_PROMPT=0",
+               "export GIT_CONFIG_COUNT=%d" % len(entries)]
+    for i, (k, v) in enumerate(entries):
+        exports.append("export GIT_CONFIG_KEY_%d=%s" % (i, shlex.quote(k)))
+        exports.append("export GIT_CONFIG_VALUE_%d=%s" % (i, shlex.quote(v)))
+    if creds.get("ssh_key"):
+        kh = os.path.join(os.path.dirname(creds["ssh_key"]), "known_hosts")
+        cmd = ("ssh -i %s -o IdentitiesOnly=yes -o UserKnownHostsFile=%s -o StrictHostKeyChecking=accept-new"
+               % (creds["ssh_key"], kh))
+        exports.append("export GIT_SSH_COMMAND=" + shlex.quote(cmd))
+    return "; ".join(exports) + "; "
+
+
+def ensure_git_defaults():
+    """Идемпотентно настроить git для пользователя сервера и sandbox:
+    safe.directory=*, автор коммитов по умолчанию, ~/.ssh/known_hosts у sandbox."""
+    try:
+        if os.name != "posix" or not hasattr(os, "geteuid"):
+            return
+        try:
+            import pwd as _pwd
+            env = os.environ.copy()
+            env["HOME"] = _pwd.getpwuid(os.geteuid()).pw_dir
+        except Exception:
+            env = os.environ.copy()
+
+        def _g(args):
+            try:
+                return subprocess.run(["git", *args], capture_output=True, text=True,
+                                      timeout=10, env=env).stdout or ""
+            except Exception:
+                return ""
+
+        if "*" not in _g(["config", "--global", "--get-all", "safe.directory"]).splitlines():
+            _g(["config", "--global", "--add", "safe.directory", "*"])
+        if not _g(["config", "--global", "--get", "user.name"]).strip():
+            _g(["config", "--global", "user.name", GIT_IDENTITY_NAME])
+        if not _g(["config", "--global", "--get", "user.email"]).strip():
+            _g(["config", "--global", "user.email", GIT_IDENTITY_EMAIL])
+
+        try:
+            sb, _why = _sandbox_check()
+        except Exception:
+            sb = ""
+        if not sb:
+            return
+
+        def _sb(sh_code):
+            try:
+                r = subprocess.run(["sudo", "-n", "-H", "-u", sb, "sh", "-c", sh_code],
+                                   capture_output=True, text=True, timeout=15, env=env)
+                return (r.stdout or "") if r.returncode == 0 else ""
+            except Exception:
+                return ""
+
+        _sb('mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" && '
+            'touch "$HOME/.ssh/known_hosts" && chmod 600 "$HOME/.ssh/known_hosts"')
+        if "*" not in _sb("git config --global --get-all safe.directory 2>/dev/null").splitlines():
+            _sb("git config --global --add safe.directory '*'")
+        if not _sb("git config --global --get user.name 2>/dev/null").strip():
+            _sb("git config --global user.name " + shlex.quote(GIT_IDENTITY_NAME))
+        if not _sb("git config --global --get user.email 2>/dev/null").strip():
+            _sb("git config --global user.email " + shlex.quote(GIT_IDENTITY_EMAIL))
+        try:
+            _prepare_sandbox_git_creds(sb)
+        except Exception:
+            pass
+    except Exception as e:
+        print("[git] ensure_git_defaults warning:", e, file=sys.stderr)
+
+
 def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: bool = False):
     """Записать файл от имени sandbox-пользователя. → (ok, error)."""
     um = "0o000" if _WORKSPACE_SHARE_MODE == "world" else "0o002"
@@ -403,13 +583,18 @@ def tool_shell(args: dict) -> str:
                 "LANG": "C.UTF-8",
                 "TERM": "xterm",
             }
+            try:
+                _git_pref = _sandbox_git_env_prefix(sandbox_user)
+            except Exception:
+                _git_pref = "export GIT_TERMINAL_PROMPT=0; "
             r = subprocess.run(
-                ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c", "umask " + _workspace_umask() + "; " + cmd],
+                ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c",
+                 "umask " + _workspace_umask() + "; " + _git_pref + cmd],
                 capture_output=True, text=True, timeout=timeout,
                 cwd=str(WORKSPACE_DIR), env=_safe_env,
             )
         else:
-            _cmd = (("umask " + _workspace_umask() + "; ") + cmd) if os.name == "posix" else cmd
+            _cmd = (("umask " + _workspace_umask() + "; export GIT_TERMINAL_PROMPT=0; ") + cmd) if os.name == "posix" else cmd
             r = subprocess.run(
                 _cmd, shell=True, capture_output=True, text=True, timeout=timeout,
                 cwd=str(WORKSPACE_DIR),
@@ -1718,13 +1903,45 @@ def tool_remove_mcp(args: dict) -> str:
         return f"ОШИБКА remove_mcp: {e}"
 
 
+def _git_repos_in_workspace() -> list:
+    """Найти git-репозитории внутри workspace (для подсказки, если path не репо)."""
+    out = []
+    try:
+        base = WORKSPACE_DIR.resolve()
+        for root, dirs, files in os.walk(base):
+            rp = Path(root)
+            rel = rp.relative_to(base).as_posix()
+            depth = 0 if rel == "." else len(Path(rel).parts)
+            if depth > 3:
+                dirs[:] = []
+                continue
+            if ".git" in dirs or ".git" in files:
+                if rel != ".":
+                    out.append(rel)
+                dirs[:] = []
+                continue
+            dirs[:] = [d for d in dirs if d not in ("node_modules", "__pycache__", ".secrets", "uploads", "media")]
+            if len(out) >= 10:
+                break
+    except Exception:
+        pass
+    return out
+
+
 def _git(args_list, cwd=None):
     try:
-        res = subprocess.run(["git", *args_list], cwd=str(cwd or WORKSPACE_DIR),
+        res = subprocess.run(["git", "-c", "safe.directory=*", *args_list],
+                             cwd=str(cwd or WORKSPACE_DIR),
                              capture_output=True, text=True, timeout=60)
         out = (res.stdout or "").strip()
         err = (res.stderr or "").strip()
-        return out + (("\n" + err) if err else "") + f"\n[код {res.returncode}]"
+        text = out + (("\n" + err) if err else "") + f"\n[код {res.returncode}]"
+        if "not a git repository" in text.lower():
+            repos = _git_repos_in_workspace()
+            if repos:
+                text += ("\nПодсказка: workspace не является git-репозиторием; найденные репозитории: "
+                         + ", ".join(repos) + f' — передай path (например, path="{repos[0]}").')
+        return text
     except FileNotFoundError:
         return "ОШИБКА: git не установлен в этом окружении"
     except Exception as e:
@@ -1752,6 +1969,34 @@ def tool_git_diff(args: dict) -> str:
     return _git(a, repo)
 
 
+def _ensure_workspace_secret_exclude(repo: Path):
+    """Если репозиторий — корень workspace, не даём git add -A закоммитить .secrets/."""
+    try:
+        r = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
+                           capture_output=True, text=True, timeout=10)
+        if r.returncode != 0:
+            return
+        top = Path(r.stdout.strip()).resolve()
+        if top != WORKSPACE_DIR.resolve():
+            return
+        gd = top / ".git"
+        if not gd.is_dir():
+            return
+        ex = gd / "info" / "exclude"
+        ex.parent.mkdir(parents=True, exist_ok=True)
+        txt = ex.read_text(encoding="utf-8") if ex.exists() else ""
+        lines = [x.strip() for x in txt.splitlines()]
+        add = [".secrets/", ".secrets", ".git-credentials"]
+        new = [x for x in add if x not in lines]
+        if new:
+            with open(ex, "a", encoding="utf-8", newline="\n") as f:
+                if txt and not txt.endswith("\n"):
+                    f.write("\n")
+                f.write("\n".join(new) + "\n")
+    except Exception:
+        pass
+
+
 def tool_git_commit(args: dict) -> str:
     """Закоммитить изменения в репозитории (push не делает)."""
     msg = (args.get("message") or "").strip()
@@ -1760,6 +2005,10 @@ def tool_git_commit(args: dict) -> str:
     repo, perr = _guard_path((args.get("path") or ".").strip(), WORKSPACE_DIR)
     if perr:
         return perr
+    try:
+        _ensure_workspace_secret_exclude(repo)
+    except Exception:
+        pass
     ident = []
     em = _git(["config", "user.email"], repo)
     if "[код 0]" not in em or not em.split("\n")[0].strip():

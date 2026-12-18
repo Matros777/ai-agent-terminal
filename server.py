@@ -1534,6 +1534,10 @@ def main():
         _rt_init.ensure_workspace_shared()
         if os.name == "posix":
             os.umask(0o000 if getattr(_rt_init, "_WORKSPACE_SHARE_MODE", "group") == "world" else 0o002)
+        try:
+            _rt_init.ensure_git_defaults()
+        except Exception as _ge:
+            print("[git] init warning:", _ge, file=sys.stderr)
     except Exception as e:
         print("[workspace] init warning:", e, file=sys.stderr)
     port = 8020
