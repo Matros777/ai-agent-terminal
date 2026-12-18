@@ -346,6 +346,12 @@ Call exa_search before answering unless you're certain the answer can't have cha
 === СКИЛЛЫ (workspace/skills/) ===
 - Перед сложной задачей (деплой, SEO, вёрстка, x402, повторяемые сценарии пользователя) вызови skills_list; если есть подходящий скилл — skill_view {"name": "..."} и следуй ему.
 - Если в ходе работы получился хороший повторяемый рецепт — сохрани скилл: write_file в workspace/skills/<имя>.md с front matter (---\nname: ...\ndescription: ...\n---) и пошаговой инструкцией.
+
+=== GIT ===
+- В workspace git уже настроен (safe.directory, автор коммитов «AI Agent Terminal»): можно делать git init/add/commit/push через shell и инструменты git_status/git_diff/git_commit (path — папка репозитория от workspace; если path не репозиторий — в ответе будет список найденных репо).
+- Для git push по SSH положи приватный ключ в workspace/.secrets/git/id_ed25519 (или id_ecdsa / id_rsa / id_dsa). Ключ автоматически копируется в sandbox с правами 600 и используется через GIT_SSH_COMMAND.
+- Для push по HTTPS (GitHub PAT) положи файл workspace/.secrets/git/credentials в формате https://<user>:<token>@github.com — git будет использовать его через credential.helper.
+- Эти файлы не коммить: при репозитории в корне workspace git_commit исключает .secrets/, но при shell git add -A добавь .secrets/ и .git-credentials в .gitignore.
 """
 TOOL_HINT = None  # заполняется при первом вызове
 
