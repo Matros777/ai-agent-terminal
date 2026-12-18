@@ -2916,3 +2916,7 @@ body.topbar-hidden .topbar { height: 0 !important; padding-top: 0 !important; pa
 .topbar-restore:hover, .topbar-restore:active { background: #111a22; width: 30px; }
 body.topbar-hidden .topbar-restore { display: inline-flex; }
 body.topbar-hidden .chat { padding-top: 20px; }
+
+/* MCP card: saved but server failed to start */
+.mcp-card.accepted.warn { border-color: rgba(255, 179, 138, 0.45); }
+.mcp-card.accepted.warn .mcp-card-status { color: #ffb38a; }

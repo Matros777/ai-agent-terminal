@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261217z54">
+<link rel="stylesheet" href="css/style.css?v=20261218z55">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -478,6 +478,17 @@ const I18N = {
     "mcp.removeCardTools": "Tools: {n}",
     "mcp.cardDelete": "Delete",
     "mcp.cardRemoved": "Server removed",
+    "mcp.cardConnectedWarn": "Saved, but failed to start: {err}",
+    "mcp.err.proposal_not_found": "Confirmation request not found or expired.",
+    "mcp.err.proposal_processed": "The request has already been processed.",
+    "mcp.err.delete_failed": "Could not delete the server.",
+    "mcp.err.save_failed": "Could not save the server.",
+    "mcp.err.server_not_found": "Server not found.",
+    "mcp.err.need_id": "Server id is missing.",
+    "mcp.err.need_name": "Name is required.",
+    "mcp.err.need_command": "Command is required for stdio.",
+    "mcp.err.need_url": "URL http(s):// is required for HTTP.",
+    "mcp.err.need_id_tool": "Server id and tool are required.",
     "mcp.autoTitle": "Model installs MCP",
     "mcp.autoOff": "With confirmation in chat (default)",
     "mcp.autoOn": "Without confirmation (model installs itself)",
@@ -798,6 +809,17 @@ const I18N = {
     "mcp.removeCardTools": "Инструментов: {n}",
     "mcp.cardDelete": "Удалить",
     "mcp.cardRemoved": "Сервер удалён",
+    "mcp.cardConnectedWarn": "Сохранён, но не запустился: {err}",
+    "mcp.err.proposal_not_found": "Заявка не найдена или устарела.",
+    "mcp.err.proposal_processed": "Заявка уже обработана.",
+    "mcp.err.delete_failed": "Не удалось удалить сервер.",
+    "mcp.err.save_failed": "Не удалось сохранить сервер.",
+    "mcp.err.server_not_found": "Сервер не найден.",
+    "mcp.err.need_id": "Не указан id сервера.",
+    "mcp.err.need_name": "Нужно название.",
+    "mcp.err.need_command": "Для stdio нужна команда.",
+    "mcp.err.need_url": "Для HTTP нужен URL http(s)://.",
+    "mcp.err.need_id_tool": "Нужны id и инструмент.",
     "mcp.autoTitle": "Установка MCP моделью",
     "mcp.autoOff": "С подтверждением в чате (по умолчанию)",
     "mcp.autoOn": "Без подтверждения (модель ставит сама)",
@@ -4158,6 +4180,15 @@ function addMcpProposalCard(p, container){
   if(container) container.appendChild(el); else chat.appendChild(el);
   try{ chat.scrollTop = chat.scrollHeight; }catch(e){}
 }
+function mcpErrText(d){
+  const code = (d && d.error_code) || '';
+  if(code){
+    const k = 'mcp.err.' + code;
+    const s = t(k);
+    if(s !== k) return s;
+  }
+  return (d && d.error) || 'error';
+}
 async function mcpConfirm(pid, accept, btn){
   const card = document.querySelector('.mcp-card[data-pid="' + pid + '"]');
   if(!card) return;
@@ -4169,13 +4200,16 @@ async function mcpConfirm(pid, accept, btn){
   try{
     const r = await fetch('/api/mcp/confirm', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: pid, accept: !!accept})});
     const d = await r.json();
-    if(!d.ok){ if(status) status.textContent = d.error || 'error'; btns.forEach(function(b){ b.disabled = false; }); return; }
+    if(!d.ok){ if(status) status.textContent = mcpErrText(d); btns.forEach(function(b){ b.disabled = false; }); return; }
     const actions = card.querySelector('.mcp-card-actions');
     if(actions) actions.style.display = 'none';
     if(accept){
       card.classList.add('accepted');
       if(act === 'remove'){
         if(status) status.textContent = t('mcp.cardRemoved') + ': ' + (d.name || '');
+      } else if(d.warning){
+        card.classList.add('warn');
+        if(status) status.textContent = t('mcp.cardConnectedWarn', {err: d.warning});
       } else {
         const names = (d.tools || []).map(function(x){ return x.name; });
         if(status) status.textContent = t('mcp.cardConnected', {n: names.length}) + (names.length ? ': ' + names.join(', ') : '');
@@ -4299,7 +4333,7 @@ async function mcpSave(){
   try{
     const r = await fetch('/api/mcp/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(d)});
     const res = await r.json();
-    if(!res.ok){ setStatus(res.error || 'error', 'err'); return; }
+    if(!res.ok){ setStatus(mcpErrText(res), 'err'); return; }
     await renderMcp();
     setStatus(t('mcp.saved'), 'ok');
   }catch(e){ setStatus('' + e, 'err'); }
@@ -4318,7 +4352,7 @@ async function mcpTestDraft(){
       setStatus(t('mcp.toolsFound', {n: tools.length}), 'ok');
     }else{
       if(out) out.innerHTML = '';
-      setStatus(t('mcp.testFail') + ' ' + (res.error || ''), 'err');
+      setStatus(t('mcp.testFail') + ' ' + mcpErrText(res), 'err');
     }
   }catch(e){ setStatus(t('mcp.testFail') + ' ' + e, 'err'); }
 }
@@ -4335,7 +4369,7 @@ async function mcpTestExisting(id){
       const out = document.getElementById('mcTestOut');
       if(out) out.innerHTML = '<div class="set-hint">' + escapeHtml((s.name || s.id) + ': ' + t('mcp.toolsFound', {n: tools.length})) + '</div>' + mcpToolsHtml(tools);
       setStatus(t('mcp.toolsFound', {n: tools.length}), 'ok');
-    } else setStatus(t('mcp.testFail') + ' ' + (res.error || ''), 'err');
+    } else setStatus(t('mcp.testFail') + ' ' + mcpErrText(res), 'err');
   }catch(e){ setStatus(t('mcp.testFail') + ' ' + e, 'err'); }
 }
 async function mcpToggle(id, enabled){

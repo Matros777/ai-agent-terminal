@@ -143,11 +143,11 @@ def save_server(data: dict) -> dict:
     args = _arg_list(data.get("args"))
     url = (data.get("url") or "").strip()
     if not name:
-        return {"ok": False, "error": "нужно название"}
+        return {"ok": False, "error": "нужно название", "error_code": "need_name"}
     if transport == "stdio" and not command:
-        return {"ok": False, "error": "для stdio нужна команда"}
+        return {"ok": False, "error": "для stdio нужна команда", "error_code": "need_command"}
     if transport == "http" and not url.startswith(("http://", "https://")):
-        return {"ok": False, "error": "для HTTP нужен URL http(s)://"}
+        return {"ok": False, "error": "для HTTP нужен URL http(s)://", "error_code": "need_url"}
     obj = _load_raw()
     servers = obj.setdefault("servers", [])
     existing = next((s for s in servers if s.get("id") == sid), None)
@@ -181,12 +181,12 @@ def save_server(data: dict) -> dict:
 def delete_server(sid: str) -> dict:
     sid = (sid or "").strip()
     if not sid:
-        return {"ok": False, "error": "нет id"}
+        return {"ok": False, "error": "нет id", "error_code": "need_id"}
     obj = _load_raw()
     before = len(obj.get("servers", []))
     obj["servers"] = [s for s in obj.get("servers", []) if s.get("id") != sid]
     if len(obj["servers"]) == before:
-        return {"ok": False, "error": "сервер не найден"}
+        return {"ok": False, "error": "сервер не найден", "error_code": "server_not_found"}
     _save_raw(obj)
     _drop_session(sid)
     refresh_registry()
@@ -203,7 +203,7 @@ def toggle_server(sid: str, enabled: bool) -> dict:
             found = True
             break
     if not found:
-        return {"ok": False, "error": "сервер не найден"}
+        return {"ok": False, "error": "сервер не найден", "error_code": "server_not_found"}
     _save_raw(obj)
     if not enabled:
         _drop_session(sid)
@@ -689,7 +689,7 @@ def toggle_tool(sid: str, tool_name: str, enabled: bool) -> dict:
     sid = (sid or "").strip()
     tool_name = (tool_name or "").strip()
     if not sid or not tool_name:
-        return {"ok": False, "error": "нужны id и tool"}
+        return {"ok": False, "error": "нужны id и tool", "error_code": "need_id_tool"}
     obj = _load_raw()
     found = None
     for s in obj.get("servers", []):
@@ -697,7 +697,7 @@ def toggle_tool(sid: str, tool_name: str, enabled: bool) -> dict:
             found = s
             break
     if not found:
-        return {"ok": False, "error": "сервер не найден"}
+        return {"ok": False, "error": "сервер не найден", "error_code": "server_not_found"}
     dis = set(found.get("disabled_tools") or [])
     if enabled:
         dis.discard(tool_name)
@@ -716,6 +716,19 @@ def toggle_tool(sid: str, tool_name: str, enabled: bool) -> dict:
 _pending = {}
 _pending_lock = threading.Lock()
 PENDING_TTL = 3600
+
+
+def _clean_reason(value, limit: int = 600) -> str:
+    """Однострочный reason для карточки: без обрыва посреди слова (многоточие в конце)."""
+    s = re.sub(r"\s+", " ", str(value or "")).strip()
+    if len(s) <= limit:
+        return s
+    cut = s[:limit]
+    sp = cut.rfind(" ")
+    if sp >= max(40, limit // 2):
+        cut = cut[:sp]
+    cut = cut.rstrip(" ,.;:—-–()[]{}\"'«»")
+    return cut + "…"
 
 
 def _prune_pending():
@@ -784,7 +797,7 @@ def propose_remove_mcp(args: dict) -> dict:
         "name": srv.get("name") or sid,
         "tool_count": len(tools),
         "config": {"name": srv.get("name") or sid, "transport": srv.get("transport") or "stdio", "id": sid},
-        "reason": str(data.get("reason") or "")[:300],
+        "reason": _clean_reason(data.get("reason")),
         "created": time.time(),
         "status": "pending",
         "announced": False,
@@ -843,7 +856,7 @@ def propose_mcp(args: dict) -> dict:
                 "proposal": None, "installed": True, "id": cfg["id"]}
     _prune_pending()
     pid = uuid.uuid4().hex[:10]
-    p = {"id": pid, "action": "install", "config": cfg, "reason": str(data.get("reason") or "")[:300],
+    p = {"id": pid, "action": "install", "config": cfg, "reason": _clean_reason(data.get("reason")),
          "update": bool(existing), "created": time.time(), "status": "pending", "announced": False}
     with _pending_lock:
         _pending[pid] = p
@@ -868,9 +881,9 @@ def confirm_proposal(pid: str, accept: bool) -> dict:
     with _pending_lock:
         p = _pending.get(pid)
         if not p:
-            return {"ok": False, "error": "заявка не найдена или устарела"}
+            return {"ok": False, "error": "заявка не найдена или устарела", "error_code": "proposal_not_found"}
         if p.get("status") != "pending":
-            return {"ok": False, "error": "заявка уже обработана"}
+            return {"ok": False, "error": "заявка уже обработана", "error_code": "proposal_processed"}
         p["status"] = "accepted" if accept else "rejected"
     if not accept:
         return {"ok": True, "accepted": False, "action": p.get("action") or "install", "name": p["config"].get("name")}
@@ -878,15 +891,20 @@ def confirm_proposal(pid: str, accept: bool) -> dict:
         sid = p.get("server_id") or p["config"].get("id") or ""
         res = delete_server(sid)
         if not res.get("ok"):
-            return {"ok": False, "error": res.get("error") or "ошибка удаления"}
+            return {"ok": False, "error": res.get("error") or "ошибка удаления", "error_code": res.get("error_code") or "delete_failed"}
         return {"ok": True, "accepted": True, "action": "remove", "id": sid, "name": p.get("name") or sid, "tools": []}
     res = save_server(p["config"])
     if not res.get("ok"):
-        return {"ok": False, "error": res.get("error") or "ошибка сохранения"}
+        return {"ok": False, "error": res.get("error") or "ошибка сохранения", "error_code": res.get("error_code") or "save_failed"}
+    sid = res.get("id")
     reg = get_registry()
     tools = [{"name": t.get("name"), "description": t.get("description") or ""}
-             for t in (reg.get("tools") or []) if t.get("server") == res.get("id")]
-    return {"ok": True, "accepted": True, "action": "install", "id": res.get("id"), "name": p["config"].get("name"), "tools": tools}
+             for t in (reg.get("tools") or []) if t.get("server") == sid]
+    info = (reg.get("servers") or {}).get(sid) or {}
+    out = {"ok": True, "accepted": True, "action": "install", "id": sid, "name": p["config"].get("name"), "tools": tools}
+    if info.get("ok") is False:
+        out["warning"] = str(info.get("error") or "failed to start MCP server")[:400]
+    return out
 
 
 def _playwright_args() -> list:
@@ -966,9 +984,9 @@ def test_server(data: dict) -> dict:
     command = (merged.get("command") or "").strip()
     url = (merged.get("url") or "").strip()
     if merged["transport"] == "stdio" and not command:
-        return {"ok": False, "error": "для stdio нужна команда"}
+        return {"ok": False, "error": "для stdio нужна команда", "error_code": "need_command"}
     if merged["transport"] == "http" and not url.startswith(("http://", "https://")):
-        return {"ok": False, "error": "для HTTP нужен URL http(s)://"}
+        return {"ok": False, "error": "для HTTP нужен URL http(s)://", "error_code": "need_url"}
     sess = None
     try:
         if merged["transport"] == "http":
