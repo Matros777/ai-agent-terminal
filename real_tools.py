@@ -335,6 +335,12 @@ def _prepare_sandbox_git_creds(sandbox_user: str) -> dict:
                           'cat > "$HOME/.ssh/agent_id" && chmod 600 "$HOME/.ssh/agent_id"')
                     if _sandbox_write_private(sandbox_user, data, sh):
                         out["ssh_key"] = dest
+        else:
+            try:
+                subprocess.run(["sudo", "-n", "-H", "-u", sandbox_user, "rm", "-f", home + "/.ssh/agent_id"],
+                               capture_output=True, timeout=8)
+            except Exception:
+                pass
         cred_src = ""
         for nm in ("credentials", ".git-credentials"):
             p = GIT_SECRETS_DIR / nm
@@ -352,6 +358,12 @@ def _prepare_sandbox_git_creds(sandbox_user: str) -> dict:
                     sh = 'umask 077; cat > "$HOME/.git-credentials" && chmod 600 "$HOME/.git-credentials"'
                     if _sandbox_write_private(sandbox_user, data, sh):
                         out["credentials"] = dest
+        else:
+            try:
+                subprocess.run(["sudo", "-n", "-H", "-u", sandbox_user, "rm", "-f", home + "/.git-credentials"],
+                               capture_output=True, timeout=8)
+            except Exception:
+                pass
     except Exception:
         pass
     return out
@@ -436,6 +448,91 @@ def ensure_git_defaults():
             pass
     except Exception as e:
         print("[git] ensure_git_defaults warning:", e, file=sys.stderr)
+
+
+def git_key_status() -> dict:
+    """Статус ключей git в workspace/.secrets/git (без выдачи секретов)."""
+    name = ""
+    try:
+        for nm in ("id_ed25519", "id_ecdsa", "id_rsa", "id_dsa"):
+            if (GIT_SECRETS_DIR / nm).exists():
+                name = nm
+                break
+    except Exception:
+        pass
+    has_creds = False
+    try:
+        has_creds = any((GIT_SECRETS_DIR / nm).exists() for nm in ("credentials", ".git-credentials"))
+    except Exception:
+        pass
+    return {"ok": True, "installed": bool(name), "name": name,
+            "has_credentials": bool(has_creds), "dir": "workspace/.secrets/git"}
+
+
+def save_git_key(key_text: str) -> dict:
+    """Сохранить приватный SSH-ключ GitHub в workspace/.secrets/git/id_ed25519 (600)."""
+    try:
+        key = str(key_text or "").lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").strip()
+        if not key:
+            return {"ok": False, "error": "нужен приватный ключ", "error_code": "no_key"}
+        if len(key) > 32768:
+            return {"ok": False, "error": "ключ слишком большой", "error_code": "bad_key"}
+        if ("-----BEGIN" not in key or "PRIVATE KEY-----" not in key or "-----END" not in key
+                or ("-----END" in key and key.find("-----BEGIN") > key.find("-----END"))):
+            return {"ok": False, "error": "это не похоже на приватный SSH-ключ", "error_code": "bad_key"}
+        if re.search(r"[^\x09\x0a\x20-\x7e]", key):
+            return {"ok": False, "error": "ключ содержит недопустимые символы", "error_code": "bad_key"}
+        key = key + "\n"
+        GIT_SECRETS_DIR.mkdir(parents=True, exist_ok=True)
+        dst = GIT_SECRETS_DIR / "id_ed25519"
+        tmp = GIT_SECRETS_DIR / (".id_ed25519.tmp." + str(os.getpid()))
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(key)
+        try:
+            os.chmod(str(tmp), 0o600)
+        except Exception:
+            pass
+        os.replace(str(tmp), str(dst))
+        for nm in ("id_ecdsa", "id_rsa", "id_dsa"):
+            try:
+                p = GIT_SECRETS_DIR / nm
+                if p.exists():
+                    p.unlink()
+            except Exception:
+                pass
+        try:
+            sb, _why = _sandbox_check()
+            if sb:
+                _prepare_sandbox_git_creds(sb)
+        except Exception:
+            pass
+        return {"ok": True, "installed": True, "name": "id_ed25519"}
+    except Exception as e:
+        return {"ok": False, "error": str(e), "error_code": "write_failed"}
+
+
+def delete_git_key() -> dict:
+    """Удалить сохранённый SSH-ключ и его копию в sandbox."""
+    try:
+        removed = []
+        for nm in ("id_ed25519", "id_ecdsa", "id_rsa", "id_dsa"):
+            try:
+                p = GIT_SECRETS_DIR / nm
+                if p.exists():
+                    p.unlink()
+                    removed.append(nm)
+            except Exception:
+                pass
+        try:
+            sb, _why = _sandbox_check()
+            if sb:
+                _prepare_sandbox_git_creds(sb)
+        except Exception:
+            pass
+        return {"ok": True, "removed": removed}
+    except Exception as e:
+        return {"ok": False, "error": str(e), "error_code": "write_failed"}
 
 
 def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: bool = False):

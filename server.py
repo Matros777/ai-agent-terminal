@@ -1059,6 +1059,12 @@ class Handler(SimpleHTTPRequestHandler):
             data = self._body()
             res = mcp_client.test_server(data)
             return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/git/key":
+            data = self._body()
+            import real_tools as _rt_git
+            if data.get("delete"):
+                return self._json(_rt_git.delete_git_key())
+            return self._json(_rt_git.save_git_key(data.get("key") or ""))
 
         if self.path == "/api/server/restart":
             self._json({"ok": True, "message": "restarting"})
@@ -1428,6 +1434,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"presets": mcp_client.presets()})
         if _path == "/api/mcp/tools":
             return self._json(mcp_client.get_registry())
+        if _path == "/api/git":
+            import real_tools as _rt_git
+            return self._json(_rt_git.git_key_status())
 
         if _path == "/api/term/info":
             return self._json({"ok": True, "user": _term_current_user(), "host": _term_host()})

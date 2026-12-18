@@ -349,7 +349,7 @@ Call exa_search before answering unless you're certain the answer can't have cha
 
 === GIT ===
 - В workspace git уже настроен (safe.directory, автор коммитов «AI Agent Terminal»): можно делать git init/add/commit/push через shell и инструменты git_status/git_diff/git_commit (path — папка репозитория от workspace; если path не репозиторий — в ответе будет список найденных репо).
-- Для git push по SSH положи приватный ключ в workspace/.secrets/git/id_ed25519 (или id_ecdsa / id_rsa / id_dsa). Ключ автоматически копируется в sandbox с правами 600 и используется через GIT_SSH_COMMAND.
+- Для git push по SSH пользователь может добавить приватный ключ в Настройках → Git (поле «GitHub SSH private key») — он сохраняется в workspace/.secrets/git/id_ed25519 (также поддерживаются id_ecdsa / id_rsa / id_dsa). Ключ автоматически копируется в sandbox с правами 600 и используется через GIT_SSH_COMMAND.
 - Для push по HTTPS (GitHub PAT) положи файл workspace/.secrets/git/credentials в формате https://<user>:<token>@github.com — git будет использовать его через credential.helper.
 - Эти файлы не коммить: при репозитории в корне workspace git_commit исключает .secrets/, но при shell git add -A добавь .secrets/ и .git-credentials в .gitignore.
 """
