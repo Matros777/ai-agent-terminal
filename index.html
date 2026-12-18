@@ -347,6 +347,20 @@ const I18N = {
     "confirm.purgeOk": "Purge",
     "common.cancel": "Cancel",
     "common.ok": "Confirm",
+    "common.delete": "Delete",
+    "common.kb": "KB",
+    "common.error": "Error: ",
+    "doc.title": "AI Agent Terminal — Self-Hosted AI Agent in One Docker Container",
+    "tools.moreChars": "… +{n} chars",
+    "memory.deleteFail": "Could not delete: ",
+    "memory.deleteUnknown": "unknown error",
+    "chats.empty": "No chats yet",
+    "chats.newTitle": "New chat",
+    "chats.deleteTitle": "Delete chat",
+    "chats.delete": "Delete",
+    "chats.error": "Error: ",
+    "chats.searchFallback": "chat",
+    "chats.nothingFound": "Nothing found",
     "confirm.delImage": "Delete \"{name}\"?",
     "confirm.delChat": "Delete this chat and all its history?",
     "confirm.delMsg": "Delete this message?",
@@ -522,7 +536,7 @@ const I18N = {
     "guide.s18t": "18. Mini terminal in the Files panel — run scripts and servers live",
     "guide.s18b": "The bottom of the <b>📁 Files</b> panel has a mini terminal window: a green prompt like <code>sandbox@open-terminal:~/x402-site$</code> and a single scrollable screen where both command output and the prompt live together (▾ in the TERMINAL header collapses it and gives the file list more room). It is a real shell: commands run inside the container as the unprivileged <b>sandbox</b> user with the working folder inside <b>workspace</b> (with Shell isolation ON); <code>cd folder</code>, <code>cd ..</code>, <code>cd folder &amp;&amp; command</code>, pipes (|), redirects (&gt;), &amp;&amp; and ↑ / ↓ history all work, Enter runs. Output is streamed live (SSE): for example <code>python3 -m http.server 8099 --bind 127.0.0.1</code> shows the server start line and request logs immediately; long commands display <b>… running…</b> and a red <b>■</b> button — press it to stop (kills the process and its children, <code>^C</code> + <code>[stopped]</code>, prompt returns with the current folder). Timeout is 30 minutes. Limitations: no TTY/stdin, so vim, nano, less, htop, password prompts and interactive input() do not work; there is no Ctrl+C (use ■) and no Tab completion; apt-get is unavailable (sandbox has no root), but <b>pip3 install --user</b>, a venv in workspace and local <b>npm install</b>/<b>npx</b> work — Python 3.12, Node 22, git, curl, jq, ffmpeg, ImageMagick, rsvg-convert, chromium and sqlite3 are preinstalled. With Approvals ON, dangerous commands (rm -rf, git push --force, curl | sh, chmod 777, etc.) are blocked. The server runs inside the container, so arbitrary ports are not exposed outside — use ▶ Live to preview HTML pages.",
     "guide.s17t": "17. Live result in chat — HTML preview (▶ Live) and GIF/MP4",
-    "guide.s17b": "Two ways to see a result alive right in the app, not as a screenshot:<br><br><b>HTML/JS (▶ Live)</b> — the agent saves a self-contained .html into workspace and gives a link like [live.html](workspace/demo/live.html); next to the link a <b>▶ Live</b> button appears, and in the file viewer (double-click an .html / .htm / .svg in Files) the <b>▶</b> button in the header does the same. The page opens in a full-window live frame: animations play in real time, sound is allowed (autoplay), ↻ reloads, ✕ or Esc closes. The frame is isolated: scripts run without access to the app, the session and the API; files are served through a short-lived (2 h) token bound to the page folder. Use <b>relative paths only</b> in the HTML (style.css, app.js) — paths like /... will not resolve. SVG opens live too.<br><br><b>GIF / MP4</b> — if the agent saves a .gif, .mp4, .webm or .mov into workspace and puts it in the answer as <b>![description](workspace/demo/anim.gif)</b> or <b>![description](workspace/demo/anim.mp4)</b>, the chat shows the GIF or plays the video right inside the message (autoplay, loop, muted, controls; seeking via HTTP Range). Relative paths and the workspace/ prefix are converted to the file URL automatically. The same rule is in the built-in system prompt, so just ask: «сделай анимированную визуализацию в HTML» or «сделай короткий mp4 и покажи в чате». On phones and tablets ▶ Live opens the page in a separate browser tab (Chrome / your default browser) instead of the in-app frame; if the tab cannot be opened, the HTML file is downloaded automatically so you can open it yourself.",
+    "guide.s17b": "Two ways to see a result alive right in the app, not as a screenshot:<br><br><b>HTML/JS (▶ Live)</b> — the agent saves a self-contained .html into workspace and gives a link like [live.html](workspace/demo/live.html); next to the link a <b>▶ Live</b> button appears, and in the file viewer (double-click an .html / .htm / .svg in Files) the <b>▶</b> button in the header does the same. The page opens in a full-window live frame: animations play in real time, sound is allowed (autoplay), ↻ reloads, ✕ or Esc closes. The frame is isolated: scripts run without access to the app, the session and the API; files are served through a short-lived (2 h) token bound to the page folder. Use <b>relative paths only</b> in the HTML (style.css, app.js) — paths like /... will not resolve. SVG opens live too.<br><br><b>GIF / MP4</b> — if the agent saves a .gif, .mp4, .webm or .mov into workspace and puts it in the answer as <b>![description](workspace/demo/anim.gif)</b> or <b>![description](workspace/demo/anim.mp4)</b>, the chat shows the GIF or plays the video right inside the message (autoplay, loop, muted, controls; seeking via HTTP Range). Relative paths and the workspace/ prefix are converted to the file URL automatically. The same rule is in the built-in system prompt, so just ask: “make an animated visualization in HTML” or “make a short mp4 and show it in chat”. On phones and tablets ▶ Live opens the page in a separate browser tab (Chrome / your default browser) instead of the in-app frame; if the tab cannot be opened, the HTML file is downloaded automatically so you can open it yourself.",
     "guide.s15t": "15. Telegram bot — full agent in your messenger",
     "guide.s15b": "Settings → General → Telegram bot: paste the token from @BotFather and your Owner Chat ID (get it from @userinfobot after sending /start to the bot), press Save. The bot starts automatically — no restart needed. Write any task to the bot: it runs the same agent with all tools; tools are shown as a compact <b>🛠 Tools</b> summary (no raw args/results), the answer is sent with Markdown formatting, and images from image generation, Playwright screenshots and local files are sent as photos. You can send a photo to the bot — it is attached for vision models — and a voice message too: the bot recognizes speech (up to 3 minutes) and runs it as text. Every Telegram conversation is stored in the web History chat list with a <b>Telegram</b> badge (source = telegram). Commands: /start and /help — help, /new — start a new session, /id — show chat ID. Only the configured Chat ID is allowed to use the bot. Bot status messages are in English; the agent answers in the language of your message. The same token and chat ID are used for scheduled task reports in Settings → Tasks. Media and live pages: images are sent as photos, <b>.gif</b> as an inline animation, <b>.mp4/.webm/.mov</b> as an inline video (supports streaming), audio as audio; workspace paths (workspace/... or relative) and /api/files/raw links are resolved automatically. Markdown links to HTML/SVG files in workspace are turned into short-lived (2 h) live preview links — tap in Telegram and the page opens in your phone browser without login (the mobile equivalent of ▶ Live); if a preview link cannot be built, the HTML file is sent as a document to open in a browser.",
     "settings.cronTab": "Tasks",
@@ -550,7 +564,7 @@ const I18N = {
     "cron.saveJob": "Save task",
     "cron.clearForm": "Clear form",
     "cron.listTitle": "Tasks",
-    "cron.noJobs": "No tasks yet. Create one above, or just ask the agent in chat: «каждый день в 9:00 присылай BTC-отчёт в Telegram».",
+    "cron.noJobs": "No tasks yet. Create one above, or just ask the agent in chat: “every day at 9:00 send me a BTC report to Telegram”.",
     "cron.next": "next run",
     "cron.tg": "Telegram",
     "cron.fromSettings": "default chat from settings",
@@ -571,9 +585,9 @@ const I18N = {
     "guide.s16t": "16. Other settings — Prompt, Tools, Agent mode, image generation",
     "guide.s16b": "Settings → Prompt: your own instructions added ON TOP of the built-in system prompt (the built-in prompt is never replaced, so the JSON format and tool list keep working); the «Show built-in» button reveals the default text. Settings → Tools: uncheck tools you do not need — they disappear from the prompt and the model cannot call them (a shorter list helps weak local models). Settings → General also has: <b>Agent mode</b> — Chat (default) or Code (reads files first, patches with edit_file, runs checks, temperature 0.1); <b>Command guard</b> — blocks dangerous shell commands (rm -rf, git push --force, curl | sh, ssh, docker rm); <b>Image generation</b> — API URL, model and an optional separate key (empty = the ASI1 key is used); <b>Max tool steps</b>, <b>Model timeout</b>, <b>Max tokens</b>; <b>Server → Restart server</b> — restarts the server process, the page reconnects in a few seconds.",
     "guide.s13t": "13. Skills — reusable instructions for the agent",
-    "guide.s13b": "Skills are markdown files in <b>workspace/skills/</b>. The agent sees the list (skills_list) and loads the full text (skill_view) when a task matches — like a recipe book: deploy steps, SEO workflow, site layout rules, x402 payment notes. Format: front matter with name and description, then the instructions. You can ask the agent in chat «сохрани это как скилл …» and it writes the file itself, or create <b>workspace/skills/my-skill.md</b> in the Files panel. Skills are listed in the system prompt and updated on the next message (no restart needed).",
+    "guide.s13b": "Skills are markdown files in <b>workspace/skills/</b>. The agent sees the list (skills_list) and loads the full text (skill_view) when a task matches — like a recipe book: deploy steps, SEO workflow, site layout rules, x402 payment notes. Format: front matter with name and description, then the instructions. You can ask the agent in chat “save this as a skill …” and it writes the file itself, or create <b>workspace/skills/my-skill.md</b> in the Files panel. Skills are listed in the system prompt and updated on the next message (no restart needed).",
     "guide.s14t": "14. Scheduled tasks (cron) and Telegram reports",
-    "guide.s14b": "Settings → Tasks. Put your Telegram <b>bot token</b> (from @BotFather), default <b>chat ID</b> and timezone (empty = system time zone), press Save and Send test. Then create a task: name, cron schedule (5 fields: minute hour day month weekday, e.g. <b>0 9 * * *</b> = every day 09:00), the prompt for the agent, whether to send the report to Telegram and an optional per-task chat ID. The agent can create tasks itself: just ask in chat «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — it calls the cronjob_manage tool. Every run saves the report in its own chat «⏰ name» (visible in the chat list) and sends it to Telegram. Buttons Run now / Pause / Edit / Delete are on each task card. Telegram is used for outgoing reports (sendMessage); the same bot also works in Telegram itself — see item 15.",
+    "guide.s14b": "Settings → Tasks. Put your Telegram <b>bot token</b> (from @BotFather), default <b>chat ID</b> and timezone (empty = system time zone), press Save and Send test. Then create a task: name, cron schedule (5 fields: minute hour day month weekday, e.g. <b>0 9 * * *</b> = every day 09:00), the prompt for the agent, whether to send the report to Telegram and an optional per-task chat ID. The agent can create tasks itself: just ask in chat “every day at 9:00 send me a short BTC report to Telegram” — it calls the cronjob_manage tool. Every run saves the report in its own chat «⏰ name» (visible in the chat list) and sends it to Telegram. Buttons Run now / Pause / Edit / Delete are on each task card. Telegram is used for outgoing reports (sendMessage); the same bot also works in Telegram itself — see item 15.",
     "settings.promptField": "System prompt (addition to built-in)",
     "settings.promptPh": "Your additions to the built-in prompt — leave empty if not needed",
     "settings.promptHint": "Your text is ADDED ON TOP of the built-in system prompt (it does not replace it): built-in rules, JSON format, tool list and MCP block stay in place. Put your lines here, e.g. about how to address you.",
@@ -698,6 +712,20 @@ const I18N = {
     "confirm.purgeOk": "Очистить",
     "common.cancel": "Отмена",
     "common.ok": "Подтвердить",
+    "common.delete": "Удалить",
+    "common.kb": "КБ",
+    "common.error": "Ошибка: ",
+    "doc.title": "AI Agent Terminal — локальный ИИ-агент в Docker",
+    "tools.moreChars": "… +{n} симв.",
+    "memory.deleteFail": "Не удалось удалить: ",
+    "memory.deleteUnknown": "ошибка",
+    "chats.empty": "Чатов пока нет",
+    "chats.newTitle": "Новый чат",
+    "chats.deleteTitle": "Удалить чат",
+    "chats.delete": "Удалить",
+    "chats.error": "Ошибка: ",
+    "chats.searchFallback": "чат",
+    "chats.nothingFound": "Ничего не найдено",
     "confirm.delImage": "Удалить «{name}»?",
     "confirm.delChat": "Удалить этот чат и всю его историю?",
     "confirm.delMsg": "Удалить это сообщение?",
@@ -965,6 +993,7 @@ function t(key, vars){
 }
 function applyI18n(){
   document.documentElement.lang = LANG;
+  try { document.title = t('doc.title'); } catch(e){}
   document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
   document.querySelectorAll('[data-i18n-ph]').forEach(function(el){ el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
   document.querySelectorAll('[data-i18n-title]').forEach(function(el){
@@ -991,6 +1020,77 @@ function setLang(l){
   LANG = (l === 'ru') ? 'ru' : 'en';
   try { localStorage.setItem('ai_lang', LANG); } catch(e) {}
   applyI18n();
+  refreshDynamicLang();
+}
+function refreshDynamicLang(){
+  try { if (typeof loadChats === 'function') loadChats(); } catch(e){}
+  try { if (typeof loadToolsList === 'function') loadToolsList(); } catch(e){}
+  try { if (typeof renderModelMenu === 'function') renderModelMenu(); } catch(e){}
+  try { const sm = document.getElementById('setModal'); if (sm && sm.classList.contains('show') && typeof setTab === 'function') setTab(setTabName || 'providers'); } catch(e){}
+  try { const mm = document.getElementById('memModal'); if (mm && mm.classList.contains('show') && typeof memTab === 'function') memTab(memCurrent || 'facts'); } catch(e){}
+  try { if (document.body.classList.contains('files-open') && typeof loadPanelFiles === 'function') loadPanelFiles((typeof panelDir !== 'undefined' ? panelDir : '') || ''); } catch(e){}
+  try { if (typeof busy !== 'undefined' && !busy && typeof currentChatId !== 'undefined' && currentChatId && typeof openChat === 'function') openChat(currentChatId); } catch(e){}
+}
+
+/* Translate known Russian server API messages when UI language is English */
+const SRV_ERR_EN = [
+  [/^base_url должен начинаться с http:\/\/ или https:\/\//, "base_url must start with http:// or https://"],
+  [/^провайдер не найден$/, "provider not found"],
+  [/^нужно имя модели$/, "model name is required"],
+  [/^HTTP (\d+) при запросе \/models$/, "HTTP $1 while requesting /models"],
+  [/^Модель переключена: (.*)$/, "Model switched: $1"],
+  [/^Неизвестная модель: (.*)$/, "Unknown model: $1"],
+  [/^Неизвестный эндпоинт$/, "Unknown endpoint"],
+  [/^Нужен chat_id$/, "chat_id is required"],
+  [/^Нужен id$/, "id is required"],
+  [/^Нужен model id$/, "model id is required"],
+  [/^Для модели нужен model id$/, "model id is required for the model opponent"],
+  [/^Пустое сообщение$/, "Empty message"],
+  [/^Пустой model$/, "Empty model"],
+  [/^chat_id и message обязательны$/, "chat_id and message are required"],
+  [/^недопустимое имя файла$/, "invalid file name"],
+  [/^файл не найден$/, "file not found"],
+  [/^недопустимое имя$/, "invalid name"],
+  [/^не найдено$/, "not found"],
+  [/^Внутренняя ошибка входа$/, "Internal sign-in error"],
+  [/^Игра не начата$/, "Game not started"],
+  [/^Нужна кость \[a,b\]$/, "Tile [a,b] is required"],
+  [/^Память очищена$/, "Memory cleared"],
+  [/^задача не найдена$/, "task not found"],
+  [/^Нужен текст задания \(prompt\)$/, "Task prompt is required"],
+  [/^расписание: (.*)$/, "schedule: $1"],
+  [/^задача уже выполняется$/, "task is already running"],
+  [/^не задан токен Telegram-бота \(Настройки → Задачи\)$/, "Telegram bot token is not set (Settings → Tasks)"],
+  [/^не задан chat_id \(Настройки → Задачи или поле чата в задаче\)$/, "chat_id is not set (Settings → Tasks or the task chat field)"],
+  [/^пустой текст$/, "empty text"],
+  [/^каталог не найден$/, "folder not found"],
+  [/^пустой файл$/, "empty file"],
+  [/^файл больше 30 МБ$/, "file is larger than 30 MB"],
+  [/^[Нн]едопустимый путь$/, "invalid path"],
+  [/^нельзя удалить корень workspace$/, "cannot delete the workspace root"],
+  [/^[Фф]айл не найден$/, "file not found"],
+  [/^Редактировать можно только текстовые файлы$/, "Only text files can be edited"],
+  [/^Нужен текст$/, "Text is required"],
+  [/^Файл слишком большой \(максимум 512 КБ\)$/, "File is too large (max 512 KB)"],
+  [/^для stdio нужна команда$/, "command is required for stdio"],
+  [/^для HTTP нужен URL http\(s\):\/\/$/, "URL http(s):// is required for HTTP"],
+  [/^нужно название$/, "name is required"],
+  [/^нет id$/, "id is required"],
+  [/^сервер не найден$/, "server not found"],
+  [/^нужны id и tool$/, "id and tool are required"],
+  [/^заявка не найдена или устарела$/, "confirmation request not found or expired"],
+  [/^заявка уже обработана$/, "the request has already been processed"],
+  [/^ошибка удаления$/, "delete failed"],
+  [/^ошибка сохранения$/, "save failed"]
+];
+function trSrv(text){
+  if (typeof LANG !== 'undefined' && LANG === 'ru') return text;
+  if (typeof text !== 'string') return text;
+  let out = text;
+  for (let i = 0; i < SRV_ERR_EN.length; i++) {
+    if (SRV_ERR_EN[i][0].test(out)) { out = out.replace(SRV_ERR_EN[i][0], SRV_ERR_EN[i][1]); break; }
+  }
+  return out;
 }
 const loaderStatusTexts=['LOADING LOCAL AI AGENT...','LOADING TOOL ARSENAL...','CONNECTING MEMORY BANKS...','CALIBRATING ReAct ENGINE...','SYSTEM READY'];
 let lsIdx=0;
@@ -1021,10 +1121,11 @@ async function loadToolsList(){
     if (tl) tl.innerHTML = names.map(function(n){
       const IC = {shell:'⚡',read_file:'📖',write_file:'✍️',list_dir:'📂',search_text:'🔎',http_get:'🌐',web_fetch:'🌍',crypto_news:'📰',news_search:'🗞️',btc_price:'₿',btc_report:'📊',btc_klines:'📈',btc_etf:'🏦',btc_forecast:'🔮',remember:'🧠',recall:'💭',forget:'🗑️',datetime:'🕐',calculate:'🧮',generate_image:'🎨',chat_history:'🕘'};
       const icon = IC[n] || '🔧';
-      const desc = (r[n] && r[n].description) ? r[n].description : '';
-      const short = n.replace(/_/g, ' ').replace(/^(btc|web) /, '').slice(0, 8);
-      return '<div class="tool" title="' + n + (desc ? ' — ' + desc : '') + '">' +
-               '<div class="ic">' + icon + '</div><b>' + short + '</b></div>';
+      const desc = toolUiDesc(n, (r[n] && r[n].description) ? r[n].description : '');
+      const label = toolUiName(n);
+      const short = label.slice(0, 8);
+      return '<div class="tool" title="' + escapeHtml(label) + (desc ? ' — ' + escapeHtml(desc) : '') + '">' +
+               '<div class="ic">' + icon + '</div><b>' + escapeHtml(short) + '</b></div>';
     }).join('');
     const st = document.getElementById('stTools');
     if (st) st.textContent = names.length;
@@ -1353,6 +1454,50 @@ const GIT_ACT = {
   remote:       {i:'🔗', en:'Git remote',        ru:'Git remote'}
 };
 
+/* English UI descriptions for built-in tools (model-facing descriptions stay as-is) */
+const TOOL_DESC_EN = {
+  shell: "Run a shell command (cwd = workspace; paths relative to workspace, no workspace/ prefix)",
+  read_file: "Read a file",
+  write_file: "Write a file",
+  list_dir: "List a directory",
+  search_text: "Search text/regex in files (path = folder or single file)",
+  http_get: "HTTP GET request",
+  web_fetch: "Open a page or code file by URL and return its text",
+  crypto_news: "Latest crypto news from RSS (Cointelegraph, Decrypt, Bitcoin.com)",
+  news_search: "Search news by query (Google News RSS), filter by hours",
+  chat_history: "Search saved chats: what was discussed earlier (no query — latest messages)",
+  semantic_core: "SEO keyword core: real Google/Yandex suggest queries for a topic or project",
+  exa_search: "Semantic web search (Exa): pages by meaning + quotes. Call before answering if a fact could have changed after the model's knowledge cutoff",
+  btc_price: "BTC/USDT price and 24h change",
+  btc_report: "Full BTC analysis: price, indicators, 21 signals, composite, forecast, levels",
+  btc_klines: "BTC candles (OHLC): interval 1m/5m/15m/1h/4h/1d, limit up to 500",
+  btc_etf: "BTC ETF fund flows",
+  btc_forecast: "BTC forecast and long-term levels",
+  remember: "Save a fact to memory",
+  recall: "Recall facts",
+  forget: "Forget facts",
+  datetime: "Current date and time",
+  calculate: "Evaluate an arithmetic expression",
+  art_search: "Search an artist's works in the Met Museum collection in one call (filter by author)",
+  ssh_tunnel: "SSH tunnel: start/stop public access to a local port (start / status / stop)",
+  edit_file: "Exact file edit: replace old fragment with new (does not overwrite the whole file)",
+  glob: "List files by glob mask (e.g. **/*.py) — quickly inspect project structure",
+  git_status: "git status --short in workspace",
+  git_diff: "git diff in workspace (staged=true — staged changes)",
+  git_commit: "git add -A and git commit -m (no push)",
+  generate_image: "Generate a STATIC image (PNG) from a text prompt (ASI1); does NOT produce GIF/animation/video — use Pillow/ffmpeg for those",
+  propose_mcp: "Propose connecting an MCP server to the user (preset filesystem/memory/sequential-thinking/everything/btc-observer or custom: name, transport, command, args, url, env, headers). Does NOT install by itself: a confirmation card with Connect/Cancel appears in chat (unless auto-install is enabled in MCP settings). Use when the user asks to install/connect an MCP server or give you access to an exchange/files via MCP.",
+  remove_mcp: "Propose removing a connected MCP server by name or id. Does NOT remove by itself: a confirmation card “Remove MCP server?” with Delete/Cancel appears in chat. Use when the user asks to delete/remove/disable an MCP server."
+};
+function toolUiName(name){
+  const m = TOOL_META[name];
+  return m ? (m[LANG] || m.en || name) : name;
+}
+function toolUiDesc(name, fallback){
+  if (LANG === 'ru') return fallback || '';
+  return TOOL_DESC_EN[name] || fallback || '';
+}
+
 function toolInfo(toolName, args){
   toolName = String(toolName || '');
   if (TOOL_META[toolName]) {
@@ -1401,7 +1546,7 @@ function toolChip(s){
   const arg = toolArg(s);
   const argsTxt = JSON.stringify(s.args || {}, null, 2);
   const resFull = String(s.result == null ? '' : s.result);
-  const resShow = resFull.length > 4000 ? (resFull.slice(0, 4000) + '\n… +' + (resFull.length - 4000) + ' симв.') : resFull;
+  const resShow = resFull.length > 4000 ? (resFull.slice(0, 4000) + '\n' + t('tools.moreChars', {n: resFull.length - 4000})) : resFull;
   const el = document.createElement('div');
   el.className = 'tool-step ' + (ok ? 'ok' : 'bad');
   el.innerHTML =
@@ -2919,10 +3064,10 @@ async function memTab(name){
     memImages = imgs;
     if(!imgs.length){ body.innerHTML = '<div class="mem-empty">' + t('memory.noImages') + '</div>'; return; }
     body.innerHTML = '<div class="mem-grid">' + imgs.map((i, idx) =>
-      `<div class="mem-img" onclick="openViewer(${idx})" title="${escapeHtml(i.name)} · ${Math.round(i.size/1024)} КБ">
+      `<div class="mem-img" onclick="openViewer(${idx})" title="${escapeHtml(i.name)} · ${Math.round(i.size/1024)} ${escapeHtml(t('common.kb'))}">
          <img src="${escapeHtml(i.url)}" alt="${escapeHtml(i.name)}" loading="lazy">
          <span class="mem-cap">${escapeHtml(i.mtime)}</span>
-         <button class="mem-del" title="Удалить" aria-label="Удалить"
+         <button class="mem-del" title="${escapeHtml(t('common.delete'))}" aria-label="${escapeHtml(t('common.delete'))}"
                  onclick="event.stopPropagation();deleteImage(${idx})">🗑</button>
        </div>`).join('') + '</div>';
   }catch(e){ body.innerHTML = '<div class="mem-empty">' + t('memory.error') + e + '</div>'; }
@@ -2965,7 +3110,7 @@ function renderLightbox(){
   img.src = it.url;
   img.alt = it.name || 'image';
   const parts = [`${lbIndex + 1} / ${memImages.length}`, it.name || ''];
-  if(it.size) parts.push(Math.round(it.size/1024) + ' КБ');
+  if(it.size) parts.push(Math.round(it.size/1024) + ' ' + t('common.kb'));
   if(it.mtime) parts.push(it.mtime);
   cap.textContent = parts.filter(Boolean).join(' · ');
   // кнопки «Скачать/Удалить» — только для файлов из галереи
@@ -3031,7 +3176,7 @@ async function deleteImage(i){
       body: JSON.stringify({name: it.name})
     });
     const d = await r.json();
-    if(!d.ok){ alert('Не удалось удалить: ' + (d.error || 'ошибка')); return; }
+    if(!d.ok){ alert(t('memory.deleteFail') + trSrv(d.error || t('memory.deleteUnknown'))); return; }
     const lb = document.getElementById('lightbox');
     const wasOpen = !!(lb && lb.classList.contains('show'));
     await memTab('images');
@@ -3043,7 +3188,7 @@ async function deleteImage(i){
         closeViewer();
       }
     }
-  }catch(e){ alert('Ошибка: ' + e); }
+  }catch(e){ alert(t('common.error') + e); }
 }
 
 function toggleTools(){
@@ -3083,8 +3228,9 @@ let currentChatId = null;
 function fmtChatDate(ts){
   try{
     const d = new Date(ts * 1000);
-    return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'}) + ' ' +
-           d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    const loc = (typeof LANG !== 'undefined' && LANG === 'ru') ? 'ru-RU' : 'en-US';
+    return d.toLocaleDateString(loc,{day:'2-digit',month:'2-digit'}) + ' ' +
+           d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'});
   }catch(e){ return ''; }
 }
 
@@ -3094,14 +3240,14 @@ async function loadChats(){
   try{
     const d = await (await fetch('/api/chats')).json();
     const chats = d.chats || [];
-    if(!chats.length){ list.innerHTML = '<div class="chat-empty">Чатов пока нет</div>'; return; }
+    if(!chats.length){ list.innerHTML = '<div class="chat-empty">' + t('chats.empty') + '</div>'; return; }
     list.innerHTML = chats.map(c =>
       '<div class="chat-item' + (c.id === currentChatId ? ' active' : '') + '" onclick="openChat(\'' + c.id + '\')">' +
-        '<div class="ci-body"><div class="ci-top">' + (c.source === 'telegram' ? '<span class="ci-badge">Telegram</span>' : '') + '<b>' + escapeHtml(c.title || 'Новый чат') + '</b></div>' +
+        '<div class="ci-body"><div class="ci-top">' + (c.source === 'telegram' ? '<span class="ci-badge">Telegram</span>' : '') + '<b>' + escapeHtml(c.title || t('chats.newTitle')) + '</b></div>' +
         '<span>' + fmtChatDate(c.updated_at) + ' · ' + (c.cnt || 0) + '</span></div>' +
-        '<button class="ci-del" title="Удалить чат" onclick="deleteChat(event,\'' + c.id + '\')">🗑</button>' +
+        '<button class="ci-del" title="' + escapeHtml(t('chats.deleteTitle')) + '" onclick="deleteChat(event,\'' + c.id + '\')">🗑</button>' +
       '</div>').join('');
-  }catch(e){ list.innerHTML = '<div class="chat-empty">Ошибка: ' + e + '</div>'; }
+  }catch(e){ list.innerHTML = '<div class="chat-empty">' + t('chats.error') + e + '</div>'; }
 }
 
 async function newChat(){
@@ -3166,10 +3312,10 @@ async function searchChats(q){
     box.innerHTML = rows.length
       ? rows.map(function(r){
           return '<div class="chat-res" onclick="openChat(\'' + r.chat_id + '\')">' +
-            '<b>' + escapeHtml(r.title || 'чат') + '</b>' +
+            '<b>' + escapeHtml(r.title || t('chats.searchFallback')) + '</b>' +
             '<span>' + escapeHtml(r.snippet || '') + '</span></div>';
         }).join('')
-      : '<div class="chat-empty">Ничего не найдено</div>';
+      : '<div class="chat-empty">' + t('chats.nothingFound') + '</div>';
   }catch(e){ box.innerHTML = ''; }
 }
 
@@ -3180,7 +3326,7 @@ function addDelBtn(el){
   if(acts.querySelector('.del-btn')) return;
   const b = document.createElement('button');
   b.className = 'del-btn';
-  b.title = 'Удалить';
+  b.title = t('chats.delete');
   b.textContent = '🗑';
   b.onclick = function(){ deleteMsg(b); };
   acts.appendChild(b);
@@ -3669,9 +3815,9 @@ async function switchModel(id){
   const r=await(await fetch('/api/model/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:id})})).json();
   if(r.ok){
    await loadModels();
-   bubble('bot','bot-who',t('who.system'),'✅ '+r.message,false,null,'who.system');
+   bubble('bot','bot-who',t('who.system'),'✅ '+trSrv(r.message),false,null,'who.system');
   }else{
-   bubble('bot','bot-who',t('who.system'),'⚠ '+r.error,false,null,'who.system');
+   bubble('bot','bot-who',t('who.system'),'⚠ '+trSrv(r.error),false,null,'who.system');
   }
  }catch(e){bubble('bot','bot-who',t('who.system'),'⚠ '+t('msg.modelError')+e,false,null,'who.system');}
 }
@@ -3737,7 +3883,7 @@ function closeSettings(){ document.getElementById('setModal').classList.remove('
 function setStatus(text, kind){
   const el = document.getElementById('setStatus');
   if(!el) return;
-  el.textContent = text || '';
+  el.textContent = trSrv(text || '');
   el.className = 'set-status' + (kind ? ' ' + kind : '');
 }
 
@@ -4083,8 +4229,8 @@ async function renderTools(){
   toolsCache.forEach(function(name){
     const on = !disabled.has(name);
     html += '<label class="set-tool"><input type="checkbox" data-tool="' + escapeHtml(name) + '"' + (on ? ' checked' : '') + '>'
-      + '<span class="set-tool-name">' + escapeHtml(name) + '</span>'
-      + '<span class="set-dim">' + escapeHtml((tools[name] && tools[name].description) || '') + '</span></label>';
+      + '<span class="set-tool-name">' + escapeHtml(toolUiName(name)) + '</span>'
+      + '<span class="set-dim">' + escapeHtml(toolUiDesc(name, (tools[name] && tools[name].description) || '')) + '</span></label>';
   });
   html += '</div><div class="set-actions" style="margin-top:12px">'
     + '<button class="set-btn primary" onclick="saveTools()">' + t('settings.save') + '</button></div>'

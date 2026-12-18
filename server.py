@@ -111,6 +111,22 @@ GAME = {"g": None}
 BRAIN = {"brain": "algo", "model": None}
 
 
+def _dom_lang(data=None, qs=None):
+    v = ""
+    if isinstance(data, dict):
+        v = str(data.get("lang") or "")
+    if not v and isinstance(qs, dict):
+        q = qs.get("lang")
+        if isinstance(q, list):
+            q = q[0] if q else ""
+        v = str(q or "")
+    return "ru" if v.strip().lower() == "ru" else "en"
+
+
+def _dom_t(lang, ru, en):
+    return en if lang == "en" else ru
+
+
 def _store_steps(steps) -> list:
     """Шаги инструментов для сохранения в историю чата (результат обрезаем до 20000 символов)."""
     out = []
@@ -960,24 +976,25 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path in ("/auth/request", "/auth/verify", "/auth/pin"):
             try:
                 data = self._body()
+                _alang = "ru" if str(data.get("lang") or "").strip().lower() == "ru" else "en"
                 if self.path == "/auth/request":
-                    res = auth.request_code(data.get("email") or "", self._client_ip())
+                    res = auth.request_code(data.get("email") or "", self._client_ip(), _alang)
                     return self._json(res, 200 if res.get("ok") else 429)
                 if self.path == "/auth/verify":
                     res = auth.verify_code(
-                        data.get("email") or "", data.get("code") or "", self._client_ip()
+                        data.get("email") or "", data.get("code") or "", self._client_ip(), _alang
                     )
                     return self._json(res, 200 if res.get("ok") else 400)
                 res = auth.confirm_pin(
                     data.get("pending") or "", data.get("pin") or "",
-                    self._client_ip(), self.headers.get("User-Agent") or "",
+                    self._client_ip(), self.headers.get("User-Agent") or "", _alang
                 )
                 if res.get("ok"):
                     return self._json_cookie({"ok": True, "pin_set": True}, token=res.get("session"))
                 return self._json(res, 429 if res.get("blocked") else 400)
             except Exception as e:
                 print("[auth] error:", type(e).__name__, str(e)[:200], file=sys.stderr)
-                return self._json({"ok": False, "error": "Внутренняя ошибка входа"}, 500)
+                return self._json({"ok": False, "error": "Internal sign-in error"}, 500)
 
         if self.path == "/auth/logout":
             auth.revoke(self._cookie(SESSION_COOKIE))
@@ -1149,7 +1166,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(res, 200 if res.get("ok") else 400)
 
         if self.path == "/api/domino/new":
-            GAME["g"] = DominoGame()
+            data = self._body()
+            lang = _dom_lang(data)
+            GAME["g"] = DominoGame(lang=lang)
             g = GAME["g"]
             g.brain = BRAIN["brain"]
             g.model = BRAIN["model"]
@@ -1158,16 +1177,18 @@ class Handler(SimpleHTTPRequestHandler):
 
         if self.path == "/api/domino/brain":
             data = self._body()
+            lang = _dom_lang(data)
             brain = (data.get("brain") or "algo").strip()
             model = data.get("model") or None
             if brain != "algo" and not model:
-                return self._json({"ok": False, "error": "Для модели нужен model id"}, 400)
+                return self._json({"ok": False, "error": _dom_t(lang, "Для модели нужен model id", "model id is required for the model opponent")}, 400)
             BRAIN["brain"] = brain
             BRAIN["model"] = model if brain != "algo" else None
             g = GAME["g"]
             if g is not None:
                 g.brain = BRAIN["brain"]
                 g.model = BRAIN["model"]
+                g.lang = lang
             return self._json({
                 "ok": True,
                 "brain": BRAIN["brain"],
@@ -1176,14 +1197,16 @@ class Handler(SimpleHTTPRequestHandler):
             })
 
         if self.path == "/api/domino/play":
+            data = self._body()
+            lang = _dom_lang(data)
             g = GAME["g"]
             if g is None:
-                return self._json({"ok": False, "error": "Игра не начата"}, 400)
-            data = self._body()
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 400)
+            g.lang = lang
             tile = data.get("tile")
             side = data.get("side", "auto")
             if not tile or len(tile) != 2:
-                return self._json({"ok": False, "error": "Нужна кость [a,b]"}, 400)
+                return self._json({"ok": False, "error": _dom_t(lang, "Нужна кость [a,b]", "Tile [a,b] is required")}, 400)
             res = g.play_player(tuple(tile), side)
             if not res.get("ok"):
                 return self._json({"ok": False, "error": res.get("error"), "state": g.state()}, 400)
@@ -1191,17 +1214,23 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"ok": True, "state": g.state(), "actions": actions})
 
         if self.path == "/api/domino/draw":
+            data = self._body()
+            lang = _dom_lang(data)
             g = GAME["g"]
             if g is None:
-                return self._json({"ok": False, "error": "Игра не начата"}, 400)
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 400)
+            g.lang = lang
             res = g.draw_player()
             return self._json({"ok": res.get("ok"), "error": res.get("error"), "state": g.state()},
                               200 if res.get("ok") else 400)
 
         if self.path == "/api/domino/pass":
+            data = self._body()
+            lang = _dom_lang(data)
             g = GAME["g"]
             if g is None:
-                return self._json({"ok": False, "error": "Игра не начата"}, 400)
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 400)
+            g.lang = lang
             res = g.pass_player()
             if not res.get("ok"):
                 return self._json({"ok": False, "error": res.get("error"), "state": g.state()}, 400)
@@ -1499,9 +1528,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"ok": True, "chats": chat_store.list_chats()})
 
         if self.path == "/api/domino":
+            lang = _dom_lang(None, qs)
             g = GAME["g"]
             if g is None:
-                return self._json({"ok": False, "error": "Игра не начата"}, 404)
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 404)
+            g.lang = lang
             return self._json({"ok": True, "state": g.state()})
 
         if self.path == "/api/models":

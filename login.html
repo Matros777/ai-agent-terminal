@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png?v=4">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=5">
 <link rel="manifest" href="/manifest.webmanifest?v=11">
-<title>AI Agent Terminal — вход</title>
+<title>AI Agent Terminal — sign in</title>
 <style>
   :root{
     --bg:#05070c; --card:#0b111c; --border:#1b2637;
@@ -134,55 +134,134 @@
 <body>
 <div class="wrap">
   <div class="card">
-    <div class="brand"><img class="brand-logo" src="/assets/logo.png" alt="AI Agent"> AI AGENT · защищённый вход</div>
+    <div class="brand"><img class="brand-logo" src="/assets/logo.png" alt="AI Agent"> <span data-i18n="brand">AI AGENT · secure sign-in</span></div>
 
-    <!-- ШАГ 1: email -->
+    <!-- STEP 1: email -->
     <div class="step on" id="stepEmail">
-      <h1>Доступ к терминалу</h1>
-      <p class="sub">Вход только для подтверждённого адреса. Пришлём одноразовый код на почту.</p>
-      <label for="email">Почта</label>
+      <h1 data-i18n="h1Email">Terminal access</h1>
+      <p class="sub" data-i18n="subEmail">Sign-in is allowed only for the owner's address. We'll email you a one-time code.</p>
+      <label for="email" data-i18n="emailLabel">Email</label>
       <input id="email" type="email" inputmode="email" autocomplete="username"
              spellcheck="false" placeholder="you@example.com" autofocus>
-      <button id="btnEmail" type="button">Получить код</button>
+      <button id="btnEmail" type="button" data-i18n="getCode">Send code</button>
       <div class="msg" id="msg1"></div>
-      <div class="hint">Код действует 10 минут. Вход запоминается на 3 суток.</div>
+      <div class="hint" data-i18n="emailHint">The code is valid for 10 minutes. Sign-in is remembered for 3 days.</div>
     </div>
 
-    <!-- ШАГ 2: код -->
+    <!-- STEP 2: code -->
     <div class="step" id="stepCode">
-      <h1>Код из письма</h1>
-      <p class="sub">Отправили 6 цифр на <b id="emailShown"></b>. Введи их сюда.</p>
-      <label for="code">Код</label>
+      <h1 data-i18n="h1Code">Code from email</h1>
+      <p class="sub"><span data-i18n="subCodeA">We sent 6 digits to</span> <b id="emailShown"></b>. <span data-i18n="subCodeB">Enter them here.</span></p>
+      <label for="code" data-i18n="codeLabel">Code</label>
       <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code"
              maxlength="6" pattern="[0-9]*" placeholder="000000">
-      <button id="btnCode" type="button">Продолжить</button>
+      <button id="btnCode" type="button" data-i18n="continue">Continue</button>
       <div class="msg" id="msg2"></div>
-      <button class="back" id="backToEmail" type="button">← изменить почту</button>
+      <button class="back" id="backToEmail" type="button" data-i18n="backEmail">← change email</button>
     </div>
 
-    <!-- ШАГ 3: PIN -->
+    <!-- STEP 3: PIN -->
     <div class="step" id="stepPin">
-      <h1 id="pinTitle">PIN-код</h1>
-      <p class="sub" id="pinSub">Шесть цифр. Придумай и запомни — понадобится при каждом входе.</p>
+      <h1 id="pinTitle">PIN</h1>
+      <p class="sub" id="pinSub">Six digits. Choose and remember it — required on every sign-in.</p>
       <label for="pin">PIN</label>
       <input id="pin" class="pin" type="password" inputmode="numeric" autocomplete="off"
              maxlength="6" pattern="[0-9]*" placeholder="••••••">
       <div id="pin2wrap" style="margin-top:12px;display:none">
-        <label for="pin2">Повтори PIN</label>
+        <label for="pin2" data-i18n="repeatPin">Repeat PIN</label>
         <input id="pin2" class="pin" type="password" inputmode="numeric" autocomplete="off"
                maxlength="6" pattern="[0-9]*" placeholder="••••••">
       </div>
-      <button id="btnPin" type="button">Войти</button>
+      <button id="btnPin" type="button" data-i18n="signIn">Sign in</button>
       <div class="msg" id="msg3"></div>
-      <button class="back" id="backToCode" type="button">← к коду</button>
+      <button class="back" id="backToCode" type="button" data-i18n="backCode">← back to code</button>
     </div>
   </div>
-  <div class="foot">TLS · одноразовый код · 2 фактора</div>
+  <div class="foot" data-i18n="foot">TLS · one-time code · 2 factors</div>
 </div>
 
 <script>
 (function(){
   "use strict";
+  var LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
+  var I18N = {
+    en: {
+      docTitle: "AI Agent Terminal — sign in",
+      brand: "AI AGENT · secure sign-in",
+      h1Email: "Terminal access",
+      subEmail: "Sign-in is allowed only for the owner's address. We'll email you a one-time code.",
+      emailLabel: "Email",
+      getCode: "Send code",
+      emailHint: "The code is valid for 10 minutes. Sign-in is remembered for 3 days.",
+      h1Code: "Code from email",
+      subCodeA: "We sent 6 digits to",
+      subCodeB: "Enter them here.",
+      codeLabel: "Code",
+      "continue": "Continue",
+      backEmail: "← change email",
+      pin: "PIN",
+      newPin: "New PIN",
+      pinSubSet: "Enter your 6-digit PIN.",
+      pinSubNew: "First sign-in: choose a 6-digit PIN and repeat it. You'll need it on every sign-in.",
+      repeatPin: "Repeat PIN",
+      signIn: "Sign in",
+      backCode: "← back to code",
+      foot: "TLS · one-time code · 2 factors",
+      badEmail: "Enter a valid email",
+      sendFail: "Send failed",
+      sent: "Email sent. Check your inbox and Spam folder.",
+      net: "Network unavailable, try again",
+      code6: "Code must be 6 digits",
+      invalidCode: "Invalid code",
+      pin6: "PIN must be exactly 6 digits",
+      pinMismatch: "PINs do not match",
+      err: "Error",
+      signingIn: "Done, signing in…"
+    },
+    ru: {
+      docTitle: "AI Agent Terminal — вход",
+      brand: "AI AGENT · защищённый вход",
+      h1Email: "Доступ к терминалу",
+      subEmail: "Вход только для подтверждённого адреса. Пришлём одноразовый код на почту.",
+      emailLabel: "Почта",
+      getCode: "Получить код",
+      emailHint: "Код действует 10 минут. Вход запоминается на 3 суток.",
+      h1Code: "Код из письма",
+      subCodeA: "Отправили 6 цифр на",
+      subCodeB: "Введи их сюда.",
+      codeLabel: "Код",
+      "continue": "Продолжить",
+      backEmail: "← изменить почту",
+      pin: "PIN-код",
+      newPin: "Новый PIN",
+      pinSubSet: "Введи свой PIN из 6 цифр.",
+      pinSubNew: "Первый вход: придумай PIN из 6 цифр и повтори. Он понадобится при каждом входе.",
+      repeatPin: "Повтори PIN",
+      signIn: "Войти",
+      backCode: "← к коду",
+      foot: "TLS · одноразовый код · 2 фактора",
+      badEmail: "Введи корректный адрес",
+      sendFail: "Ошибка отправки",
+      sent: "Письмо отправлено. Проверь почту и папку «Спам».",
+      net: "Сеть недоступна, попробуй ещё раз",
+      code6: "Код — 6 цифр",
+      invalidCode: "Неверный код",
+      pin6: "PIN — ровно 6 цифр",
+      pinMismatch: "PIN не совпадает",
+      err: "Ошибка",
+      signingIn: "Готово, входим…"
+    }
+  };
+  function t(key){
+    return (I18N[LANG] && I18N[LANG][key] !== undefined) ? I18N[LANG][key] : (I18N.en[key] !== undefined ? I18N.en[key] : key);
+  }
+  function applyI18n(){
+    try { document.documentElement.lang = LANG; } catch(e){}
+    try { document.title = t('docTitle'); } catch(e){}
+    document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
+  }
+  applyI18n();
+
   var email = "", pending = "", pinSet = true;
 
   function $(id){ return document.getElementById(id); }
@@ -202,52 +281,50 @@
       method: "POST",
       headers: {"Content-Type": "application/json"},
       credentials: "same-origin",
-      body: JSON.stringify(body || {})
+      body: JSON.stringify(Object.assign({}, body || {}, {lang: LANG}))
     }).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(j){ j._status = r.status; return j; });
     });
   }
 
-  // --- шаг 1 ---
+  // --- step 1 ---
   $("btnEmail").addEventListener("click", function(){
     var v = ($("email").value || "").trim();
-    if (!v || v.indexOf("@") < 0) { say("msg1", "Введи корректный адрес", "err"); return; }
+    if (!v || v.indexOf("@") < 0) { say("msg1", t('badEmail'), "err"); return; }
     busy("btnEmail", true); say("msg1", "");
     post("/auth/request", {email: v}).then(function(j){
       busy("btnEmail", false);
-      if (!j.ok) { say("msg1", j.error || "Ошибка отправки", "err"); return; }
+      if (!j.ok) { say("msg1", j.error || t('sendFail'), "err"); return; }
       email = v;
       $("emailShown").textContent = v;
       show("stepCode");
       $("code").value = ""; $("code").focus();
-      say("msg2", "Письмо отправлено. Проверь почту и папку «Спам».", "ok");
+      say("msg2", t('sent'), "ok");
     }).catch(function(){
       busy("btnEmail", false);
-      say("msg1", "Сеть недоступна, попробуй ещё раз", "err");
+      say("msg1", t('net'), "err");
     });
   });
   $("email").addEventListener("keydown", function(e){ if (e.key === "Enter") $("btnEmail").click(); });
 
-  // --- шаг 2 ---
+  // --- step 2 ---
   $("btnCode").addEventListener("click", function(){
     var c = ($("code").value || "").replace(/\D/g, "");
-    if (c.length !== 6) { say("msg2", "Код — 6 цифр", "err"); return; }
+    if (c.length !== 6) { say("msg2", t('code6'), "err"); return; }
     busy("btnCode", true); say("msg2", "");
     post("/auth/verify", {email: email, code: c}).then(function(j){
       busy("btnCode", false);
-      if (!j.ok) { say("msg2", j.error || "Неверный код", "err"); return; }
+      if (!j.ok) { say("msg2", j.error || t('invalidCode'), "err"); return; }
       pending = j.pending || "";
       pinSet = !!j.pin_set;
-      $("pinTitle").textContent = pinSet ? "PIN-код" : "Новый PIN";
-      $("pinSub").textContent = pinSet
-        ? "Введи свой PIN из 6 цифр."
-        : "Первый вход: придумай PIN из 6 цифр и повтори. Он понадобится при каждом входе.";
+      $("pinTitle").textContent = pinSet ? t('pin') : t('newPin');
+      $("pinSub").textContent = pinSet ? t('pinSubSet') : t('pinSubNew');
       $("pin2wrap").style.display = pinSet ? "none" : "block";
       $("pin").value = ""; if ($("pin2")) $("pin2").value = "";
       show("stepPin"); $("pin").focus(); say("msg3", "");
     }).catch(function(){
       busy("btnCode", false);
-      say("msg2", "Сеть недоступна, попробуй ещё раз", "err");
+      say("msg2", t('net'), "err");
     });
   });
   $("code").addEventListener("input", function(){
@@ -256,22 +333,22 @@
   });
   $("code").addEventListener("keydown", function(e){ if (e.key === "Enter") $("btnCode").click(); });
 
-  // --- шаг 3 ---
+  // --- step 3 ---
   $("btnPin").addEventListener("click", function(){
     var p = ($("pin").value || "").replace(/\D/g, "");
-    if (p.length !== 6) { say("msg3", "PIN — ровно 6 цифр", "err"); return; }
+    if (p.length !== 6) { say("msg3", t('pin6'), "err"); return; }
     if (!pinSet) {
       var p2 = ($("pin2").value || "").replace(/\D/g, "");
-      if (p2 !== p) { say("msg3", "PIN не совпадает", "err"); return; }
+      if (p2 !== p) { say("msg3", t('pinMismatch'), "err"); return; }
     }
     busy("btnPin", true); say("msg3", "");
     post("/auth/pin", {pending: pending, pin: p}).then(function(j){
-      if (!j.ok) { busy("btnPin", false); say("msg3", j.error || "Ошибка", "err"); return; }
-      say("msg3", "Готово, входим…", "ok");
+      if (!j.ok) { busy("btnPin", false); say("msg3", j.error || t('err'), "err"); return; }
+      say("msg3", t('signingIn'), "ok");
       window.location.replace("/");
     }).catch(function(){
       busy("btnPin", false);
-      say("msg3", "Сеть недоступна, попробуй ещё раз", "err");
+      say("msg3", t('net'), "err");
     });
   });
   ["pin","pin2"].forEach(function(id){
@@ -283,7 +360,7 @@
   $("backToEmail").addEventListener("click", function(){ show("stepEmail"); $("email").focus(); });
   $("backToCode").addEventListener("click", function(){ show("stepCode"); $("code").focus(); });
 
-  // если уже вошёл — сразу в терминал
+  // if already signed in — go straight to terminal
   fetch("/auth/state", {credentials: "same-origin"}).then(function(r){ return r.json(); })
     .then(function(j){ if (j && j.authed) window.location.replace("/"); }).catch(function(){});
 })();

@@ -5,6 +5,7 @@
 В базе хранятся только хеши: кода (SHA-256), PIN (PBKDF2), токена сессии (SHA-256).
 """
 import hashlib
+import re
 import hmac
 import json
 import os
@@ -168,6 +169,10 @@ def _add_attempt(kind: str, ip: str):
 
 
 # ---------- блокировка IP ----------
+def _tr(lang, ru: str, en: str) -> str:
+    return en if str(lang or "").strip().lower() == "en" else ru
+
+
 
 def _fmt_ts(ts: float) -> str:
     return time.strftime("%d.%m %H:%M", time.localtime(ts))
@@ -210,30 +215,39 @@ def get_block(ip: str):
         return {"until": row["until"], "reason": row["reason"]}
 
 
-def _blocked_response(ip: str):
+def _blocked_response(ip: str, lang: str = "ru"):
     blk = get_block(ip)
     if not blk:
         return None
-    return {
-        "ok": False,
-        "blocked": True,
-        "until": blk["until"],
-        "error": f"IP заблокирован до {_fmt_ts(blk['until'])} ({blk['reason'] or 'подозрительная активность'})",
-    }
+    reason = blk["reason"] or ""
+    if str(lang or "").lower() == "en":
+        m = re.match(r"^(\d+) неверных PIN$", reason)
+        if m:
+            reason = f"{m.group(1)} wrong PINs"
+        reason = reason or "suspicious activity"
+        err = f"IP blocked until {_fmt_ts(blk['until'])} ({reason})"
+    else:
+        err = f"IP заблокирован до {_fmt_ts(blk['until'])} ({reason or 'подозрительная активность'})"
+    return {"ok": False, "blocked": True, "until": blk["until"], "error": err}
 
 
 # ---------- письмо ----------
 
-def _mail_html(code: str) -> str:
+def _mail_html(code: str, lang: str = "ru") -> str:
+    en = str(lang or "").lower() == "en"
+    brand = "AI Agent &middot; access" if en else "AI Agent &middot; доступ"
+    label = "Sign-in code:" if en else "Код входа:"
+    line1 = "The code is valid for 10 minutes and works once.<br>" if en else "Код действует 10 минут и срабатывает один раз.<br>"
+    line2 = "If you didn't request it — just ignore this email." if en else "Если запрос не твой — просто игнорируй письмо."
     return f"""<!doctype html>
 <html><body style="margin:0;background:#070910;padding:32px 16px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif">
   <div style="max-width:480px;margin:0 auto;background:#0d1320;border:1px solid #1e2a3d;border-radius:14px;padding:28px">
-    <div style="font-size:11px;letter-spacing:3px;color:#22d3ee;text-transform:uppercase">AI Agent &middot; доступ</div>
-    <div style="color:#e8fbff;font-size:15px;line-height:1.6;margin:18px 0 10px">Код входа:</div>
+    <div style="font-size:11px;letter-spacing:3px;color:#22d3ee;text-transform:uppercase">{brand}</div>
+    <div style="color:#e8fbff;font-size:15px;line-height:1.6;margin:18px 0 10px">{label}</div>
     <div style="font-family:Consolas,monospace;font-size:34px;letter-spacing:10px;color:#ffffff;background:#070910;border:1px solid #22d3ee44;border-radius:10px;padding:16px 0;text-align:center">{code}</div>
     <div style="color:#7d8da4;font-size:13px;line-height:1.7;margin-top:18px">
-      Код действует 10 минут и срабатывает один раз.<br>
-      Если запрос не твой — просто игнорируй письмо.
+      {line1}
+      {line2}
     </div>
     <div style="color:#3d4a5c;font-size:11px;margin-top:22px;border-top:1px solid #1e2a3d;padding-top:14px">
       {SITE_URL}
@@ -242,7 +256,8 @@ def _mail_html(code: str) -> str:
 </body></html>"""
 
 
-def send_email(to: str, code: str) -> bool:
+def send_email(to: str, code: str, lang: str = "ru") -> bool:
+    en = str(lang or "").lower() == "en"
     api_key = cfg_resend_key()
     if not api_key:
         print("[auth] RESEND_API_KEY не задан")
@@ -250,9 +265,9 @@ def send_email(to: str, code: str) -> bool:
     payload = json.dumps({
         "from": AUTH_FROM,
         "to": [to],
-        "subject": f"Код входа: {code}",
-        "html": _mail_html(code),
-        "text": f"Код входа: {code}\nДействует 10 минут." + (f"\n{SITE_URL}" if SITE_URL else ""),
+        "subject": (f"Sign-in code: {code}" if en else f"Код входа: {code}"),
+        "html": _mail_html(code, lang),
+        "text": ((f"Sign-in code: {code}\nValid for 10 minutes." if en else f"Код входа: {code}\nДействует 10 минут.") + (f"\n{SITE_URL}" if SITE_URL else "")),
     }).encode("utf-8")
     req = urllib.request.Request(
         "https://api.resend.com/emails",
@@ -281,12 +296,12 @@ def send_email(to: str, code: str) -> bool:
 
 # ---------- шаг 1: запрос кода ----------
 
-def request_code(email: str, ip: str):
+def request_code(email: str, ip: str, lang: str = "ru"):
     email = (email or "").strip().lower()
     # ответ одинаковый для любого адреса — не раскрываем, какой разрешён
-    generic = {"ok": True, "sent": True, "message": "Если адрес разрешён, код отправлен"}
+    generic = {"ok": True, "sent": True, "message": _tr(lang, "Если адрес разрешён, код отправлен", "If the address is allowed, the code has been sent")}
 
-    blk = _blocked_response(ip)
+    blk = _blocked_response(ip, lang)
     if blk:
         return blk
 
@@ -294,11 +309,11 @@ def request_code(email: str, ip: str):
         return generic
 
     if _count("fail", ip, 3600) >= MAX_FAIL_PER_HOUR:
-        return {"ok": False, "error": "Слишком много попыток. Повтори через час."}
+        return {"ok": False, "error": _tr(lang, "Слишком много попыток. Повтори через час.", "Too many attempts. Try again in an hour.")}
     if _count("code_req", ip, 600) >= 3 or _count("code_req", ip, 3600) >= 10:
-        return {"ok": False, "error": "Лимит отправок: 3 за 10 минут. Подожди немного."}
+        return {"ok": False, "error": _tr(lang, "Лимит отправок: 3 за 10 минут. Подожди немного.", "Send limit: 3 per 10 minutes. Please wait a bit.")}
     if _count("code_req_all", "all", 3600) >= 20:
-        return {"ok": False, "error": "Общий лимит писем на час исчерпан. Подожди."}
+        return {"ok": False, "error": _tr(lang, "Общий лимит писем на час исчерпан. Подожди.", "Hourly email limit reached. Please wait.")}
 
     code = f"{secrets.randbelow(1000000):06d}"
     now = time.time()
@@ -311,26 +326,26 @@ def request_code(email: str, ip: str):
     _add_attempt("code_req", ip)
     _add_attempt("code_req_all", "all")
 
-    if not send_email(email, code):
-        return {"ok": False, "error": "Не удалось отправить письмо. Проверь почту/ключ Resend."}
+    if not send_email(email, code, lang):
+        return {"ok": False, "error": _tr(lang, "Не удалось отправить письмо. Проверь почту/ключ Resend.", "Could not send the email. Check the address / Resend key.")}
     return generic
 
 
 # ---------- шаг 2: проверка кода ----------
 
-def verify_code(email: str, code: str, ip: str):
+def verify_code(email: str, code: str, ip: str, lang: str = "ru"):
     email = (email or "").strip().lower()
     code = (code or "").strip()
 
-    blk = _blocked_response(ip)
+    blk = _blocked_response(ip, lang)
     if blk:
         return blk
 
     if not email_allowed(email):
         _add_attempt("fail", ip)
-        return {"ok": False, "error": "Неверный код"}
+        return {"ok": False, "error": _tr(lang, "Неверный код", "Invalid code")}
     if _count("fail", ip, 3600) >= MAX_FAIL_PER_HOUR:
-        return {"ok": False, "error": "Слишком много попыток. Блок на час."}
+        return {"ok": False, "error": _tr(lang, "Слишком много попыток. Блок на час.", "Too many attempts. Blocked for an hour.")}
 
     now = time.time()
     with _conn() as c:
@@ -341,20 +356,20 @@ def verify_code(email: str, code: str, ip: str):
 
     if not row:
         _add_attempt("fail", ip)
-        return {"ok": False, "error": "Код не запрашивался. Запроси новый."}
+        return {"ok": False, "error": _tr(lang, "Код не запрашивался. Запроси новый.", "No code was requested. Request a new one.")}
     if row["expires"] < now:
-        return {"ok": False, "error": "Код истёк. Запроси новый."}
+        return {"ok": False, "error": _tr(lang, "Код истёк. Запроси новый.", "Code expired. Request a new one.")}
     if row["tries"] >= MAX_CODE_TRIES:
         with _conn() as c:
             c.execute("UPDATE codes SET used=1 WHERE id=?", (row["id"],))
         _add_attempt("fail", ip)
-        return {"ok": False, "error": "Попытки кончились. Запроси новый код."}
+        return {"ok": False, "error": _tr(lang, "Попытки кончились. Запроси новый код.", "No attempts left. Request a new code.")}
 
     if not hmac.compare_digest(row["code_hash"], _h(code)):
         with _conn() as c:
             c.execute("UPDATE codes SET tries=tries+1 WHERE id=?", (row["id"],))
         _add_attempt("fail", ip)
-        return {"ok": False, "error": "Неверный код"}
+        return {"ok": False, "error": _tr(lang, "Неверный код", "Invalid code")}
 
     token = secrets.token_urlsafe(32)
     with _conn() as c:
@@ -368,16 +383,16 @@ def verify_code(email: str, code: str, ip: str):
 
 # ---------- шаг 3: PIN ----------
 
-def confirm_pin(pending: str, pin: str, ip: str, ua: str = ""):
+def confirm_pin(pending: str, pin: str, ip: str, ua: str = "", lang: str = "ru"):
     pending = (pending or "").strip()
     pin = (pin or "").strip()
 
-    blk = _blocked_response(ip)
+    blk = _blocked_response(ip, lang)
     if blk:
         return blk
 
     if not (pin.isdigit() and len(pin) == 6):
-        return {"ok": False, "error": "PIN — ровно 6 цифр"}
+        return {"ok": False, "error": _tr(lang, "PIN — ровно 6 цифр", "PIN must be exactly 6 digits")}
 
     was_set = pin_is_set()
     now = time.time()
@@ -386,12 +401,12 @@ def confirm_pin(pending: str, pin: str, ip: str, ua: str = ""):
         row = dict(row) if row else None
 
     if not row or row["used"] or row["expires"] < now:
-        return {"ok": False, "error": "Время входа истекло. Запроси новый код."}
+        return {"ok": False, "error": _tr(lang, "Время входа истекло. Запроси новый код.", "Sign-in session expired. Request a new code.")}
     if row["tries"] >= MAX_PIN_TRIES:
         with _conn() as c:
             c.execute("UPDATE pendings SET used=1 WHERE token_hash=?", (_h(pending),))
         _add_attempt("fail", ip)
-        return {"ok": False, "error": "Много неверных PIN. Запроси новый код."}
+        return {"ok": False, "error": _tr(lang, "Много неверных PIN. Запроси новый код.", "Too many wrong PINs. Request a new code.")}
 
     if was_set and not check_pin(pin):
         with _conn() as c:
@@ -402,7 +417,7 @@ def confirm_pin(pending: str, pin: str, ip: str, ua: str = ""):
         if fails >= MAX_PIN_FAILS_BEFORE_BLOCK:
             with _conn() as c:
                 c.execute("UPDATE pendings SET used=1 WHERE token_hash=?", (_h(pending),))
-            block_ip(ip, BLOCK_SECONDS, f"{fails} неверных PIN")
+            block_ip(ip, BLOCK_SECONDS, _tr(lang, f"{fails} неверных PIN", f"{fails} wrong PINs"))
             until = now + BLOCK_SECONDS
             blk = get_block(ip)
             if blk:
@@ -411,10 +426,10 @@ def confirm_pin(pending: str, pin: str, ip: str, ua: str = ""):
                 "ok": False,
                 "blocked": True,
                 "until": until,
-                "error": f"3 неверных PIN — IP заблокирован на 3 суток, до {_fmt_ts(until)}",
+                "error": _tr(lang, f"3 неверных PIN — IP заблокирован на 3 суток, до {_fmt_ts(until)}", f"3 wrong PINs — IP blocked for 3 days, until {_fmt_ts(until)}"),
             }
         left = min(MAX_PIN_TRIES - int(row["tries"]) - 1, MAX_PIN_FAILS_BEFORE_BLOCK - fails)
-        return {"ok": False, "error": f"Неверный PIN. Осталось попыток: {max(left, 0)}"}
+        return {"ok": False, "error": _tr(lang, f"Неверный PIN. Осталось попыток: {max(left, 0)}", f"Wrong PIN. Attempts left: {max(left, 0)}")}
 
     if not was_set:
         set_pin(pin)

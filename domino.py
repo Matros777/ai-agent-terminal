@@ -36,7 +36,8 @@ def _norm(t):
 
 
 class DominoGame:
-    def __init__(self, seed=None):
+    def __init__(self, seed=None, lang="en"):
+        self.lang = "ru" if str(lang).strip().lower() == "ru" else "en"
         self.rng = random.Random(seed)
         tiles = full_set()
         self.rng.shuffle(tiles)
@@ -48,20 +49,21 @@ class DominoGame:
         self.board = []          # [(l, r), ...] слева направо
         self.left = None
         self.right = None
+        self._msg_pair = ("", "")
 
         ps, asum = hand_sum(self.player), hand_sum(self.agent)
         if ps < asum:
             self.turn = "player"
             self.first = "player"
-            self.first_reason = f"у вас меньше очков ({ps} против {asum}) — ваш ход"
+            self.first_reason = self._msg(f"у вас меньше очков ({ps} против {asum}) — ваш ход", f"you have fewer points ({ps} vs {asum}) — your turn")
         elif asum < ps:
             self.turn = "agent"
             self.first = "agent"
-            self.first_reason = f"у агента меньше очков ({asum} против {ps}) — он ходит первым"
+            self.first_reason = self._msg(f"у агента меньше очков ({asum} против {ps}) — он ходит первым", f"the agent has fewer points ({asum} vs {ps}) — it goes first")
         else:
             self.turn = self.rng.choice(["player", "agent"])
             self.first = self.turn
-            self.first_reason = f"равные очки ({ps}) — первым ходит {'вы' if self.turn == 'player' else 'агент'}"
+            self.first_reason = self._msg(f"равные очки ({ps}) — первым ходит {'вы' if self.turn == 'player' else 'агент'}", f"equal points ({ps}) — {'you go' if self.turn == 'player' else 'the agent goes'} first")
 
         self.winner = None
         self.message = self.first_reason
@@ -75,6 +77,13 @@ class DominoGame:
         self.history = []          # [{"who": "player"|"agent", "tile": [a,b], "side": ...}]
 
     # ---------- утилиты ----------
+    def _t(self, ru, en):
+        return en if self.lang == "en" else ru
+
+    def _msg(self, ru, en):
+        self._msg_pair = (ru, en)
+        return en if self.lang == "en" else ru
+
 
     @staticmethod
     def _fits_end(tile, end):
@@ -116,23 +125,23 @@ class DominoGame:
     def _check_win(self):
         if not self.player:
             self.winner = "player"
-            self.message = "Вы выиграли — все кости выложены!"
+            self.message = self._msg("Вы выиграли — все кости выложены!", "You win — all tiles played!")
             return True
         if not self.agent:
             self.winner = "agent"
-            self.message = "Агент выиграл — вышел из костей первым."
+            self.message = self._msg("Агент выиграл — вышел из костей первым.", "The agent wins — it ran out of tiles first.")
             return True
         if not self.boneyard and not self.can_play(self.player) and not self.can_play(self.agent):
             ps, asum = hand_sum(self.player), hand_sum(self.agent)
             if ps < asum:
                 self.winner = "player"
-                self.message = f"Рыба! У вас меньше очков ({ps} против {asum}) — победа."
+                self.message = self._msg(f"Рыба! У вас меньше очков ({ps} против {asum}) — победа.", f"Blocked! You have fewer points ({ps} vs {asum}) — you win.")
             elif asum < ps:
                 self.winner = "agent"
-                self.message = f"Рыба! У агента меньше очков ({asum} против {ps}) — он победил."
+                self.message = self._msg(f"Рыба! У агента меньше очков ({asum} против {ps}) — он победил.", f"Blocked! The agent has fewer points ({asum} vs {ps}) — it wins.")
             else:
                 self.winner = "draw"
-                self.message = f"Рыба и равные очки ({ps}) — ничья."
+                self.message = self._msg(f"Рыба и равные очки ({ps}) — ничья.", f"Blocked with equal points ({ps}) — draw.")
             return True
         return False
 
@@ -140,19 +149,19 @@ class DominoGame:
 
     def play_player(self, tile, side="auto"):
         if self.winner:
-            return {"ok": False, "error": "Игра окончена"}
+            return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.turn != "player":
-            return {"ok": False, "error": "Сейчас ход агента"}
+            return {"ok": False, "error": self._t("Сейчас ход агента", "It's the agent's turn")}
 
         tile = _norm(tile)
         if tile not in self.player:
-            return {"ok": False, "error": "Такой кости нет на руке"}
+            return {"ok": False, "error": self._t("Такой кости нет на руке", "You don't have that tile")}
 
         if self.left is None:
             self.player.remove(tile)
             self._place_first(tile)
             self.moves += 1
-            self.message = "Вы начали игру."
+            self.message = self._msg("Вы начали игру.", "You started the game.")
             self.turn = "agent"
             self._check_win()
             return {"ok": True}
@@ -160,15 +169,15 @@ class DominoGame:
         fits_left = self._fits_end(tile, self.left)
         fits_right = self._fits_end(tile, self.right)
         if not fits_left and not fits_right:
-            return {"ok": False, "error": "Кость не подходит ни к одному концу"}
+            return {"ok": False, "error": self._t("Кость не подходит ни к одному концу", "Tile doesn't fit either end")}
 
         if side not in ("left", "right"):
             side = "left" if fits_left else "right"
 
         if side == "left" and not fits_left:
-            return {"ok": False, "error": "Кость не подходит к левому концу"}
+            return {"ok": False, "error": self._t("Кость не подходит к левому концу", "Tile doesn't fit the left end")}
         if side == "right" and not fits_right:
-            return {"ok": False, "error": "Кость не подходит к правому концу"}
+            return {"ok": False, "error": self._t("Кость не подходит к правому концу", "Tile doesn't fit the right end")}
 
         self.player.remove(tile)
         if side == "left":
@@ -177,36 +186,36 @@ class DominoGame:
             self._place_right(tile)
         self.moves += 1
         self.history.append({"who": "player", "tile": list(tile), "side": side})
-        self.message = "Ваш ход принят."
+        self.message = self._msg("Ваш ход принят.", "Move accepted.")
         self.turn = "agent"
         self._check_win()
         return {"ok": True}
 
     def draw_player(self):
         if self.winner:
-            return {"ok": False, "error": "Игра окончена"}
+            return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.turn != "player":
-            return {"ok": False, "error": "Сейчас ход агента"}
+            return {"ok": False, "error": self._t("Сейчас ход агента", "It's the agent's turn")}
         if not self.boneyard:
-            return {"ok": False, "error": "Базар пуст — пропускайте ход"}
+            return {"ok": False, "error": self._t("Базар пуст — пропускайте ход", "Boneyard is empty — pass your turn")}
         if self.can_play(self.player):
-            return {"ok": False, "error": "У вас есть ход — берите только если ходов нет"}
+            return {"ok": False, "error": self._t("У вас есть ход — берите только если ходов нет", "You have a move — draw only when you cannot play")}
         tile = self.boneyard.pop()
         self.player.append(tile)
         self.player.sort()
-        self.message = f"Взяли кость из базара: {tile[0]}:{tile[1]}"
+        self.message = self._msg(f"Взяли кость из базара: {tile[0]}:{tile[1]}", f"Drew a tile from the boneyard: {tile[0]}:{tile[1]}")
         return {"ok": True, "tile": tile}
 
     def pass_player(self):
         if self.winner:
-            return {"ok": False, "error": "Игра окончена"}
+            return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.turn != "player":
-            return {"ok": False, "error": "Сейчас ход агента"}
+            return {"ok": False, "error": self._t("Сейчас ход агента", "It's the agent's turn")}
         if self.can_play(self.player):
-            return {"ok": False, "error": "У вас есть ход — пропускать нельзя"}
+            return {"ok": False, "error": self._t("У вас есть ход — пропускать нельзя", "You have a move — you cannot pass")}
         if self.boneyard:
-            return {"ok": False, "error": "Сначала возьмите кость из базара"}
-        self.message = "Вы пропустили ход."
+            return {"ok": False, "error": self._t("Сначала возьмите кость из базара", "Draw a tile from the boneyard first")}
+        self.message = self._msg("Вы пропустили ход.", "You passed.")
         self.turn = "agent"
         self._check_win()
         return {"ok": True}
@@ -249,19 +258,19 @@ class DominoGame:
     def apply_agent_move(self, tile, side="auto"):
         """Применить ход агента (используется и алгоритмом, и LLM)."""
         if self.winner:
-            return {"ok": False, "error": "Игра окончена"}
+            return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.turn != "agent":
-            return {"ok": False, "error": "Сейчас не ход агента"}
+            return {"ok": False, "error": self._t("Сейчас не ход агента", "It's not the agent's turn")}
 
         tile = _norm(tuple(tile))
         if tile not in self.agent:
-            return {"ok": False, "error": "Такой кости нет у агента"}
+            return {"ok": False, "error": self._t("Такой кости нет у агента", "The agent doesn't have that tile")}
 
         if self.left is None:
             self.agent.remove(tile)
             self._place_first(tile)
             self.moves += 1
-            self.message = "Агент начал игру."
+            self.message = self._msg("Агент начал игру.", "The agent started the game.")
             self.turn = "player"
             self._check_win()
             return {"ok": True, "action": "play", "tile": list(tile), "side": "left"}
@@ -269,21 +278,21 @@ class DominoGame:
         fits_left = self._fits_end(tile, self.left)
         fits_right = self._fits_end(tile, self.right)
         if not fits_left and not fits_right:
-            return {"ok": False, "error": "Кость не подходит ни к одному концу"}
+            return {"ok": False, "error": self._t("Кость не подходит ни к одному концу", "Tile doesn't fit either end")}
         if side not in ("left", "right"):
             side = "left" if fits_left else "right"
         if side == "left" and not fits_left:
-            return {"ok": False, "error": "Кость не подходит к левому концу"}
+            return {"ok": False, "error": self._t("Кость не подходит к левому концу", "Tile doesn't fit the left end")}
         if side == "right" and not fits_right:
-            return {"ok": False, "error": "Кость не подходит к правому концу"}
+            return {"ok": False, "error": self._t("Кость не подходит к правому концу", "Tile doesn't fit the right end")}
 
         self.agent.remove(tile)
         if side == "left":
             self._place_left(tile)
-            self.message = f"Агент поставил {tile[0]}:{tile[1]} влево"
+            self.message = self._msg(f"Агент поставил {tile[0]}:{tile[1]} влево", f"The agent played {tile[0]}:{tile[1]} to the left")
         else:
             self._place_right(tile)
-            self.message = f"Агент поставил {tile[0]}:{tile[1]} вправо"
+            self.message = self._msg(f"Агент поставил {tile[0]}:{tile[1]} вправо", f"The agent played {tile[0]}:{tile[1]} to the right")
         self.moves += 1
         self.history.append({"who": "agent", "tile": list(tile), "side": side})
         self.turn = "player"
@@ -292,21 +301,21 @@ class DominoGame:
 
     def agent_draw(self):
         if self.winner:
-            return {"ok": False, "error": "Игра окончена"}
+            return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if not self.boneyard:
-            return {"ok": False, "error": "Базар пуст"}
+            return {"ok": False, "error": self._t("Базар пуст", "Boneyard is empty")}
         tile = self.boneyard.pop()
         self.agent.append(tile)
         self.agent.sort()
-        self.message = "Агент взял кость из базара."
+        self.message = self._msg("Агент взял кость из базара.", "The agent drew a tile from the boneyard.")
         return {"ok": True, "action": "draw"}
 
     def agent_pass(self):
         if self.winner:
-            return {"ok": False, "error": "Игра окончена"}
+            return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.boneyard:
-            return {"ok": False, "error": "Сначала добор из базара"}
-        self.message = "Агент пропустил ход — нет подходящих костей."
+            return {"ok": False, "error": self._t("Сначала добор из базара", "Draw from the boneyard first")}
+        self.message = self._msg("Агент пропустил ход — нет подходящих костей.", "The agent passed — no fitting tiles.")
         self.turn = "player"
         self._check_win()
         return {"ok": True, "action": "pass"}
@@ -314,9 +323,9 @@ class DominoGame:
     def play_agent(self):
         """Один шаг алгоритмического агента: ход / добор / пропуск."""
         if self.winner:
-            return {"ok": False, "error": "Игра окончена"}
+            return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.turn != "agent":
-            return {"ok": False, "error": "Сейчас ваш ход"}
+            return {"ok": False, "error": self._t("Сейчас ваш ход", "It's your turn")}
 
         choice = self._agent_choose()
         if choice:
@@ -357,7 +366,7 @@ class DominoGame:
             "player_left": len(self.player),
             "agent_left": len(self.agent),
             "player_can_play": [list(t) for t in self.can_play(self.player)] if not self.winner else [],
-            "message": self.message,
+            "message": (self._msg_pair[1] if self.lang == "en" else self._msg_pair[0]) or self.message,
             "first": self.first,
             "moves": self.moves,
             "brain": self.brain,

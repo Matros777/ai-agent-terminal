@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Домино · AI Agent Terminal</title>
-<meta name="description" content="Домино против ИИ-агента: неоновые кости, локальные модели и алгоритм-соперник.">
+<title>Domino · AI Agent Terminal</title>
+<meta name="description" id="metaDesc" content="Domino vs AI agent: local models and an algorithm opponent.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AI Agent Terminal">
-<meta property="og:title" content="Домино · AI Agent Terminal">
-<meta property="og:description" content="Играй в домино против ИИ-агента: алгоритм или локальная модель, Elo-рейтинг, красивые кости.">
+<meta property="og:title" id="ogTitle" content="Domino · AI Agent Terminal">
+<meta property="og:description" id="ogDesc" content="Play domino against an AI agent: algorithm or local model, Elo rating, nice tiles.">
 <meta property="og:image" content="/assets/ai-agent-16x9.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="720">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Домино · AI Agent Terminal">
+<meta name="twitter:title" id="twTitle" content="Domino · AI Agent Terminal">
 <meta name="twitter:image" content="/assets/ai-agent-16x9.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -199,55 +199,168 @@
 <body>
 
 <header>
-  <a class="back" href="/">← агент</a>
-  <h1>ДОМИНО <span>// AI AGENT</span></h1>
+  <a class="back" href="/" data-i18n="back">← agent</a>
+  <h1><span data-i18n="h1">DOMINO</span> <span>// AI AGENT</span></h1>
   <div class="spacer"></div>
-  <div class="score">ВЫ <b id="pScore">0</b><span class="vs">·</span>АГЕНТ <b id="aScore">0</b></div>
+  <div class="score"><span data-i18n="you">YOU</span> <b id="pScore">0</b><span class="vs">·</span><span data-i18n="agent">AGENT</span> <b id="aScore">0</b></div>
 </header>
 
 <main>
   <div>
-    <div class="row-label pink"><i></i> агент · <span id="agentCount">7</span> костей</div>
+    <div class="row-label pink"><i></i> <span data-i18n="agent">AGENT</span> · <span id="agentCount">7</span> <span data-i18n="tiles">tiles</span></div>
     <div class="hand" id="agentHand"></div>
   </div>
 
   <section class="board">
     <div class="ends">
-      <span>концы:</span> <b id="leftEnd">—</b> <span style="color:#3d5568">·····</span> <b id="rightEnd">—</b>
+      <span data-i18n="ends">ends:</span> <b id="leftEnd">—</b> <span style="color:#3d5568">·····</span> <b id="rightEnd">—</b>
       <div class="spacer"></div>
-      <span>базар: <b id="birdCount">14</b></span>
+      <span><span data-i18n="boneyard">boneyard:</span> <b id="birdCount">14</b></span>
     </div>
     <div class="chain" id="chain">
-      <div class="empty-board">ПОЛЕ ПУСТО — ПЕРВЫЙ ХОД</div>
+      <div class="empty-board" data-i18n="boardEmpty">BOARD EMPTY — FIRST MOVE</div>
     </div>
   </section>
 
   <div class="status">
-    <div id="statusMsg">Раздача…</div>
+    <div id="statusMsg" data-i18n="dealing">Dealing…</div>
     <div class="buttons">
-      <select id="opponent" class="sel" onchange="setBrain()" title="Соперник"></select>
-      <button id="btnNew" class="primary">НОВАЯ ИГРА</button>
-      <button id="btnDraw">ВЗЯТЬ ИЗ БАЗАРА</button>
-      <button id="btnPass">ПРОПУСТИТЬ</button>
-      <button id="btnReveal">ПОКАЗАТЬ АГЕНТА</button>
+      <select id="opponent" class="sel" onchange="setBrain()" title="Opponent" data-i18n-title="opponent"></select>
+      <button id="btnNew" class="primary" data-i18n="newGame">NEW GAME</button>
+      <button id="btnDraw" data-i18n="drawTile">DRAW TILE</button>
+      <button id="btnPass" data-i18n="pass">PASS</button>
+      <button id="btnReveal" data-i18n="showAgent">SHOW AGENT</button>
     </div>
   </div>
 
   <div>
-    <div class="row-label"><i></i> ваша рука · <span id="myCount">7</span></div>
+    <div class="row-label"><i></i> <span data-i18n="yourHand">your hand</span> · <span id="myCount">7</span></div>
     <div class="hand" id="myHand"></div>
   </div>
 </main>
 
 <div class="overlay" id="overlay">
   <div class="overlay-card">
-    <h2 id="ovTitle">ИГРА ОКОНЧЕНА</h2>
+    <h2 id="ovTitle" data-i18n="gameOver">GAME OVER</h2>
     <p id="ovText"></p>
-    <button class="primary" onclick="newGame()">ИГРАТЬ ЕЩЁ</button>
+    <button class="primary" onclick="newGame()" data-i18n="playAgain">PLAY AGAIN</button>
   </div>
 </div>
 
 <script>
+/* ---------------- language (shared with main page via localStorage ai_lang) ---------------- */
+const LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
+const I18N = {
+  en: {
+    back: "← agent",
+    h1: "DOMINO",
+    you: "YOU",
+    agent: "AGENT",
+    tiles: "tiles",
+    ends: "ends:",
+    boneyard: "boneyard:",
+    boardEmpty: "BOARD EMPTY — FIRST MOVE",
+    dealing: "Dealing…",
+    opponent: "Opponent",
+    newGame: "NEW GAME",
+    drawTile: "DRAW TILE",
+    pass: "PASS",
+    showAgent: "SHOW AGENT",
+    hideAgent: "HIDE AGENT",
+    yourHand: "your hand",
+    gameOver: "GAME OVER",
+    playAgain: "PLAY AGAIN",
+    algorithm: "Algorithm",
+    yourTurn: "YOUR TURN",
+    agentThinking: "AGENT THINKING…",
+    playable: "playable",
+    placeWhere: "Where to place {tile}?",
+    leftBtn: "◀ LEFT",
+    rightBtn: "RIGHT ▶",
+    agentPlays: "AGENT PLAYS {tile}",
+    agentDraws: "AGENT DRAWS FROM BONEYARD",
+    agentPasses: "AGENT PASSES",
+    moveError: "Move failed",
+    drawError: "Cannot draw",
+    passError: "Cannot pass",
+    dealingTiles: "Dealing tiles…",
+    youWin: "YOU WIN",
+    agentWins: "AGENT WINS",
+    draw: "DRAW",
+    score: "score",
+    switching: "Switching opponent…",
+    switchError: "Could not switch",
+    errJson: "Server returned invalid JSON",
+    docTitle: "Domino · AI Agent Terminal",
+    docDesc: "Domino vs AI agent: local models and an algorithm opponent.",
+    ogTitle: "Domino · AI Agent Terminal",
+    ogDesc: "Play domino against an AI agent: algorithm or local model, Elo rating, nice tiles."
+  },
+  ru: {
+    back: "← агент",
+    h1: "ДОМИНО",
+    you: "ВЫ",
+    agent: "АГЕНТ",
+    tiles: "костей",
+    ends: "концы:",
+    boneyard: "базар:",
+    boardEmpty: "ПОЛЕ ПУСТО — ПЕРВЫЙ ХОД",
+    dealing: "Раздача…",
+    opponent: "Соперник",
+    newGame: "НОВАЯ ИГРА",
+    drawTile: "ВЗЯТЬ ИЗ БАЗАРА",
+    pass: "ПРОПУСТИТЬ",
+    showAgent: "ПОКАЗАТЬ АГЕНТА",
+    hideAgent: "СКРЫТЬ АГЕНТА",
+    yourHand: "ваша рука",
+    gameOver: "ИГРА ОКОНЧЕНА",
+    playAgain: "ИГРАТЬ ЕЩЁ",
+    algorithm: "Алгоритм",
+    yourTurn: "ВАШ ХОД",
+    agentThinking: "АГЕНТ ДУМАЕТ…",
+    playable: "доступно",
+    placeWhere: "Куда поставить {tile}?",
+    leftBtn: "◀ ВЛЕВО",
+    rightBtn: "ВПРАВО ▶",
+    agentPlays: "АГЕНТ СТАВИТ {tile}",
+    agentDraws: "АГЕНТ БЕРЁТ ИЗ БАЗАРА",
+    agentPasses: "АГЕНТ ПРОПУСКАЕТ ХОД",
+    moveError: "Ошибка хода",
+    drawError: "Нельзя взять",
+    passError: "Нельзя пропустить",
+    dealingTiles: "Раздача костей…",
+    youWin: "ВЫ ВЫИГРАЛИ",
+    agentWins: "АГЕНТ ВЫИГРАЛ",
+    draw: "НИЧЬЯ",
+    score: "счёт",
+    switching: "Переключение соперника…",
+    switchError: "Не удалось переключить",
+    errJson: "Сервер вернул не JSON",
+    docTitle: "Домино · AI Agent Terminal",
+    docDesc: "Домино против ИИ-агента: локальные модели и алгоритм-соперник.",
+    ogTitle: "Домино · AI Agent Terminal",
+    ogDesc: "Играй в домино против ИИ-агента: алгоритм или локальная модель, Elo-рейтинг, красивые кости."
+  }
+};
+function t(key, vars){
+  let v = (I18N[LANG] && I18N[LANG][key] !== undefined) ? I18N[LANG][key] : (I18N.en[key] !== undefined ? I18N.en[key] : key);
+  if (vars) Object.keys(vars).forEach(function(k){ v = v.split('{' + k + '}').join(vars[k]); });
+  return v;
+}
+function applyI18n(){
+  try { document.documentElement.lang = LANG; } catch(e){}
+  try { document.title = t('docTitle'); } catch(e){}
+  const md = document.getElementById('metaDesc'); if (md) md.setAttribute('content', t('docDesc'));
+  const ogt = document.getElementById('ogTitle'); if (ogt) ogt.setAttribute('content', t('ogTitle'));
+  const ogd = document.getElementById('ogDesc'); if (ogd) ogd.setAttribute('content', t('ogDesc'));
+  const twt = document.getElementById('twTitle'); if (twt) twt.setAttribute('content', t('ogTitle'));
+  document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-title]').forEach(function(el){
+    const s = t(el.getAttribute('data-i18n-title')); el.title = s; el.setAttribute('aria-label', s);
+  });
+}
+applyI18n();
+
 /* ---------------- утилиты ---------------- */
 const PIP_POS = {
   0: [],
@@ -305,13 +418,14 @@ function setStatus(html){ $('statusMsg').innerHTML = html; }
 
 /* ---------------- API ---------------- */
 async function post(path, body){
+  const payload = Object.assign({}, body || {}, {lang: LANG});
   const r = await fetch(path, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: body ? JSON.stringify(body) : undefined
+    body: JSON.stringify(payload)
   });
   let j = null;
-  try { j = await r.json(); } catch(e) { j = {ok:false, error:'Сервер вернул не JSON'}; }
+  try { j = await r.json(); } catch(e) { j = {ok:false, error:t('errJson')}; }
   return j;
 }
 
@@ -321,7 +435,7 @@ function render(){
 
   $('pScore').textContent = S.player_score;
   $('aScore').textContent = S.agent_score;
-  $('agentCount').textContent = S.agent_count + ' / ' + S.agent_left;
+  $('agentCount').textContent = S.agent_count;
   $('myCount').textContent = S.player_left;
   $('birdCount').textContent = S.boneyard;
   $('leftEnd').textContent = S.left === null ? '—' : S.left;
@@ -345,7 +459,7 @@ function render(){
   if (!S.chain || !S.chain.length) {
     const e = document.createElement('div');
     e.className = 'empty-board';
-    e.textContent = 'ПОЛЕ ПУСТО — ПЕРВЫЙ ХОД';
+    e.textContent = t('boardEmpty');
     chain.appendChild(e);
   } else {
     for (const [l, r] of S.chain) chain.appendChild(tileEl(l, r));
@@ -370,13 +484,13 @@ function render(){
   // кнопки
   $('btnDraw').disabled = !myTurn || S.boneyard === 0 || (S.player_can_play || []).length > 0;
   $('btnPass').disabled = !myTurn || S.boneyard > 0 || (S.player_can_play || []).length > 0;
-  $('btnReveal').textContent = revealed ? 'СКРЫТЬ АГЕНТА' : 'ПОКАЗАТЬ АГЕНТА';
+  $('btnReveal').textContent = revealed ? t('hideAgent') : t('showAgent');
 
   const sel = $('opponent');
   if (sel) sel.value = (S.brain && S.brain !== 'algo' && S.model) ? S.model : 'algo';
 
   // статус
-  const who = (S.brain && S.brain !== 'algo' && S.model) ? S.model : 'алгоритм';
+  const who = (S.brain && S.brain !== 'algo' && S.model) ? S.model : t('algorithm');
   if (S.winner) {
     setStatus('<span class="turn-me">' + escapeHtml(S.message) + '</span>');
     showOverlay();
@@ -384,10 +498,10 @@ function render(){
     setStatus('…');
   } else if (S.turn === 'player') {
     const canCount = (S.player_can_play || []).length;
-    setStatus('<span class="turn-me">ВАШ ХОД</span> · ' + escapeHtml(S.message) +
-      ' · доступно: ' + canCount);
+    setStatus('<span class="turn-me">' + t('yourTurn') + '</span> · ' + escapeHtml(S.message) +
+      ' · ' + t('playable') + ': ' + canCount);
   } else {
-    setStatus('<span class="turn-ai">АГЕНТ ДУМАЕТ…</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
+    setStatus('<span class="turn-ai">' + t('agentThinking') + '</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
   }
 }
 
@@ -409,9 +523,9 @@ async function chooseSide(a, b){
   const canL = fitsEnd([a, b], S.left);
   const canR = fitsEnd([a, b], S.right);
   if (canL && canR) {
-    setStatus('Куда поставить <b>' + a + ':' + b + '</b>? ' +
-      '<button onclick="play([' + a + ',' + b + '],\'left\')">◀ ВЛЕВО</button> ' +
-      '<button onclick="play([' + a + ',' + b + '],\'right\')">ВПРАВО ▶</button>');
+    setStatus(t('placeWhere', {tile: a + ':' + b}) + ' ' +
+      '<button onclick="play([' + a + ',' + b + '],\'left\')">' + t('leftBtn') + '</button> ' +
+      '<button onclick="play([' + a + ',' + b + '],\'right\')">' + t('rightBtn') + '</button>');
     return;
   }
   await play([a, b], canL ? 'left' : 'right');
@@ -425,7 +539,7 @@ async function play(tile, side){
   const d = await post('/api/domino/play', {tile, side});
   if (!d.ok) {
     busy = false;
-    setStatus('⚠ ' + escapeHtml(d.error || 'Ошибка хода'));
+    setStatus('⚠ ' + escapeHtml(d.error || t('moveError')));
     if (d.state) { S = d.state; }
     render();
     return;
@@ -441,11 +555,11 @@ async function animateAgent(actions){
   busy = true;
   for (const act of actions) {
     if (act.action === 'play') {
-      setStatus('<span class="turn-ai">АГЕНТ СТАВИТ ' + act.tile[0] + ':' + act.tile[1] + '</span>');
+      setStatus('<span class="turn-ai">' + t('agentPlays', {tile: act.tile[0] + ':' + act.tile[1]}) + '</span>');
     } else if (act.action === 'draw') {
-      setStatus('<span class="turn-ai">АГЕНТ БЕРЁТ ИЗ БАЗАРА</span>');
+      setStatus('<span class="turn-ai">' + t('agentDraws') + '</span>');
     } else {
-      setStatus('<span class="turn-ai">АГЕНТ ПРОПУСКАЕТ ХОД</span>');
+      setStatus('<span class="turn-ai">' + t('agentPasses') + '</span>');
     }
     await sleep(650);
   }
@@ -458,7 +572,7 @@ async function drawTile(){
   const d = await post('/api/domino/draw');
   busy = false;
   if (d.state) S = d.state;
-  if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || 'Нельзя взять'));
+  if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || t('drawError')));
   render();
 }
 
@@ -467,7 +581,7 @@ async function passTurn(){
   busy = true; render();
   const d = await post('/api/domino/pass');
   if (d.ok && d.state) S = d.state;
-  if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || 'Нельзя пропустить'));
+  if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || t('passError')));
   busy = false;
   render();
   if (d.actions && d.actions.length) { await animateAgent(d.actions); render(); }
@@ -478,7 +592,7 @@ async function newGame(){
   if (busy) return;
   busy = true;
   hideOverlay();
-  setStatus('Раздача костей…');
+  setStatus(t('dealingTiles'));
   const d = await post('/api/domino/new');
   S = d.state;
   busy = false;
@@ -489,9 +603,9 @@ async function newGame(){
 /* ---------------- оверлей ---------------- */
 function showOverlay(){
   const ov = $('overlay');
-  $('ovTitle').textContent = S.winner === 'player' ? 'ВЫ ВЫИГРАЛИ' :
-                              S.winner === 'agent' ? 'АГЕНТ ВЫИГРАЛ' : 'НИЧЬЯ';
-  $('ovText').textContent = S.message + ' · счёт ' + S.player_score + ' : ' + S.agent_score;
+  $('ovTitle').textContent = S.winner === 'player' ? t('youWin') :
+                              S.winner === 'agent' ? t('agentWins') : t('draw');
+  $('ovText').textContent = S.message + ' · ' + t('score') + ' ' + S.player_score + ' : ' + S.agent_score;
   ov.classList.add('show');
 }
 function hideOverlay(){ $('overlay').classList.remove('show'); }
@@ -501,7 +615,7 @@ async function loadOpponents(){
   try{
     const d = await (await fetch('/api/models')).json();
     const sel = $('opponent');
-    sel.innerHTML = '<option value="algo">🤖 Алгоритм</option>' +
+    sel.innerHTML = '<option value="algo">🤖 ' + t('algorithm') + '</option>' +
       (d.models || []).map(m => `<option value="${m.id}">${m.icon} ${m.name}</option>`).join('');
     if (S && S.brain && S.brain !== 'algo' && S.model) sel.value = S.model;
   }catch(e){ /* ignore */ }
@@ -510,10 +624,10 @@ async function loadOpponents(){
 async function setBrain(){
   const v = $('opponent').value;
   const body = (v === 'algo') ? {brain:'algo'} : {brain:'llm', model:v};
-  setStatus('Переключение соперника…');
+  setStatus(t('switching'));
   const d = await post('/api/domino/brain', body);
   if (d.ok && d.state) { S = d.state; render(); }
-  else setStatus('⚠ ' + escapeHtml(d.error || 'Не удалось переключить'));
+  else setStatus('⚠ ' + escapeHtml(d.error || t('switchError')));
 }
 
 /* ---------------- init ---------------- */
@@ -524,13 +638,21 @@ $('btnReveal').onclick = () => { revealed = !revealed; render(); };
 
 (async () => {
   await loadOpponents();
-  const r = await fetch('/api/domino');
+  const r = await fetch('/api/domino?lang=' + encodeURIComponent(LANG));
   if (r.ok) {
     const d = await r.json();
-    if (d.ok) { S = d.state; if (S.brain !== 'algo' && S.model) $('opponent').value = S.model; render(); return; }
+    if (d.ok) {
+      S = d.state;
+      if (S.brain !== 'algo' && S.model) $('opponent').value = S.model;
+      render();
+      return;
+    }
   }
   await newGame();
 })();
+
+// follow language changes made on the main page (another tab)
+window.addEventListener('storage', function(e){ if (e.key === 'ai_lang') location.reload(); });
 </script>
 </body>
 </html>
