@@ -418,6 +418,8 @@ def ensure_git_defaults():
             _g(["config", "--global", "user.name", GIT_IDENTITY_NAME])
         if not _g(["config", "--global", "--get", "user.email"]).strip():
             _g(["config", "--global", "user.email", GIT_IDENTITY_EMAIL])
+        if not _g(["config", "--global", "--get", "init.defaultBranch"]).strip():
+            _g(["config", "--global", "init.defaultBranch", "main"])
 
         try:
             sb, _why = _sandbox_check()
@@ -442,6 +444,8 @@ def ensure_git_defaults():
             _sb("git config --global user.name " + shlex.quote(GIT_IDENTITY_NAME))
         if not _sb("git config --global --get user.email 2>/dev/null").strip():
             _sb("git config --global user.email " + shlex.quote(GIT_IDENTITY_EMAIL))
+        if not _sb("git config --global --get init.defaultBranch 2>/dev/null").strip():
+            _sb("git config --global init.defaultBranch main")
         try:
             _prepare_sandbox_git_creds(sb)
         except Exception:

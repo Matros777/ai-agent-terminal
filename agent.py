@@ -352,6 +352,7 @@ Call exa_search before answering unless you're certain the answer can't have cha
 - Для git push по SSH пользователь может добавить приватный ключ в Настройках → Git (поле «GitHub SSH private key») — он сохраняется в workspace/.secrets/git/id_ed25519 (также поддерживаются id_ecdsa / id_rsa / id_dsa). Ключ автоматически копируется в sandbox с правами 600 и используется через GIT_SSH_COMMAND.
 - Для push по HTTPS (GitHub PAT) положи файл workspace/.secrets/git/credentials в формате https://<user>:<token>@github.com — git будет использовать его через credential.helper.
 - Эти файлы не коммить: при репозитории в корне workspace git_commit исключает .secrets/, но при shell git add -A добавь .secrets/ и .git-credentials в .gitignore.
+- MCP git-инструменты (mcp_git_git_*): repo_path — путь от workspace без префикса workspace/ (например, demo-repo); у git_branch обязателен branch_type: local / remote / all. Push через MCP git недоступен — используй shell git push.
 """
 TOOL_HINT = None  # заполняется при первом вызове
 
@@ -411,6 +412,7 @@ def _system_prompt() -> str:
                 "\nПравило: MCP-инструменты вызываются так же: {\"tool\": \"mcp_<сервер>_<тул>\", \"args\": {...}}. "
                 "Вызывай их только когда задача требует (пользователь просит баланс, курс, действие через MCP и т.п.). "
                 "Не выдумывай имена MCP-инструментов — используй только из этого списка. "
+                "В подсказке args: * — обязательный параметр, ? — необязательный. "
                 "Если результат MCP-инструмента содержит markdown-картинку вида ![MCP image](/api/files/raw?path=...), "
                 "обязательно вставь её в final как есть — пользователь должен увидеть изображение. "
                 "Для скриншотов Playwright вызывай browser_take_screenshot БЕЗ параметра filename — "

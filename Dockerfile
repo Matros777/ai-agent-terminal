@@ -24,6 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && git config --system --add safe.directory '*' \
     && git config --system user.name 'AI Agent Terminal' \
     && git config --system user.email 'agent@localhost' \
+    && git config --system init.defaultBranch main \
     && mkdir -p /home/sandbox/.ssh \
     && chown sandbox:sandbox /home/sandbox/.ssh \
     && chmod 700 /home/sandbox/.ssh

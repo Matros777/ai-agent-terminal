@@ -500,8 +500,13 @@ def _schema_args_hint(schema) -> str:
         t = v.get("type") or "any"
         if isinstance(t, list):
             t = "|".join(str(x) for x in t)
+        enum = v.get("enum")
+        if isinstance(enum, list) and enum:
+            ev = "|".join(str(x) for x in enum[:12])
+            t = ev if t in ("any", "string") else (t + ":" + ev)
         desc = (v.get("description") or "")
-        parts.append(f"{k}: {t}" + ("" if k in req else "?") + ((" — " + desc[:60]) if desc else ""))
+        mark = "*" if k in req else "?"
+        parts.append(f"{k}: {t}{mark}" + ((" — " + desc[:100]) if desc else ""))
     return "{" + ", ".join(parts) + "}"
 
 
