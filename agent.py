@@ -211,6 +211,7 @@ def _custom_models() -> list:
                 "ctx": providers.model_ctx(p["id"], mid),
                 "icon": "🔌",
                 "provider": "custom",
+                "provider_name": (p.get("name") or p.get("id") or "Custom"),
                 "desc": f"Пользовательский провайдер: {p['name']}",
             })
     return out
@@ -229,7 +230,21 @@ def get_models_list() -> list:
                 if m["id"] == _mid and m.get("provider") == "asi1":
                     cur = _mid
                     break
-    return [dict(m, current=(m["id"] == cur)) for m in models]
+    out = []
+    for m in models:
+        mm = dict(m)
+        if not mm.get("provider_name"):
+            _pr = mm.get("provider") or ""
+            if _pr == "asi1":
+                mm["provider_name"] = "ASI1"
+            elif _pr == "farm":
+                mm["provider_name"] = "Ollama (farm)"
+            elif _pr == "custom":
+                mm["provider_name"] = "Custom"
+            else:
+                mm["provider_name"] = _pr.title() if _pr else "Models"
+        out.append(dict(mm, current=(mm["id"] == cur)))
+    return out
 
 SYSTEM_PROMPT = """Ты — автономный ИИ-агент. Отвечай ТОЛЬКО одним JSON-объектом:
 {"tool": "<имя>", "args": {...}, "thought": "зачем"} — вызвать инструмент

@@ -35,7 +35,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261218z55">
+<link rel="stylesheet" href="css/style.css?v=20261218z56">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -3386,14 +3386,35 @@ function updateModelInfo(){
  }
 }
 
+function modelProviderName(m){
+ if(m && m.provider_name) return String(m.provider_name);
+ const pr = (m && m.provider) || '';
+ if(pr === 'asi1') return 'ASI1';
+ if(pr === 'farm') return 'Ollama (farm)';
+ if(pr === 'custom'){
+  const d = String((m && m.desc) || '');
+  const i = d.indexOf(':');
+  return i !== -1 ? d.slice(i + 1).trim() : 'Custom';
+ }
+ return pr ? (pr.charAt(0).toUpperCase() + pr.slice(1)) : 'Models';
+}
 function renderModelMenu(){
  const menu = document.getElementById('modelMenu');
  if(!menu) return;
- menu.innerHTML = modelList.map(function(m){
-  return '<button type="button" class="mm-item'+(m.current?' active':'')+'" onclick="pickModel(\''+m.id+'\')">'
-   + '<span class="mm-ic">'+m.icon+'</span>'
-   + '<span class="mm-name">'+escapeHtml(m.name)+'</span>'
-   + '<span class="mm-ctx">'+escapeHtml(m.ctx)+'</span></button>';
+ const groups = [], byName = {};
+ modelList.forEach(function(m){
+  const name = modelProviderName(m);
+  if(!(name in byName)){ byName[name] = groups.length; groups.push({name: name, items: []}); }
+  groups[byName[name]].items.push(m);
+ });
+ menu.innerHTML = groups.map(function(g){
+  return '<div class="mm-group"><div class="mm-group-title">' + escapeHtml(g.name) + '</div>'
+   + g.items.map(function(m){
+      return '<button type="button" class="mm-item'+(m.current?' active':'')+'" onclick="pickModel(\''+m.id+'\')">'
+       + '<span class="mm-ic">'+m.icon+'</span>'
+       + '<span class="mm-name">'+escapeHtml(m.name)+'</span>'
+       + '<span class="mm-ctx">'+escapeHtml(m.ctx)+'</span></button>';
+     }).join('') + '</div>';
  }).join('');
 }
 

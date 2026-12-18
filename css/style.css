@@ -1836,6 +1836,8 @@ pre.code-live {
 }
 .mm-item:hover { background: rgba(34, 211, 238, 0.12); }
 .mm-item.active { background: rgba(34, 211, 238, 0.16); color: #ededed; }
+.mm-group + .mm-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(34, 211, 238, 0.12); }
+.mm-group-title { font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; color: #7f8b9c; padding: 4px 10px 3px; user-select: none; }
 .mm-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-ctx { font-size: 10px; color: #7d8da4; flex: 0 0 auto; }
 
