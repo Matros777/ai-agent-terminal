@@ -2113,7 +2113,7 @@ pre.code-live {
 /* === LOADER LOGO (original logo on app boot / mobile splash) === */
 .loader-logo {
   display: block;
-  width: clamp(128px, 36vw, 190px);
+  width: clamp(138px, calc(36vw + 10px), 200px);
   height: auto;
   margin: 0 auto 26px;
   border-radius: 26px;
