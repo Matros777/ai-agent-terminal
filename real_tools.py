@@ -378,12 +378,16 @@ def _prepare_sandbox_git_creds(sandbox_user: str) -> dict:
                                capture_output=True, timeout=8)
             except Exception:
                 pass
-        # Токен (HTTPS) работает для любого GitHub-репозитория: SSH-адреса переписываем на HTTPS
+        # Приоритет у SSH: если сохранён SSH-ключ — git@github.com: идут по SSH (insteadOf НЕ ставим).
+        # Токен при этом работает для https://github.com/... ремоутов.
+        # Если ключа нет, а токен есть — SSH-адреса переписываем на HTTPS.
         try:
             def _sb_git(*gargs):
                 return subprocess.run(["sudo", "-n", "-H", "-u", sandbox_user, "git", *gargs],
                                       capture_output=True, text=True, timeout=10)
-            if out.get("credentials"):
+            if out.get("ssh_key"):
+                _sb_git("config", "--global", "--unset-all", "url.https://github.com/.insteadOf")
+            elif out.get("credentials"):
                 _sb_git("config", "--global", "--replace-all",
                         "url.https://github.com/.insteadOf", "git@github.com:")
                 cur = (_sb_git("config", "--global", "--get-all",
@@ -391,11 +395,13 @@ def _prepare_sandbox_git_creds(sandbox_user: str) -> dict:
                 if "ssh://git@github.com/" not in cur:
                     _sb_git("config", "--global", "--add",
                             "url.https://github.com/.insteadOf", "ssh://git@github.com/")
+            else:
+                _sb_git("config", "--global", "--unset-all", "url.https://github.com/.insteadOf")
+            if out.get("credentials"):
                 _sb_git("config", "--global", "--replace-all",
                         "credential.https://github.com.helper",
                         "store --file=" + home + "/.git-credentials")
             else:
-                _sb_git("config", "--global", "--unset-all", "url.https://github.com/.insteadOf")
                 _sb_git("config", "--global", "--unset-all", "credential.https://github.com.helper")
         except Exception:
             pass
