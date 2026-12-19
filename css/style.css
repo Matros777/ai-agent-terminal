@@ -737,7 +737,7 @@ body::before {
 }
 
 /* Composer */
-.composer { position: relative; padding: 0 64px calc(20px + env(safe-area-inset-bottom)) 22px; }
+.composer { position: relative; padding: 0 22px calc(20px + env(safe-area-inset-bottom)); }
 
 .box {
   background: var(--bg-card);
@@ -1455,7 +1455,7 @@ pre.code-live {
   .chat { padding: 14px 12px 0; }
   .msg { max-width: 94%; }
   .msg .bubble { font-size: 13.5px; padding: 10px 12px; }
-  .composer { padding: 0 46px 12px 10px; }
+  .composer { padding: 0 10px 12px; }
   .composer .box { padding: 8px; }
   .scroll-down svg { width: 15px; height: 15px; }
   #input { font-size: 14px; }
@@ -2254,9 +2254,9 @@ pre.code-live {
 }
 
 
-/* === SCROLL TO BOTTOM: small round button beside the input card (right side), vertically centred on it; never overlaps chat text === */
+/* === SCROLL TO BOTTOM: small round floating button just above the input, on the Send button axis; takes no space, no strips === */
 .scroll-down {
-  position: absolute; right: -42px; top: 50%; margin: 0;
+  position: absolute; right: 33px; bottom: calc(100% + 6px); margin: 0;
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; padding: 0;
   border-radius: 50%; cursor: pointer;
@@ -2265,24 +2265,24 @@ pre.code-live {
   border: 1px solid rgba(255, 255, 255, .12);
   box-shadow: 0 5px 14px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  opacity: 0; transform: translateY(-50%) translateY(4px) scale(.94); pointer-events: none;
+  opacity: 0; transform: translateY(6px) scale(.94); pointer-events: none;
   transition: opacity .2s ease, transform .2s ease, border-color .18s ease, color .18s ease, background .18s ease, box-shadow .18s ease;
   z-index: 6; -webkit-tap-highlight-color: transparent;
 }
-.scroll-down.show { opacity: 1; transform: translateY(-50%); pointer-events: auto; }
+.scroll-down.show { opacity: 1; transform: none; pointer-events: auto; }
 .scroll-down:hover {
   color: #cdbba4; border-color: rgba(205, 187, 164, .48);
   background: rgba(18, 19, 22, .94);
   box-shadow: 0 7px 18px rgba(0, 0, 0, .55), 0 0 12px rgba(205, 187, 164, .16), inset 0 1px 0 rgba(255, 255, 255, .1);
 }
-.scroll-down:active { transform: translateY(-50%) scale(.96); }
+.scroll-down:active { transform: translateY(1px) scale(.96); }
 .scroll-down:focus { outline: none; }
 .scroll-down:focus-visible { outline: 2px solid rgba(205, 187, 164, .5); outline-offset: 2px; }
 .scroll-down svg { display: block; width: 16px; height: 16px; transition: transform .18s ease; }
 .scroll-down:hover svg { transform: translateY(1.5px); }
 @media (max-width: 860px) {
-  .scroll-down { right: -36px; width: 30px; height: 30px; }
-  .scroll-down svg { width: 14px; height: 14px; }
+  .scroll-down { right: 20px; bottom: calc(100% + 4px); width: 32px; height: 32px; }
+  .scroll-down svg { width: 15px; height: 15px; }
 }
 
 /* === NEUTRAL DARK PANELS: no blue tint — same dark colour as the chat === */
