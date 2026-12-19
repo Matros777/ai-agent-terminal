@@ -188,6 +188,48 @@
   *::-webkit-scrollbar-thumb{background:rgba(44,229,246,.26);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
   *::-webkit-scrollbar-thumb:hover{background:rgba(44,229,246,.5);background-clip:padding-box}
   *::-webkit-scrollbar-corner{background:transparent}
+
+  /* --- 2D board with pan/zoom --- */
+  .board-wrap{display:flex; flex-direction:column; gap:8px; flex:1}
+  .board-top{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .ends{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--muted)}
+  .ends b{color:var(--text); font-size:15px}
+  .dot-sep{color:#55606d}
+  .boneyard-line{font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--muted)}
+  .boneyard-line b{color:var(--text); font-size:15px}
+  .board-view{
+    position:relative; flex:1; min-height:clamp(280px,44vh,440px); border:1px solid var(--line); border-radius:16px;
+    overflow:hidden; touch-action:none; cursor:grab; user-select:none;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(44,229,246,.05), transparent 65%),
+      radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.2px),
+      rgba(8,9,12,.86);
+    background-size:auto, 28px 28px, auto;
+    box-shadow:inset 0 0 60px rgba(0,0,0,.45);
+  }
+  .board-view.dragging{cursor:grabbing}
+  .board-world{position:absolute; left:0; top:0; width:0; height:0; transform-origin:0 0; will-change:transform}
+  .board-empty{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#b7c0cb; font-family:'Share Tech Mono',monospace; font-size:12.5px; letter-spacing:1px; pointer-events:none}
+  .board-controls{position:absolute; top:10px; right:10px; display:flex; gap:6px; z-index:20}
+  .board-controls button{padding:6px 10px; border-radius:8px; background:rgba(5,5,6,.82); border:1px solid var(--line); color:var(--text); font-size:14px; line-height:1; cursor:pointer}
+  .board-controls button:hover{border-color:rgba(44,229,246,.55)}
+  .board-hint{font-size:11.5px; color:var(--dim); text-align:center}
+  .board-world .tile{position:absolute; margin:0; cursor:default; box-shadow:0 5px 14px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.55)}
+  .board-world .tile.vert{flex-direction:column}
+  .board-world .tile.vert .div{width:auto; height:1px}
+  .board-world .tile .half i{width:8px; height:8px}
+  .board-world .tile.ghost{opacity:.82; border:2px dashed var(--cyan); background:linear-gradient(160deg,#e9fdff,#b8f2fa); box-shadow:0 0 22px rgba(44,229,246,.40); pointer-events:none}
+  .board-world .tile.ghost .half i{opacity:.35}
+  .ghost-marker{
+    position:absolute; transform:translate(-50%,-50%); width:34px; height:34px; border-radius:50%;
+    background:var(--cyan); color:#031016; border:2px solid #fff; box-shadow:0 0 18px rgba(44,229,246,.65);
+    font-size:22px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; z-index:50; padding:0; margin:0;
+  }
+  .ghost-marker:hover{background:#8ff4ff}
+  .hand .tile.hand-tile{cursor:pointer}
+  .hand .tile.selected{transform:translateY(-9px); outline:2px solid var(--cyan); box-shadow:0 0 0 2px rgba(44,229,246,.35), 0 0 22px rgba(44,229,246,.45)}
+
 </style>
 </head>
 <body>
@@ -205,15 +247,22 @@
     <div class="hand" id="agentHand"></div>
   </div>
 
-  <section class="board">
-    <div class="ends">
-      <span data-i18n="ends">ends:</span> <b id="leftEnd">—</b> <span style="color:#3d5568">·····</span> <b id="rightEnd">—</b>
+  <section class="board-wrap">
+    <div class="board-top">
+      <div class="ends"><span data-i18n="ends">ends:</span> <b id="leftEnd">—</b> <span class="dot-sep">·····</span> <b id="rightEnd">—</b></div>
       <div class="spacer"></div>
-      <span><span data-i18n="boneyard">boneyard:</span> <b id="birdCount">14</b></span>
+      <span class="boneyard-line"><span data-i18n="boneyard">boneyard:</span> <b id="birdCount">14</b></span>
     </div>
-    <div class="chain" id="chain">
-      <div class="empty-board" data-i18n="boardEmpty">BOARD EMPTY — FIRST MOVE</div>
+    <div class="board-view" id="boardView">
+      <div class="board-world" id="boardWorld"></div>
+      <div class="board-empty" id="boardEmpty" data-i18n="boardEmpty">BOARD EMPTY — FIRST MOVE</div>
+      <div class="board-controls">
+        <button type="button" id="zoomIn" title="Zoom in" aria-label="Zoom in" onclick="zoomBy(1.18)">＋</button>
+        <button type="button" id="zoomOut" title="Zoom out" aria-label="Zoom out" onclick="zoomBy(0.85)">－</button>
+        <button type="button" id="boardFit" data-i18n-title="fit" title="Fit" onclick="fitBoard()">⤢</button>
+      </div>
     </div>
+    <div class="board-hint" id="boardHint" data-i18n="dragHint">Drag the field to pan · wheel or +/− to zoom</div>
   </section>
 
   <div class="status">
@@ -269,12 +318,9 @@ const I18N = {
     yourTurn: "YOUR TURN",
     agentThinking: "AGENT THINKING…",
     playable: "playable",
-    placeWhere: "Where to place {tile}?",
-    leftBtn: "◀ LEFT",
-    rightBtn: "RIGHT ▶",
-    agentPlays: "AGENT PLAYS {tile}",
-    agentDraws: "AGENT DRAWS FROM BONEYARD",
-    agentPasses: "AGENT PASSES",
+    fit: "Fit field",
+    dragHint: "Drag the field to pan · wheel or +/− to zoom",
+    slotHint: "Tap the glowing marker to place the tile",
     moveError: "Move failed",
     drawError: "Cannot draw",
     passError: "Cannot pass",
@@ -315,12 +361,9 @@ const I18N = {
     yourTurn: "ВАШ ХОД",
     agentThinking: "АГЕНТ ДУМАЕТ…",
     playable: "доступно",
-    placeWhere: "Куда поставить {tile}?",
-    leftBtn: "◀ ВЛЕВО",
-    rightBtn: "ВПРАВО ▶",
-    agentPlays: "АГЕНТ СТАВИТ {tile}",
-    agentDraws: "АГЕНТ БЕРЁТ ИЗ БАЗАРА",
-    agentPasses: "АГЕНТ ПРОПУСКАЕТ ХОД",
+    fit: "Показать всё поле",
+    dragHint: "Тяни поле, чтобы двигать · колесо или +/− для масштаба",
+    slotHint: "Нажми на светящийся маркер, чтобы поставить кость",
     moveError: "Ошибка хода",
     drawError: "Нельзя взять",
     passError: "Нельзя пропустить",
@@ -357,7 +400,7 @@ function applyI18n(){
 }
 applyI18n();
 
-/* ---------------- утилиты ---------------- */
+/* ---------------- utilities ---------------- */
 const PIP_POS = {
   0: [],
   1: [5],
@@ -367,34 +410,31 @@ const PIP_POS = {
   5: [1, 3, 5, 7, 9],
   6: [1, 3, 4, 6, 7, 9]
 };
-
-function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
-
-function tileEl(a, b, cls){
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function fillHalf(half, face){
+  for (let i = 1; i <= 9; i++) {
+    const cell = document.createElement('i');
+    cell.style.visibility = PIP_POS[face].includes(i) ? 'visible' : 'hidden';
+    half.appendChild(cell);
+  }
+}
+function makeTile(faces, cls){
   const el = document.createElement('div');
   el.className = 'tile' + (cls ? ' ' + cls : '');
-  for (const face of [a, b]) {
+  faces.forEach(function(face, idx){
     const half = document.createElement('div');
     half.className = 'half';
-    for (let i = 1; i <= 9; i++) {
-      const cell = document.createElement('i');
-      if (PIP_POS[face].includes(i)) {
-        cell.style.visibility = 'visible';
-      } else {
-        cell.style.visibility = 'hidden';
-      }
-      half.appendChild(cell);
-    }
+    fillHalf(half, face);
     el.appendChild(half);
-    if (face === a) {
+    if (idx === 0) {
       const d = document.createElement('div');
       d.className = 'div';
       el.appendChild(d);
     }
-  }
+  });
   return el;
 }
-
+function tileEl(a, b, cls){ return makeTile([a, b], cls); }
 function backEl(){
   const el = document.createElement('div');
   el.className = 'tile blank';
@@ -404,14 +444,149 @@ function backEl(){
   el.append(h1, d, h2);
   return el;
 }
-
 const $ = id => document.getElementById(id);
-let S = null;          // состояние игры
+
+let S = null;
 let busy = false;
 let revealed = false;
+let selectedTile = null;
 let autoToken = 0, autoRunning = false, aiThinking = false;
+let userMoved = false;
 
-function setStatus(html){ $('statusMsg').innerHTML = html; }
+/* ---------------- 2D board ---------------- */
+const U = 46;
+let view = { scale: 1, tx: 0, ty: 0 };
+
+function applyTransform(){
+  const w = $('boardWorld');
+  if (w) w.style.transform = 'translate(' + view.tx + 'px,' + view.ty + 'px) scale(' + view.scale + ')';
+}
+function cellBBox(cells){
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  (cells || []).forEach(function(c){
+    minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]);
+    minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]);
+  });
+  return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+}
+function tileFromRec(rec, extraCls){
+  const cells = rec.cells || [];
+  const halves = rec.halves || [];
+  const horiz = cells.length < 2 || cells[0][1] === cells[1][1];
+  const sorted = halves.slice().sort(function(a, b){ return horiz ? (a.x - b.x) : (a.y - b.y); });
+  const el = makeTile(sorted.map(function(h){ return h.v; }), extraCls || '');
+  if (!horiz) el.classList.add('vert');
+  const bb = cellBBox(cells);
+  el.style.position = 'absolute';
+  el.style.left = (bb.minX * U) + 'px';
+  el.style.top = (bb.minY * U) + 'px';
+  el.style.width = ((bb.maxX - bb.minX + 1) * U) + 'px';
+  el.style.height = ((bb.maxY - bb.minY + 1) * U) + 'px';
+  return el;
+}
+function renderBoardWorld(){
+  const world = $('boardWorld');
+  if (!world) return;
+  world.innerHTML = '';
+  if (!S) return;
+  (S.layout || []).forEach(function(rec){
+    world.appendChild(tileFromRec(rec, 'placed'));
+  });
+  if (selectedTile && S.placements && S.turn === 'player' && !S.winner) {
+    const opts = S.placements.filter(function(p){
+      return p.tile[0] === selectedTile[0] && p.tile[1] === selectedTile[1];
+    });
+    opts.forEach(function(p){
+      world.appendChild(tileFromRec({ cells: p.cells, halves: p.halves }, 'ghost'));
+      const bb = cellBBox(p.cells);
+      const cx = ((bb.minX + bb.maxX + 1) / 2) * U;
+      const cy = ((bb.minY + bb.maxY + 1) / 2) * U;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ghost-marker';
+      btn.textContent = '+';
+      btn.title = t('slotHint');
+      btn.setAttribute('aria-label', t('slotHint'));
+      btn.style.left = cx + 'px';
+      btn.style.top = cy + 'px';
+      btn.addEventListener('click', function(ev){ ev.stopPropagation(); playPlacement(p); });
+      world.appendChild(btn);
+    });
+  }
+}
+function fitBoard(){
+  const bv = $('boardView');
+  if (!bv) return;
+  const vw = bv.clientWidth || 600, vh = bv.clientHeight || 360;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  function addCells(cells){
+    (cells || []).forEach(function(c){
+      minX = Math.min(minX, c[0]); maxX = Math.max(maxX, c[0]);
+      minY = Math.min(minY, c[1]); maxY = Math.max(maxY, c[1]);
+    });
+  }
+  if (S) {
+    (S.layout || []).forEach(function(rec){ addCells(rec.cells); });
+    if (S.turn === 'player' && S.placements) S.placements.forEach(function(p){ addCells(p.cells); });
+  }
+  if (!isFinite(minX)) { minX = 0; maxX = 1; minY = 0; maxY = 0; }
+  const bw = (maxX - minX + 1) * U, bh = (maxY - minY + 1) * U;
+  const pad = 28;
+  let sc = Math.min((vw - pad * 2) / bw, (vh - pad * 2) / bh);
+  sc = Math.max(0.32, Math.min(1.25, sc));
+  view.scale = sc;
+  view.tx = (vw - bw * sc) / 2 - minX * U * sc;
+  view.ty = (vh - bh * sc) / 2 - minY * U * sc;
+  applyTransform();
+}
+function zoomBy(f){
+  const bv = $('boardView');
+  if (!bv) return;
+  userMoved = true;
+  const cx = bv.clientWidth / 2, cy = bv.clientHeight / 2;
+  const ns = Math.max(0.32, Math.min(2.5, view.scale * f));
+  view.tx = cx - (cx - view.tx) * (ns / view.scale);
+  view.ty = cy - (cy - view.ty) * (ns / view.scale);
+  view.scale = ns;
+  applyTransform();
+}
+(function initPan(){
+  const bv = $('boardView');
+  if (!bv) return;
+  let drag = null;
+  bv.addEventListener('pointerdown', function(e){
+    if (e.target.closest && (e.target.closest('.ghost-marker') || e.target.closest('.board-controls'))) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    userMoved = true;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+    try { bv.setPointerCapture(e.pointerId); } catch(_e) {}
+    bv.classList.add('dragging');
+    e.preventDefault();
+  });
+  bv.addEventListener('pointermove', function(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    view.tx = drag.tx + (e.clientX - drag.x);
+    view.ty = drag.ty + (e.clientY - drag.y);
+    applyTransform();
+  });
+  function endDrag(e){
+    if (drag && (!e || e.pointerId === drag.id)) { drag = null; bv.classList.remove('dragging'); }
+  }
+  bv.addEventListener('pointerup', endDrag);
+  bv.addEventListener('pointercancel', endDrag);
+  bv.addEventListener('wheel', function(e){
+    e.preventDefault();
+    const rect = bv.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    userMoved = true;
+    const ns = Math.max(0.32, Math.min(2.5, view.scale * factor));
+    view.tx = mx - (mx - view.tx) * (ns / view.scale);
+    view.ty = my - (my - view.ty) * (ns / view.scale);
+    view.scale = ns;
+    applyTransform();
+  }, { passive: false });
+})();
 
 /* ---------------- API ---------------- */
 async function post(path, body){
@@ -426,10 +601,17 @@ async function post(path, body){
   return j;
 }
 
-/* ---------------- рендер ---------------- */
+/* ---------------- render ---------------- */
+function setStatus(html){ $('statusMsg').innerHTML = html; }
+function escapeHtml(s){
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
 function render(){
   if (!S) return;
-
+  if (selectedTile) {
+    const still = (S.player_hand || []).some(function(c){ return c[0] === selectedTile[0] && c[1] === selectedTile[1]; });
+    if (!still || S.turn !== 'player' || S.winner) selectedTile = null;
+  }
   $('pScore').textContent = S.player_score;
   $('aScore').textContent = S.agent_score;
   $('agentCount').textContent = S.agent_count;
@@ -438,47 +620,37 @@ function render(){
   $('leftEnd').textContent = S.left === null ? '—' : S.left;
   $('rightEnd').textContent = S.right === null ? '—' : S.right;
 
-  // рука агента
+  // opponent hand
   const ah = $('agentHand');
   ah.innerHTML = '';
-  const n = revealed ? (S.agent_hand || []).length : S.agent_count;
-  for (let i = 0; i < n; i++) {
-    if (revealed && S.agent_hand && S.agent_hand[i]) {
-      ah.appendChild(tileEl(S.agent_hand[i][0], S.agent_hand[i][1]));
-    } else {
-      ah.appendChild(backEl());
-    }
-  }
-
-  // цепочка
-  const chain = $('chain');
-  chain.innerHTML = '';
-  if (!S.chain || !S.chain.length) {
-    const e = document.createElement('div');
-    e.className = 'empty-board';
-    e.textContent = t('boardEmpty');
-    chain.appendChild(e);
+  if (revealed && S.agent_hand) {
+    S.agent_hand.forEach(function(c){ ah.appendChild(tileEl(c[0], c[1])); });
   } else {
-    for (const [l, r] of S.chain) chain.appendChild(tileEl(l, r));
-    chain.scrollLeft = 0;
+    for (let i = 0; i < S.agent_count; i++) ah.appendChild(backEl());
   }
 
-  // моя рука
+  renderBoardWorld();
+  $('boardEmpty').style.display = (S.layout && S.layout.length) ? 'none' : 'flex';
+
+  // my hand
   const my = $('myHand');
   my.innerHTML = '';
-  const playable = new Set((S.player_can_play || []).map(t => t[0] + ':' + t[1]));
-  const myTurn = S.turn === 'player' && !S.winner && !busy;
-
-  for (const [a, b] of S.player_hand) {
-    const can = playable.has(a + ':' + b) || (S.left === null);
-    const el = tileEl(a, b, myTurn && can ? 'playable' : (myTurn ? 'dim' : ''));
-    if (myTurn && can) {
-      el.onclick = () => chooseSide(a, b);
+  const canSet = new Set((S.player_can_play || []).map(function(c){ return c[0] + ':' + c[1]; }));
+  const myTurn = S.turn === 'player' && !S.winner && !busy && !aiThinking;
+  (S.player_hand || []).forEach(function(c){
+    const key = c[0] + ':' + c[1];
+    const can = myTurn && canSet.has(key);
+    const el = tileEl(c[0], c[1], 'hand-tile');
+    if (selectedTile && selectedTile[0] === c[0] && selectedTile[1] === c[1]) el.classList.add('selected');
+    if (can) el.classList.add('playable');
+    else if (myTurn) el.classList.add('dim');
+    if (can) {
+      el.addEventListener('click', function(ev){ ev.stopPropagation(); onHandTileClick(c); });
     }
     my.appendChild(el);
-  }
+  });
 
-  // кнопки
+  // buttons
   $('btnDraw').disabled = !myTurn || S.boneyard === 0 || (S.player_can_play || []).length > 0;
   $('btnPass').disabled = !myTurn || S.boneyard > 0 || (S.player_can_play || []).length > 0;
   $('btnReveal').textContent = revealed ? t('hideAgent') : t('showAgent');
@@ -486,7 +658,7 @@ function render(){
   const sel = $('opponent');
   if (sel) sel.value = (S.brain && S.brain !== 'algo' && S.model) ? S.model : 'algo';
 
-  // статус
+  // status
   const who = (S.brain && S.brain !== 'algo' && S.model) ? S.model : t('algorithm');
   if (S.winner) {
     setStatus('<span class="turn-me">' + escapeHtml(S.message) + '</span>');
@@ -496,6 +668,8 @@ function render(){
   } else if (S.turn === 'player') {
     if (aiThinking) {
       setStatus('<span class="turn-ai">' + t('thinking') + '</span>');
+    } else if (selectedTile) {
+      setStatus('<span class="turn-me">' + t('yourTurn') + '</span> · ' + escapeHtml(t('slotHint')));
     } else {
       const canCount = (S.player_can_play || []).length;
       setStatus('<span class="turn-me">' + t('yourTurn') + '</span> · ' + escapeHtml(S.message) +
@@ -504,55 +678,46 @@ function render(){
   } else {
     setStatus('<span class="turn-ai">' + (aiThinking ? t('thinking') : t('agentThinking')) + '</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
   }
+  applyTransform();
 }
 
-function escapeHtml(s){
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-
-/* ---------------- выбор стороны ---------------- */
-function fitsEnd(tile, end){
-  return end !== null && (tile[0] === end || tile[1] === end);
-}
-
-async function chooseSide(a, b){
-  if (busy || !S) return;
-  if (S.left === null) {
-    await play([a, b], 'auto');
+function onHandTileClick(c){
+  if (busy || !S || S.turn !== 'player' || S.winner) return;
+  if (S.left === null && (!S.layout || !S.layout.length)) {
+    play(c, 'left', 'straight');
     return;
   }
-  const canL = fitsEnd([a, b], S.left);
-  const canR = fitsEnd([a, b], S.right);
-  if (canL && canR) {
-    setStatus(t('placeWhere', {tile: a + ':' + b}) + ' ' +
-      '<button onclick="play([' + a + ',' + b + '],\'left\')">' + t('leftBtn') + '</button> ' +
-      '<button onclick="play([' + a + ',' + b + '],\'right\')">' + t('rightBtn') + '</button>');
-    return;
-  }
-  await play([a, b], canL ? 'left' : 'right');
+  if (selectedTile && selectedTile[0] === c[0] && selectedTile[1] === c[1]) selectedTile = null;
+  else selectedTile = [c[0], c[1]];
+  render();
+}
+function playPlacement(p){
+  if (busy || !S || S.turn !== 'player' || S.winner) return;
+  play(p.tile, p.side, p.turn);
 }
 
-/* ---------------- ходы ---------------- */
-async function play(tile, side){
+/* ---------------- moves ---------------- */
+async function play(tile, side, turn){
   if (busy) return;
   busy = true;
   render();
-  const d = await post('/api/domino/play', {tile, side});
+  const d = await post('/api/domino/play', {tile: tile, side: side, turn: turn});
   if (!d.ok) {
     busy = false;
     setStatus('⚠ ' + escapeHtml(d.error || t('moveError')));
-    if (d.state) { S = d.state; }
+    if (d.state) S = d.state;
     render();
     return;
   }
   S = d.state;
   busy = false;
+  selectedTile = null;
   render();
+  if (!userMoved) fitBoard();
   kickDominoAuto();
 }
 
 function stopDominoAuto(){ autoToken++; autoRunning = false; aiThinking = false; }
-
 async function dominoAutoLoop(){
   if (!S || S.winner || S.turn !== 'agent') return;
   if (autoRunning) return;
@@ -570,12 +735,13 @@ async function dominoAutoLoop(){
       if (!d.ok) { setStatus('⚠ ' + escapeHtml(d.error || t('moveError'))); break; }
       S = d.state;
       render();
+      if (!userMoved) fitBoard();
       await sleep(900);
     }
   } catch(e) {
     if (tok === autoToken) setStatus('⚠ ' + escapeHtml(String(e)));
   } finally {
-    if (tok === autoToken) { autoRunning = false; aiThinking = false; render(); }
+    if (tok === autoToken) { autoRunning = false; aiThinking = false; render(); if (!userMoved) fitBoard(); }
   }
 }
 function kickDominoAuto(){
@@ -590,11 +756,12 @@ async function drawTile(){
   const d = await post('/api/domino/draw');
   busy = false;
   if (d.state) S = d.state;
+  selectedTile = null;
   if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || t('drawError')));
   render();
+  if (!userMoved) fitBoard();
   kickDominoAuto();
 }
-
 async function passTurn(){
   if (busy) return;
   busy = true; render();
@@ -602,26 +769,29 @@ async function passTurn(){
   if (d.ok && d.state) S = d.state;
   if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || t('passError')));
   busy = false;
+  selectedTile = null;
   render();
+  if (!userMoved) fitBoard();
   kickDominoAuto();
 }
-
-/* ---------------- новая игра ---------------- */
 async function newGame(){
   if (busy) return;
   stopDominoAuto();
+  userMoved = false;
   busy = true;
   hideOverlay();
+  selectedTile = null;
   setStatus(t('dealingTiles'));
   const d = await post('/api/domino/new');
   busy = false;
   if (!d || !d.ok) { setStatus('⚠ ' + escapeHtml((d && d.error) || t('moveError'))); return; }
   S = d.state;
   render();
+  fitBoard();
   kickDominoAuto();
 }
 
-/* ---------------- оверлей ---------------- */
+/* ---------------- overlay ---------------- */
 function showOverlay(){
   const ov = $('overlay');
   $('ovTitle').textContent = S.winner === 'player' ? t('youWin') :
@@ -631,33 +801,37 @@ function showOverlay(){
 }
 function hideOverlay(){ $('overlay').classList.remove('show'); }
 
-/* ---------------- соперник ---------------- */
+/* ---------------- opponent ---------------- */
 async function loadOpponents(){
-  try{
+  try {
     const d = await (await fetch('/api/models')).json();
     const sel = $('opponent');
     sel.innerHTML = '<option value="algo">🤖 ' + t('algorithm') + '</option>' +
-      (d.models || []).map(m => `<option value="${m.id}">${m.icon} ${m.name}</option>`).join('');
+      (d.models || []).map(function(m){ return '<option value="' + m.id + '">' + m.icon + ' ' + m.name + '</option>'; }).join('');
     if (S && S.brain && S.brain !== 'algo' && S.model) sel.value = S.model;
-  }catch(e){ /* ignore */ }
+  } catch(e) {}
 }
-
 async function setBrain(){
   const v = $('opponent').value;
   const body = (v === 'algo') ? {brain:'algo'} : {brain:'llm', model:v};
   setStatus(t('switching'));
   const d = await post('/api/domino/brain', body);
-  if (d.ok && d.state) { S = d.state; render(); kickDominoAuto(); }
+  if (d.ok && d.state) { S = d.state; selectedTile = null; render(); kickDominoAuto(); }
   else setStatus('⚠ ' + escapeHtml(d.error || t('switchError')));
 }
 
 /* ---------------- init ---------------- */
-$('btnNew').onclick = () => newGame();
-$('btnDraw').onclick = () => drawTile();
-$('btnPass').onclick = () => passTurn();
-$('btnReveal').onclick = () => { revealed = !revealed; render(); };
+window.zoomBy = zoomBy;
+window.fitBoard = function(){ userMoved = false; fitBoard(); };
+window.setBrain = setBrain;
+window.newGame = newGame;
 
-(async () => {
+$('btnNew').onclick = function(){ newGame(); };
+$('btnDraw').onclick = function(){ drawTile(); };
+$('btnPass').onclick = function(){ passTurn(); };
+$('btnReveal').onclick = function(){ revealed = !revealed; render(); };
+
+(async function(){
   await loadOpponents();
   const r = await fetch('/api/domino?lang=' + encodeURIComponent(LANG));
   if (r.ok) {
@@ -666,6 +840,7 @@ $('btnReveal').onclick = () => { revealed = !revealed; render(); };
       S = d.state;
       if (S.brain !== 'algo' && S.model) $('opponent').value = S.model;
       render();
+      fitBoard();
       kickDominoAuto();
       return;
     }
@@ -673,8 +848,9 @@ $('btnReveal').onclick = () => { revealed = !revealed; render(); };
   await newGame();
 })();
 
-// follow language changes made on the main page (another tab)
+window.addEventListener('resize', function(){ try { applyTransform(); } catch(e){} });
 window.addEventListener('storage', function(e){ if (e.key === 'ai_lang') location.reload(); });
 </script>
 </body>
+
 </html>

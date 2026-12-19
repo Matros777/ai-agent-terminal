@@ -35,6 +35,11 @@ def _norm(t):
     return (min(t), max(t))
 
 
+# Grid directions (x grows right, y grows down): E, S, W, N
+DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+DIR_INDEX = {d: i for i, d in enumerate(DIRS)}
+
+
 class DominoGame:
     def __init__(self, seed=None, lang="en"):
         self.lang = "ru" if str(lang).strip().lower() == "ru" else "en"
@@ -49,6 +54,9 @@ class DominoGame:
         self.board = []          # [(l, r), ...] слева направо
         self.left = None
         self.right = None
+        self.layout = []         # 2D placements: cells/halves/kind/tile/who
+        self.occupied = set()    # occupied half-cells (x, y)
+        self.ends = {}           # "left"/"right" -> {cell, out, num}
         self._msg_pair = ("", "")
 
         ps, asum = hand_sum(self.player), hand_sum(self.agent)
@@ -89,38 +97,159 @@ class DominoGame:
     def _fits_end(tile, end):
         return end is not None and (tile[0] == end or tile[1] == end)
 
-    def can_play(self, hand):
+    @staticmethod
+    def _add(a, b):
+        return (a[0] + b[0], a[1] + b[1])
+
+    def _first_plan(self, tile):
+        a, b = _norm(tuple(tile))
+        a, b = int(a), int(b)
+        cells = [[0, 0], [1, 0]]
+        halves = [{"x": 0, "y": 0, "v": a}, {"x": 1, "y": 0, "v": b}]
+        return {
+            "cells": cells, "halves": halves,
+            "kind": "double" if a == b else "normal",
+            "turn": "straight", "side": "left",
+            "left_end": {"cell": [0, 0], "out": [-1, 0], "num": a},
+            "right_end": {"cell": [1, 0], "out": [1, 0], "num": b},
+            "endpoint": None,
+        }
+
+    def _valid_plans(self, side, tile, turn="auto"):
+        a, b = _norm(tuple(tile))
+        a, b = int(a), int(b)
+        end = self.ends.get(side)
+        if not end:
+            return []
+        q = tuple(end["cell"])
+        d = tuple(end["out"])
+        num = int(end["num"])
+        if a != num and b != num:
+            return []
+        p = self._add(q, d)
+        plans = []
+        if a == b:
+            # double is placed crosswise; the chain continues straight
+            if a != num:
+                return []
+            di = DIR_INDEX.get(d, 0)
+            perps = [("right", DIRS[(di + 1) % 4]), ("left", DIRS[(di - 1) % 4])]
+            allow = perps if turn in ("auto", "straight", "cross") else [x for x in perps if x[0] == turn]
+            for tname, perp in allow:
+                p2 = self._add(p, perp)
+                if p in self.occupied or p2 in self.occupied or p2 == q:
+                    continue
+                plans.append({
+                    "cells": [[p[0], p[1]], [p2[0], p2[1]]],
+                    "halves": [{"x": p[0], "y": p[1], "v": num}, {"x": p2[0], "y": p2[1], "v": num}],
+                    "kind": "double", "turn": tname, "side": side,
+                    "endpoint": {"cell": [p[0], p[1]], "out": [d[0], d[1]], "num": num},
+                })
+            return plans
+        other = b if a == num else a
+        di = DIR_INDEX.get(d, 0)
+        if turn in ("straight", "left", "right"):
+            choices = [turn]
+        else:
+            choices = ["straight", "right", "left"]
+        for tname in choices:
+            if tname == "straight":
+                nd = d
+            elif tname == "right":
+                nd = DIRS[(di + 1) % 4]
+            else:
+                nd = DIRS[(di - 1) % 4]
+            p2 = self._add(p, nd)
+            if p in self.occupied or p2 in self.occupied or p2 == q:
+                continue
+            plans.append({
+                "cells": [[p[0], p[1]], [p2[0], p2[1]]],
+                "halves": [{"x": p[0], "y": p[1], "v": num}, {"x": p2[0], "y": p2[1], "v": other}],
+                "kind": "normal", "turn": tname, "side": side,
+                "endpoint": {"cell": [p2[0], p2[1]], "out": [nd[0], nd[1]], "num": other},
+            })
+        return plans
+
+    def _choose_plan(self, tile, side="auto", turn="auto"):
+        tile = _norm(tuple(tile))
         if self.left is None:
-            return list(hand)
-        return [t for t in hand if self._fits_end(t, self.left) or self._fits_end(t, self.right)]
+            if not self.occupied:
+                return self._first_plan(tile), None
+            return None, self._t("Нет свободного места", "No free space")
+        want = side if side in ("left", "right") else None
+        sides = [want] if want else ["left", "right"]
+        any_fit = False
+        for sd in sides:
+            end_num = self.left if sd == "left" else self.right
+            if not self._fits_end(tile, end_num):
+                continue
+            any_fit = True
+            plans = self._valid_plans(sd, tile, turn)
+            if not plans and turn not in ("auto", "straight", "left", "right"):
+                plans = self._valid_plans(sd, tile, "auto")
+            if plans:
+                return plans[0], None
+        if not any_fit:
+            if want == "left":
+                return None, self._t("Кость не подходит к левому концу", "Tile doesn't fit the left end")
+            if want == "right":
+                return None, self._t("Кость не подходит к правому концу", "Tile doesn't fit the right end")
+            return None, self._t("Кость не подходит ни к одному концу", "Tile doesn't fit either end")
+        return None, self._t("Нет свободного места для кости", "No free space for this tile")
 
-    def _place_first(self, tile):
-        a, b = tile
-        self.board = [(a, b)]
-        self.left, self.right = a, b
+    def _commit_plan(self, tile, side, plan, who):
+        tile = _norm(tuple(tile))
+        cells = [tuple(c) for c in plan["cells"]]
+        for c in cells:
+            self.occupied.add(c)
+        rec = {"cells": [list(c) for c in cells],
+               "halves": [dict(h) for h in plan["halves"]],
+               "kind": plan["kind"], "tile": [int(tile[0]), int(tile[1])],
+               "who": who, "side": side, "turn": plan["turn"]}
+        self.layout.append(rec)
+        if self.left is None:
+            self.board = [(int(plan["left_end"]["num"]), int(plan["right_end"]["num"]))]
+            self.left = int(plan["left_end"]["num"])
+            self.right = int(plan["right_end"]["num"])
+            self.ends = {"left": dict(plan["left_end"]), "right": dict(plan["right_end"])}
+            return plan
+        x, y = int(tile[0]), int(tile[1])
+        if side == "left":
+            if y == self.left:
+                self.board.insert(0, (x, y)); self.left = x
+            else:
+                self.board.insert(0, (y, x)); self.left = y
+        else:
+            if x == self.right:
+                self.board.append((x, y)); self.right = y
+            else:
+                self.board.append((y, x)); self.right = x
+        self.ends[side] = dict(plan["endpoint"])
+        return plan
 
-    def _place_left(self, tile):
-        """Поставить кость к левому концу. tile — как на руке."""
-        x, y = tile
-        end = self.left
-        if y == end:
-            # (x, y): y стыкуется с цепочкой, наружу смотрит x
-            self.board.insert(0, (x, y))
-            self.left = x
-        else:  # x == end
-            self.board.insert(0, (y, x))
-            self.left = y
+    def _all_placements(self, hand, side=None):
+        out = []
+        if self.left is None:
+            if self.occupied:
+                return out
+            for tile in sorted(hand):
+                p = self._first_plan(tile)
+                out.append({"tile": [int(tile[0]), int(tile[1])], "side": "left", "turn": "straight",
+                            "cells": p["cells"], "halves": p["halves"], "kind": p["kind"]})
+            return out
+        sides = [side] if side in ("left", "right") else ["left", "right"]
+        for tile in sorted(hand):
+            for sd in sides:
+                for p in self._valid_plans(sd, tile, "auto"):
+                    out.append({"tile": [int(tile[0]), int(tile[1])], "side": sd, "turn": p["turn"],
+                                "cells": p["cells"], "halves": p["halves"], "kind": p["kind"]})
+        return out
 
-    def _place_right(self, tile):
-        """Поставить кость к правому концу."""
-        x, y = tile
-        end = self.right
-        if x == end:
-            self.board.append((x, y))
-            self.right = y
-        else:  # y == end
-            self.board.append((y, x))
-            self.right = x
+    def _placeable_tiles(self, hand):
+        return sorted({tuple(p["tile"]) for p in self._all_placements(hand)})
+
+    def can_play(self, hand):
+        return self._placeable_tiles(hand)
 
     def _check_win(self):
         if not self.player:
@@ -147,49 +276,38 @@ class DominoGame:
 
     # ---------- ходы игрока ----------
 
-    def play_player(self, tile, side="auto"):
+    def play_player(self, tile, side="auto", turn="auto"):
         if self.winner:
             return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.turn != "player":
             return {"ok": False, "error": self._t("Сейчас ход агента", "It's the agent's turn")}
 
-        tile = _norm(tile)
+        tile = _norm(tuple(tile))
         if tile not in self.player:
             return {"ok": False, "error": self._t("Такой кости нет на руке", "You don't have that tile")}
 
         if self.left is None:
+            plan = self._first_plan(tile)
             self.player.remove(tile)
-            self._place_first(tile)
+            self._commit_plan(tile, "left", plan, "player")
             self.moves += 1
+            self.history.append({"who": "player", "tile": list(tile), "side": "left", "turn": "straight"})
             self.message = self._msg("Вы начали игру.", "You started the game.")
             self.turn = "agent"
             self._check_win()
-            return {"ok": True}
+            return {"ok": True, "side": "left", "turn": "straight"}
 
-        fits_left = self._fits_end(tile, self.left)
-        fits_right = self._fits_end(tile, self.right)
-        if not fits_left and not fits_right:
-            return {"ok": False, "error": self._t("Кость не подходит ни к одному концу", "Tile doesn't fit either end")}
-
-        if side not in ("left", "right"):
-            side = "left" if fits_left else "right"
-
-        if side == "left" and not fits_left:
-            return {"ok": False, "error": self._t("Кость не подходит к левому концу", "Tile doesn't fit the left end")}
-        if side == "right" and not fits_right:
-            return {"ok": False, "error": self._t("Кость не подходит к правому концу", "Tile doesn't fit the right end")}
-
+        plan, err = self._choose_plan(tile, side, turn)
+        if not plan:
+            return {"ok": False, "error": err}
         self.player.remove(tile)
-        if side == "left":
-            self._place_left(tile)
-        else:
-            self._place_right(tile)
+        plan = self._commit_plan(tile, plan["side"], plan, "player")
         self.moves += 1
-        self.history.append({"who": "player", "tile": list(tile), "side": side})
+        self.history.append({"who": "player", "tile": list(tile), "side": plan["side"], "turn": plan["turn"]})
         self.message = self._msg("Ваш ход принят.", "Move accepted.")
         self.turn = "agent"
         self._check_win()
-        return {"ok": True}
+        return {"ok": True, "side": plan["side"], "turn": plan["turn"]}
 
     def draw_player(self):
         if self.winner:
@@ -225,38 +343,25 @@ class DominoGame:
     def _agent_choose(self):
         if not self.agent:
             return None
-        if self.left is None:
-            return (self.agent[0], "left")
-        moves = []
-        for t in self.agent:
-            if self._fits_end(t, self.left):
-                moves.append((t, "left"))
-            if self._fits_end(t, self.right):
-                moves.append((t, "right"))
+        moves = self._all_placements(self.agent)
         if not moves:
             return None
 
         def score(m):
-            t, side = m
+            t = m["tile"]
             return (30 if t[0] == t[1] else 0) + tile_sum(t)
 
         moves.sort(key=score, reverse=True)
-        return moves[0]
+        m = moves[0]
+        return (tuple(m["tile"]), m["side"], m["turn"])
 
     def agent_legal_moves(self):
-        """Список легальных ходов агента: [{'tile':[a,b],'side':'left'|'right'}]."""
-        if self.left is None:
-            return [{"tile": list(t), "side": "left"} for t in self.agent]
-        out = []
-        for t in self.agent:
-            if self._fits_end(t, self.left):
-                out.append({"tile": list(t), "side": "left"})
-            if self._fits_end(t, self.right):
-                out.append({"tile": list(t), "side": "right"})
-        return out
+        """Legal agent moves with 2D placement options."""
+        return [{"tile": p["tile"], "side": p["side"], "turn": p["turn"]}
+                for p in self._all_placements(self.agent)]
 
-    def apply_agent_move(self, tile, side="auto"):
-        """Применить ход агента (используется и алгоритмом, и LLM)."""
+    def apply_agent_move(self, tile, side="auto", turn="auto"):
+        """Apply the agent's move (used by the algorithm and by the LLM)."""
         if self.winner:
             return {"ok": False, "error": self._t("Игра окончена", "Game over")}
         if self.turn != "agent":
@@ -267,37 +372,30 @@ class DominoGame:
             return {"ok": False, "error": self._t("Такой кости нет у агента", "The agent doesn't have that tile")}
 
         if self.left is None:
+            plan = self._first_plan(tile)
             self.agent.remove(tile)
-            self._place_first(tile)
+            self._commit_plan(tile, "left", plan, "agent")
             self.moves += 1
+            self.history.append({"who": "agent", "tile": list(tile), "side": "left", "turn": "straight"})
             self.message = self._msg("Агент начал игру.", "The agent started the game.")
             self.turn = "player"
             self._check_win()
-            return {"ok": True, "action": "play", "tile": list(tile), "side": "left"}
+            return {"ok": True, "action": "play", "tile": list(tile), "side": "left", "turn": "straight"}
 
-        fits_left = self._fits_end(tile, self.left)
-        fits_right = self._fits_end(tile, self.right)
-        if not fits_left and not fits_right:
-            return {"ok": False, "error": self._t("Кость не подходит ни к одному концу", "Tile doesn't fit either end")}
-        if side not in ("left", "right"):
-            side = "left" if fits_left else "right"
-        if side == "left" and not fits_left:
-            return {"ok": False, "error": self._t("Кость не подходит к левому концу", "Tile doesn't fit the left end")}
-        if side == "right" and not fits_right:
-            return {"ok": False, "error": self._t("Кость не подходит к правому концу", "Tile doesn't fit the right end")}
-
+        plan, err = self._choose_plan(tile, side, turn)
+        if not plan:
+            return {"ok": False, "error": err}
         self.agent.remove(tile)
-        if side == "left":
-            self._place_left(tile)
+        plan = self._commit_plan(tile, plan["side"], plan, "agent")
+        if plan["side"] == "left":
             self.message = self._msg(f"Агент поставил {tile[0]}:{tile[1]} влево", f"The agent played {tile[0]}:{tile[1]} to the left")
         else:
-            self._place_right(tile)
             self.message = self._msg(f"Агент поставил {tile[0]}:{tile[1]} вправо", f"The agent played {tile[0]}:{tile[1]} to the right")
         self.moves += 1
-        self.history.append({"who": "agent", "tile": list(tile), "side": side})
+        self.history.append({"who": "agent", "tile": list(tile), "side": plan["side"], "turn": plan["turn"]})
         self.turn = "player"
         self._check_win()
-        return {"ok": True, "action": "play", "tile": list(tile), "side": side}
+        return {"ok": True, "action": "play", "tile": list(tile), "side": plan["side"], "turn": plan["turn"]}
 
     def agent_draw(self):
         if self.winner:
@@ -329,8 +427,8 @@ class DominoGame:
 
         choice = self._agent_choose()
         if choice:
-            tile, side = choice
-            return self.apply_agent_move(tile, side)
+            tile, side, turn = choice
+            return self.apply_agent_move(tile, side, turn)
 
         if self.boneyard:
             return self.agent_draw()
@@ -345,7 +443,7 @@ class DominoGame:
             r = self.play_agent()
             if not r.get("ok"):
                 break
-            actions.append({k: r[k] for k in ("action", "tile", "side") if k in r})
+            actions.append({k: r[k] for k in ("action", "tile", "side", "turn") if k in r})
         return actions
 
     # ---------- состояние ----------
@@ -356,6 +454,10 @@ class DominoGame:
             "agent_count": len(self.agent),
             "agent_hand": [list(t) for t in self.agent] if reveal else None,
             "chain": [list(t) for t in self.board],
+            "layout": self.layout,
+            "ends": {k: {"cell": list(v["cell"]), "out": list(v["out"]), "num": int(v["num"])}
+                     for k, v in self.ends.items()},
+            "placements": self._all_placements(self.player) if ((not self.winner) and self.turn == "player") else [],
             "left": self.left,
             "right": self.right,
             "boneyard": len(self.boneyard),

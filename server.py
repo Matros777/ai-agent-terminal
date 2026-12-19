@@ -255,19 +255,24 @@ def _domino_llm_move(g, model: str, attempts: int = 2):
             return g.agent_pass()
         tile = data.get("tile")
         side = data.get("side", "auto")
+        turn = data.get("turn", "auto")
         if isinstance(tile, (list, tuple)) and len(tile) == 2:
             try:
                 tile = (int(tile[0]), int(tile[1]))
             except Exception:
                 g.agent_errors += 1
                 continue
-            r = g.apply_agent_move(tile, side if side in ("left", "right") else "auto")
+            r = g.apply_agent_move(
+                tile,
+                side if side in ("left", "right") else "auto",
+                turn if turn in ("straight", "left", "right", "auto", "cross") else "auto",
+            )
             if r.get("ok"):
                 return r
         g.agent_errors += 1
 
     first = legal[0]
-    return g.apply_agent_move(first["tile"], first["side"])
+    return g.apply_agent_move(first["tile"], first.get("side", "auto"), first.get("turn", "auto"))
 
 
 def _safe_image_name(name: str) -> str:
@@ -1252,9 +1257,10 @@ class Handler(SimpleHTTPRequestHandler):
             g.lang = lang
             tile = data.get("tile")
             side = data.get("side", "auto")
+            turn = data.get("turn", "auto")
             if not tile or len(tile) != 2:
                 return self._json({"ok": False, "error": _dom_t(lang, "Нужна кость [a,b]", "Tile [a,b] is required")}, 400)
-            res = g.play_player(tuple(tile), side)
+            res = g.play_player(tuple(tile), side, turn if turn in ("straight", "left", "right", "auto", "cross") else "auto")
             if not res.get("ok"):
                 return self._json({"ok": False, "error": res.get("error"), "state": g.state()}, 400)
             return self._json({"ok": True, "state": g.state(), "actions": []})
@@ -1296,7 +1302,7 @@ class Handler(SimpleHTTPRequestHandler):
             r = _agent_step(g)
             acts = []
             if r.get("ok"):
-                acts.append({k: r[k] for k in ("action", "tile", "side") if k in r})
+                acts.append({k: r[k] for k in ("action", "tile", "side", "turn") if k in r})
             return self._json({"ok": bool(r.get("ok")), "error": r.get("error"),
                                "state": g.state(), "actions": acts})
 
