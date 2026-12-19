@@ -69,6 +69,7 @@
   select:focus{border-color:rgba(44,229,246,.6)}
   .setup-actions{display:flex; align-items:center; gap:14px; margin-top:16px; flex-wrap:wrap}
   .setup-msg{font-size:13px; color:var(--err); min-height:18px}
+  .setup-note{font-size:12.5px; color:var(--muted); line-height:1.5; margin:2px 0 0; padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.025)}
   .btn{
     font-family:'Share Tech Mono',monospace; font-size:12px; letter-spacing:.4px;
     padding:10px 16px; border-radius:10px; cursor:pointer;
@@ -194,6 +195,7 @@
       <label for="model2Sel" data-i18n="model2Label">Model 2 (opponent)</label>
       <select id="model2Sel"></select>
     </div>
+    <div class="setup-note" id="mvmHint" style="display:none" data-i18n="mvmHint">Two models play each other automatically, taking turns — both hands are open, you just watch.</div>
 
     <div class="setup-actions">
       <button type="button" class="btn primary" id="btnStart" onclick="startGame()" data-i18n="start">Start game</button>
@@ -287,6 +289,7 @@
       modelLabel: "Model",
       model1Label: "Model 1 (first player)",
       model2Label: "Model 2 (opponent)",
+      mvmHint: "Two models play each other automatically, taking turns — both hands are open, you just watch.",
       start: "Start game",
       starting: "Starting…",
       newGame: "New game",
@@ -341,6 +344,7 @@
       modelLabel: "Модель",
       model1Label: "Модель 1 (первый игрок)",
       model2Label: "Модель 2 (соперник)",
+      mvmHint: "Две модели играют между собой по очереди автоматически — обе руки открыты, ты просто смотришь.",
       start: "Начать игру",
       starting: "Запуск…",
       newGame: "Новая игра",
@@ -483,6 +487,7 @@
     el('modelRow').style.display = (m === 'model') ? '' : 'none';
     el('mvmRow1').style.display = (m === 'model_vs_model') ? '' : 'none';
     el('mvmRow2').style.display = (m === 'model_vs_model') ? '' : 'none';
+    el('mvmHint').style.display = (m === 'model_vs_model') ? '' : 'none';
     setSetupMsg('');
   }
   function fillSelect(sel, wantIndex){
