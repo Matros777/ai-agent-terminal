@@ -1314,8 +1314,9 @@ class Handler(SimpleHTTPRequestHandler):
             model = data.get("model") or None
             model1 = data.get("model1") or None
             model2 = data.get("model2") or None
+            deck_mode = data.get("deck_mode") or None
             g, err = cardgames.create_game(game=game, mode=mode, model=model,
-                                           model1=model1, model2=model2, lang=lang)
+                                           model1=model1, model2=model2, lang=lang, deck_mode=deck_mode)
             if err:
                 err_msgs = {
                     "bad_game": ("Неизвестная игра", "Unknown game"),

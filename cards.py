@@ -13,9 +13,13 @@ import random
 
 SUITS = ["spade", "heart", "diamond", "club"]
 SUIT_SYM = {"spade": "♠", "heart": "♥", "diamond": "♦", "club": "♣"}
-RANKS = [6, 7, 8, 9, 10, 11, 12, 13, 14]
-RANK_NAME = {6: "6", 7: "7", 8: "8", 9: "9", 10: "10", 11: "J", 12: "Q", 13: "K", 14: "A"}
-FILE_RANK = {6: "6", 7: "7", 8: "8", 9: "9", 10: "10", 11: "jack", 12: "queen", 13: "king", 14: "1"}
+RANKS36 = [6, 7, 8, 9, 10, 11, 12, 13, 14]
+RANKS52 = list(range(2, 15))
+RANKS = RANKS52  # parser accepts 2..14; concrete deck depends on the game / mode
+RANK_NAME = {2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", 10: "10",
+             11: "J", 12: "Q", 13: "K", 14: "A"}
+FILE_RANK = {2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", 10: "10",
+             11: "jack", 12: "queen", 13: "king", 14: "1"}
 
 
 def card_file(card) -> str:
@@ -44,7 +48,8 @@ def _parse_card(value):
     if isinstance(value, str):
         v = value.strip().upper().replace("10", "T")
         sym_map = {"S": 0, "H": 1, "D": 2, "C": 3, "♠": 0, "♥": 1, "♦": 2, "♣": 3}
-        name_map = {"6": 6, "7": 7, "8": 8, "9": 9, "T": 10, "J": 11, "Q": 12, "K": 13, "A": 14}
+        name_map = {"2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9,
+                    "T": 10, "J": 11, "Q": 12, "K": 13, "A": 14}
         if len(v) >= 2 and v[0] in name_map and v[1] in sym_map:
             return (name_map[v[0]], sym_map[v[1]])
     return None
@@ -89,10 +94,13 @@ class BaseCardsGame:
             return self._t("Алгоритм", "Algorithm")
         return self.models[idx] or self._t("Модель", "Model")
 
-    def _deck36(self):
-        deck = [(r, s) for s in range(4) for r in RANKS]
+    def _deck(self, ranks):
+        deck = [(r, s) for s in range(4) for r in ranks]
         self.rng.shuffle(deck)
         return deck
+
+    def _deck36(self):
+        return self._deck(RANKS36)
 
     def _sort_hand(self, idx):
         self.hands[idx].sort(key=lambda c: (c[1], c[0]))
@@ -416,9 +424,10 @@ class DurakGame(BaseCardsGame):
 class BlackjackGame(BaseCardsGame):
     game = "blackjack"
 
-    def __init__(self, lang="en", brains=None, models=None, seed=None):
+    def __init__(self, lang="en", brains=None, models=None, seed=None, deck_mode="36"):
         super().__init__(lang=lang, brains=brains, models=models, seed=seed)
-        self.deck = self._deck36()
+        self.deck_mode = "52" if str(deck_mode or "36").strip() == "52" else "36"
+        self.deck = self._deck(RANKS52 if self.deck_mode == "52" else RANKS36)
         self.hands = [[], []]
         for _ in range(2):
             self.hands[0].append(self.deck.pop(0))
@@ -533,8 +542,9 @@ class BlackjackGame(BaseCardsGame):
         tot = self.total(self.hands[idx])
         legal = self.legal_actions(idx)
         opp_visible = "?"
+        deck_txt = "52-card deck 2-A (small cards 2-5 included)" if self.deck_mode == "52" else "36-card deck 6-A"
         prompt = (
-            "Game: Blackjack 21 (Russian deck 6-A; 6-10 face value, J/Q/K=10, Ace=11 or 1; bust over 21 loses).\n"
+            f"Game: Blackjack 21 ({deck_txt}; 2-10 face value, J/Q/K=10, Ace=11 or 1; bust over 21 loses).\n"
             f"You are player {self._name(idx)} (index {idx}). Deck left: {len(self.deck)}.\n"
             f"Your hand: {self._hand_txt(idx)} (total {tot}).\n"
             f"Opponent cards: {len(self.hands[1 - idx])} (hidden).\n"
@@ -555,6 +565,7 @@ class BlackjackGame(BaseCardsGame):
             "spectator": self.spectator,
             "brains": self.brains,
             "models": self.models,
+            "deck_mode": self.deck_mode,
             "phase": self.phase,
             "actor": self.actor,
             "actor_is_human": (self.winner is None) and (self.actor is not None) and self.is_human(self.actor),
@@ -583,7 +594,7 @@ def normalize_mode(mode: str) -> str:
     return "algo"
 
 
-def create_game(game="durak", mode="algo", model=None, model1=None, model2=None, lang="en", seed=None):
+def create_game(game="durak", mode="algo", model=None, model1=None, model2=None, lang="en", seed=None, deck_mode=None):
     """Returns (game_obj, error_code). error_code is None on success."""
     gname = str(game or "durak").strip().lower()
     if gname in ("durak", "fool", "дурак"):
@@ -607,6 +618,8 @@ def create_game(game="durak", mode="algo", model=None, model1=None, model2=None,
         brains = ["human", "algo"]
         models = [None, None]
     try:
+        if cls is BlackjackGame:
+            return cls(lang=lang, brains=brains, models=models, seed=seed, deck_mode=deck_mode or "36"), None
         return cls(lang=lang, brains=brains, models=models, seed=seed), None
     except Exception as e:
         return None, "create_error: " + str(e)

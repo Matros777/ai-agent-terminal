@@ -196,6 +196,13 @@
       <select id="model2Sel"></select>
     </div>
     <div class="setup-note" id="mvmHint" style="display:none" data-i18n="mvmHint">Two models play each other automatically, taking turns — both hands are open, you just watch.</div>
+    <div class="form-row" id="deckRow" style="display:none">
+      <label for="deckModeSel" data-i18n="deckLabel">Deck</label>
+      <select id="deckModeSel">
+        <option value="36" data-i18n="deck36">36 cards (6–A)</option>
+        <option value="52" data-i18n="deck52">52 cards (2–A)</option>
+      </select>
+    </div>
 
     <div class="setup-actions">
       <button type="button" class="btn primary" id="btnStart" onclick="startGame()" data-i18n="start">Start game</button>
@@ -289,6 +296,9 @@
       modelLabel: "Model",
       model1Label: "Model 1 (first player)",
       model2Label: "Model 2 (opponent)",
+      deckLabel: "Deck",
+      deck36: "36 cards (6–A)",
+      deck52: "52 cards (2–A)",
       mvmHint: "Two models play each other automatically, taking turns — both hands are open, you just watch.",
       start: "Start game",
       starting: "Starting…",
@@ -344,6 +354,9 @@
       modelLabel: "Модель",
       model1Label: "Модель 1 (первый игрок)",
       model2Label: "Модель 2 (соперник)",
+      deckLabel: "Колода",
+      deck36: "36 карт (6–A)",
+      deck52: "52 карты (2–A)",
       mvmHint: "Две модели играют между собой по очереди автоматически — обе руки открыты, ты просто смотришь.",
       start: "Начать игру",
       starting: "Запуск…",
@@ -399,8 +412,8 @@
   // ---- card helpers ----
   var SUITS = ["spade", "heart", "diamond", "club"];
   var SUIT_SYM = ["♠", "♥", "♦", "♣"];
-  var RANK_NAME = {6:"6",7:"7",8:"8",9:"9",10:"10",11:"J",12:"Q",13:"K",14:"A"};
-  var FILE_RANK = {6:"6",7:"7",8:"8",9:"9",10:"10",11:"jack",12:"queen",13:"king",14:"1"};
+  var RANK_NAME = {2:"2",3:"3",4:"4",5:"5",6:"6",7:"7",8:"8",9:"9",10:"10",11:"J",12:"Q",13:"K",14:"A"};
+  var FILE_RANK = {2:"2",3:"3",4:"4",5:"5",6:"6",7:"7",8:"8",9:"9",10:"10",11:"jack",12:"queen",13:"king",14:"1"};
   function cardFile(c){ return SUITS[c[1]] + "_" + FILE_RANK[c[0]] + ".png"; }
   function cardLabel(c){ return RANK_NAME[c[0]] + SUIT_SYM[c[1]]; }
   function cardImg(c, cls){
@@ -480,6 +493,7 @@
     pick = (g === 'blackjack') ? 'blackjack' : 'durak';
     el('pickDurak').classList.toggle('active', pick === 'durak');
     el('pickBlackjack').classList.toggle('active', pick === 'blackjack');
+    el('deckRow').style.display = (pick === 'blackjack') ? '' : 'none';
     setSetupMsg('');
   }
   function onModeChange(){
@@ -521,6 +535,7 @@
     if (busy) return;
     var mode = el('modeSel').value;
     var body = { game: pick, mode: mode };
+    if (pick === 'blackjack' && el('deckModeSel')) body.deck_mode = el('deckModeSel').value;
     if (mode === 'model'){
       var m = el('modelSel').value;
       if (!m){ setSetupMsg(t('chooseModel')); return; }
@@ -684,7 +699,7 @@
   function renderBlackjack(st){
     el('durakArea').style.display = 'none';
     el('bjArea').style.display = '';
-    el('gameBadge').textContent = t('gameBJ');
+    el('gameBadge').textContent = t('gameBJ') + (st.deck_mode ? ' · ' + st.deck_mode : '');
 
     var oppCards = st.opponent_hand || [];
     var oppCount = (st.hand_counts && st.hand_counts[1]) || 0;
@@ -810,6 +825,7 @@
   window.act = act;
 
   applyI18n();
+  pickGame(pick);
   onModeChange();
   // Always open the setup screen — never auto-start or auto-resume a game on page load.
   state = null;
