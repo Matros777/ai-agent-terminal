@@ -455,6 +455,7 @@ let selectedTile = null;
 let autoToken = 0, autoRunning = false, aiThinking = false;
 let userMoved = false;
 let fireworksDone = false;
+let autoRetryTimer = null, autoStopped = false;
 
 /* ---------------- 2D board ---------------- */
 const U = 30;
@@ -687,6 +688,9 @@ function render(){
     setStatus('<span class="turn-ai">' + aiBusyText() + '</span> · ' + escapeHtml(S.message));
   }
   applyTransform();
+  if (S && !S.winner && S.turn === 'agent' && !autoRunning && !aiThinking && !busy && !autoStopped && !autoRetryTimer) {
+    scheduleAutoRetry(1200);
+  }
 }
 
 function onHandTileClick(c){
@@ -707,6 +711,7 @@ function playPlacement(p){
 /* ---------------- moves ---------------- */
 async function play(tile, side, turn){
   if (busy) return;
+  autoStopped = false;
   busy = true;
   render();
   const d = await post('/api/domino/play', {tile: tile, side: side, turn: turn});
@@ -725,22 +730,46 @@ async function play(tile, side, turn){
   kickDominoAuto();
 }
 
-function stopDominoAuto(){ autoToken++; autoRunning = false; aiThinking = false; }
+function stopDominoAuto(){
+  autoToken++; autoRunning = false; aiThinking = false;
+  if (autoRetryTimer) { clearTimeout(autoRetryTimer); autoRetryTimer = null; }
+  autoStopped = false;
+}
+function scheduleAutoRetry(ms){
+  if (autoRetryTimer) return;
+  const tok = autoToken;
+  autoRetryTimer = setTimeout(function(){
+    autoRetryTimer = null;
+    if (tok !== autoToken || autoStopped) return;
+    if (S && !S.winner && S.turn === 'agent' && !autoRunning && !busy) kickDominoAuto();
+  }, ms || 1200);
+}
 async function dominoAutoLoop(){
   if (!S || S.winner || S.turn !== 'agent') return;
-  if (autoRunning) return;
+  if (autoRunning || autoStopped) return;
   const tok = autoToken;
   autoRunning = true;
   try {
-    while (S && !S.winner && S.turn === 'agent' && tok === autoToken) {
+    while (S && !S.winner && S.turn === 'agent' && tok === autoToken && !autoStopped) {
       aiThinking = true;
       render();
       await sleep(2400);
       if (tok !== autoToken) break;
-      const d = await post('/api/domino/step', {});
+      let d = null;
+      try { d = await post('/api/domino/step', {}); }
+      catch(netErr) {
+        if (tok === autoToken) setStatus('⚠ ' + escapeHtml(String(netErr)));
+        break;
+      }
       if (tok !== autoToken) break;
       aiThinking = false;
-      if (!d.ok) { setStatus('⚠ ' + escapeHtml(d.error || t('moveError'))); break; }
+      if (!d || !d.ok) {
+        if (d && d.state) S = d.state;
+        const emsg = String((d && d.error) || '');
+        if (/not started|не начата|unauthorized|login/i.test(emsg)) autoStopped = true;
+        setStatus('⚠ ' + escapeHtml(emsg || t('moveError')));
+        break;
+      }
       S = d.state;
       render();
       if (!userMoved) fitBoard();
@@ -754,12 +783,14 @@ async function dominoAutoLoop(){
 }
 function kickDominoAuto(){
   if (!S || S.winner || S.turn !== 'agent') return;
-  if (autoRunning) return;
+  if (autoRunning || autoStopped) return;
+  if (autoRetryTimer) { clearTimeout(autoRetryTimer); autoRetryTimer = null; }
   dominoAutoLoop();
 }
 
 async function drawTile(){
   if (busy) return;
+  autoStopped = false;
   busy = true; render();
   const d = await post('/api/domino/draw');
   busy = false;
@@ -772,6 +803,7 @@ async function drawTile(){
 }
 async function passTurn(){
   if (busy) return;
+  autoStopped = false;
   busy = true; render();
   const d = await post('/api/domino/pass');
   if (d.ok && d.state) S = d.state;
@@ -785,6 +817,7 @@ async function passTurn(){
 async function newGame(){
   if (busy) return;
   stopDominoAuto();
+  autoStopped = false;
   userMoved = false;
   fireworksDone = false;
   busy = true;
@@ -825,6 +858,7 @@ async function loadOpponents(){
   } catch(e) {}
 }
 async function setBrain(){
+  autoStopped = false;
   const v = $('opponent').value;
   const body = (v === 'algo') ? {brain:'algo'} : {brain:'llm', model:v};
   setStatus(t('switching'));
@@ -862,6 +896,8 @@ $('btnReveal').onclick = function(){ revealed = !revealed; render(); };
 })();
 
 window.addEventListener('resize', function(){ try { applyTransform(); } catch(e){} });
+window.addEventListener('focus', function(){ if (S && !S.winner && S.turn === 'agent' && !autoRunning) kickDominoAuto(); });
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && S && !S.winner && S.turn === 'agent' && !autoRunning) kickDominoAuto(); });
 window.addEventListener('storage', function(e){ if (e.key === 'ai_lang') location.reload(); });
 </script>
 </body>

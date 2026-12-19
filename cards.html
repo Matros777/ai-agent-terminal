@@ -460,6 +460,7 @@
   var lastStart = null;
   var abortCtrl = null;
   var fireworksShown = false;
+  var autoTimer = null, autoRunning = false, autoHalted = false;
 
   // ---- API ----
   function apiGet(path){
@@ -552,6 +553,8 @@
       lastStart = body;
       state = d.state;
       fireworksShown = false;
+      autoHalted = false;
+      autoRunning = false;
       showTable();
       render();
       kickAuto();
@@ -567,6 +570,8 @@
       if (!d || !d.ok){ setStatus(t('errorPrefix') + ((d && d.error) || 'error')); return; }
       state = d.state;
       fireworksShown = false;
+      autoHalted = false;
+      autoRunning = false;
       render();
       kickAuto();
     }).catch(function(e){ busy = false; setStatus(t('errorPrefix') + e); });
@@ -578,6 +583,8 @@
   function showSetup(){
     runToken++;
     abortPending();
+    if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+    autoRunning = false;
     aiBusy = false; busy = false;
     state = null;
     el('tableWrap').style.display = 'none';
@@ -761,6 +768,17 @@
     }
     if (state.game === 'blackjack' || state.game === '21') renderBlackjack(state);
     else renderDurak(state);
+    ensureAutoRetry();
+  }
+  function ensureAutoRetry(){
+    if (autoHalted || !state || isOver(state) || state.actor_is_human || aiBusy || busy || autoRunning) return;
+    if (autoTimer) return;
+    var atok = runToken;
+    autoTimer = setTimeout(function(){
+      autoTimer = null;
+      if (atok !== runToken) return;
+      if (state && !isOver(state) && !state.actor_is_human && !aiBusy && !busy && !autoHalted) kickAuto();
+    }, 1200);
   }
 
   // ---- actions / auto step ----
@@ -783,21 +801,34 @@
   }
   function kickAuto(){
     if (!state || isOver(state) || state.actor_is_human) return;
+    if (autoRunning || autoHalted) return;
+    if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+    autoRunning = true;
     var tok = ++runToken;
     (async function(){
       try {
-        while (state && !isOver(state) && !state.actor_is_human && tok === runToken){
+        while (state && !isOver(state) && !state.actor_is_human && tok === runToken && !autoHalted){
           aiBusy = true;
           render();
           await sleep(2400);
           if (tok !== runToken) break;
-          var d = await apiPost('/api/cards/step', {});
+          var d = null;
+          try { d = await apiPost('/api/cards/step', {}); }
+          catch(netErr){
+            if (tok !== runToken) break;
+            if (netErr && netErr.name === 'AbortError') break;
+            aiBusy = false;
+            setStatus(t('errorPrefix') + netErr);
+            break;
+          }
           if (tok !== runToken) break;
           aiBusy = false;
           if (!d || !d.ok){
             if (d && d.state) state = d.state;
+            const emsg = String((d && d.error) || '');
+            if (/not started|не начата|unauthorized|login/i.test(emsg)) autoHalted = true;
             render();
-            if (d && d.error) setStatus(d.error);
+            if (emsg) setStatus(emsg);
             break;
           }
           state = d.state;
@@ -808,9 +839,9 @@
       } catch(e){
         if (e && e.name === 'AbortError') return;
         aiBusy = false;
-        if (tok === runToken) setStatus(t('errorPrefix') + e);
+        if (tok === runToken) { render(); setStatus(t('errorPrefix') + e); }
       } finally {
-        if (tok === runToken) aiBusy = false;
+        if (tok === runToken) { aiBusy = false; autoRunning = false; }
       }
       if (tok === runToken) render();
     })();
@@ -831,6 +862,8 @@
   state = null;
   showSetup();
   loadModels();
+  window.addEventListener('focus', function(){ if (state && !isOver(state) && !state.actor_is_human && !autoRunning && !autoHalted) kickAuto(); });
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && state && !isOver(state) && !state.actor_is_human && !autoRunning && !autoHalted) kickAuto(); });
   window.addEventListener('storage', function(e){ if (e.key === 'ai_lang') location.reload(); });
 })();
 </script>

@@ -235,12 +235,11 @@ class DurakGame(BaseCardsGame):
             self.phase = "over"
             self.actor = None
             if self.winner == "draw":
-                self._msg("Ничья — оба вышли из костей.", "Draw — both players ran out of cards.")
+                self._msg("Ничья!", "Draw!")
             elif self.is_human(self.winner):
-                self._msg("Вы выиграли — вышли из костей первым!", "You win — you ran out of cards first!")
+                self._msg("Вы выиграли!", "You win!")
             else:
-                self._msg(f"{self._name(self.winner)} выигрывает — выходит из костей первым.",
-                          f"{self._name(self.winner)} wins — ran out of cards first.")
+                self._msg(f"{self._name(self.winner)} выигрывает!", f"{self._name(self.winner)} wins!")
 
     def _legal_card(self, legal, typ, card):
         for a in legal:
