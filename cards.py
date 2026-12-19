@@ -94,6 +94,11 @@ class BaseCardsGame:
             return self._t("Алгоритм", "Algorithm")
         return self.models[idx] or self._t("Модель", "Model")
 
+    def _turn_text(self, idx):
+        if self.is_human(idx):
+            return self._t("Ваш ход.", "Your turn.")
+        return self._t(f"Ход: {self._name(idx)}.", f"{self._name(idx)}'s turn.")
+
     def _deck(self, ranks):
         deck = [(r, s) for s in range(4) for r in ranks]
         self.rng.shuffle(deck)
@@ -162,10 +167,16 @@ class DurakGame(BaseCardsGame):
             self.attacker = 0 if l0 < l1 else 1
         self.phase = "attack"
         self.actor = self.attacker
-        self._msg(
-            f"Козырь: {card_label(self.trump_card)}. Ходит {self._name(self.attacker)}.",
-            f"Trump: {card_label(self.trump_card)}. {self._name(self.attacker)} attacks first.",
-        )
+        if self.is_human(self.attacker):
+            self._msg(
+                f"Козырь: {card_label(self.trump_card)}. Ваш ход — атакуйте.",
+                f"Trump: {card_label(self.trump_card)}. Your turn — attack.",
+            )
+        else:
+            self._msg(
+                f"Козырь: {card_label(self.trump_card)}. Ходит {self._name(self.attacker)}.",
+                f"Trump: {card_label(self.trump_card)}. {self._name(self.attacker)} attacks first.",
+            )
 
     def _beats(self, attack, defense):
         if defense[1] == self.trump_suit and attack[1] != self.trump_suit:
@@ -225,8 +236,10 @@ class DurakGame(BaseCardsGame):
             self.actor = None
             if self.winner == "draw":
                 self._msg("Ничья — оба вышли из костей.", "Draw — both players ran out of cards.")
+            elif self.is_human(self.winner):
+                self._msg("Вы выиграли — вышли из костей первым!", "You win — you ran out of cards first!")
             else:
-                self._msg(f"{self._name(self.winner)} выиграл(а) — вышел(ла) из костей первым(ой).",
+                self._msg(f"{self._name(self.winner)} выигрывает — выходит из костей первым.",
                           f"{self._name(self.winner)} wins — ran out of cards first.")
 
     def _legal_card(self, legal, typ, card):
@@ -253,10 +266,19 @@ class DurakGame(BaseCardsGame):
             self.moves += 1
             self.phase = "defend"
             self.actor = 1 - self.attacker
-            self._msg(
-                f"{self._name(self.attacker)} ходит {card_label(card)}. {self._name(self.actor)}: отбейся или возьми.",
-                f"{self._name(self.attacker)} attacks with {card_label(card)}. {self._name(self.actor)}: defend or take.",
-            )
+            if self.is_human(self.attacker):
+                ru = f"Вы ходите {card_label(card)}. "
+                en = f"You attack with {card_label(card)}. "
+            else:
+                ru = f"{self._name(self.attacker)} ходит {card_label(card)}. "
+                en = f"{self._name(self.attacker)} attacks with {card_label(card)}. "
+            if self.is_human(self.actor):
+                ru += "Отбейтесь картой или возьмите."
+                en += "Defend with a card or take."
+            else:
+                ru += f"{self._name(self.actor)} отбивается или берёт."
+                en += f"{self._name(self.actor)}: defend or take."
+            self._msg(ru, en)
             return {"ok": True}
         if typ == "defend":
             card = _parse_card(action.get("card"))
@@ -267,10 +289,13 @@ class DurakGame(BaseCardsGame):
             self.moves += 1
             self.phase = "attack"
             self.actor = self.attacker
-            self._msg(
-                f"{self._name(idx)} бьёт {card_label(card)}. Ход: {self._name(self.attacker)}.",
-                f"{self._name(idx)} beats with {card_label(card)}. Turn: {self._name(self.attacker)}.",
-            )
+            if self.is_human(idx):
+                ru = f"Вы отбились картой {card_label(card)}. "
+                en = f"You beat with {card_label(card)}. "
+            else:
+                ru = f"{self._name(idx)} отбивается картой {card_label(card)}. "
+                en = f"{self._name(idx)} beats with {card_label(card)}. "
+            self._msg(ru + self._turn_text(self.attacker), en + self._turn_text(self.attacker))
             return {"ok": True}
         if typ == "take":
             if not any(a.get("type") == "take" for a in legal):
@@ -290,10 +315,9 @@ class DurakGame(BaseCardsGame):
                 self.actor = self.attacker
                 self._draw_all()
             if self.winner is None:
-                self._msg(
-                    f"{self._name(idx)} берёт карты. {self._name(self.attacker)} ходит снова.",
-                    f"{self._name(idx)} takes the cards. {self._name(self.attacker)} attacks again.",
-                )
+                ru_who = "Вы берёте карты." if self.is_human(idx) else f"{self._name(idx)} берёт карты."
+                en_who = "You take the cards." if self.is_human(idx) else f"{self._name(idx)} takes the cards."
+                self._msg(ru_who + " " + self._turn_text(self.attacker), en_who + " " + self._turn_text(self.attacker))
             return {"ok": True}
         if typ == "done":
             if not any(a.get("type") == "done" for a in legal):
@@ -313,10 +337,8 @@ class DurakGame(BaseCardsGame):
                 self.actor = self.attacker
                 self._draw_all()
             if self.winner is None:
-                self._msg(
-                    f"Ход отбит. Ходит {self._name(self.attacker)}.",
-                    f"Attack beaten. {self._name(self.attacker)} attacks.",
-                )
+                self._msg("Ход отбит. " + self._turn_text(self.attacker),
+                          "Attack beaten. " + self._turn_text(self.attacker))
             return {"ok": True}
         return {"ok": False, "error": self._t("Неизвестное действие", "Unknown action")}
 
@@ -435,10 +457,16 @@ class BlackjackGame(BaseCardsGame):
         self.phase = "turn"
         self.actor = 0
         self.round = 1
-        self._msg(
-            f"Раздача. Ваши карты: {self._hand_txt(0)} ({self.total(self.hands[0])}). Ход: {self._name(0)}.",
-            f"Dealt. Your cards: {self._hand_txt(0)} ({self.total(self.hands[0])}). Turn: {self._name(0)}.",
-        )
+        if self.spectator:
+            self._msg(
+                f"Раздача. {self._name(0)}: {self._hand_txt(0)} ({self.total(self.hands[0])}). Ход: {self._name(0)}.",
+                f"Dealt. {self._name(0)}: {self._hand_txt(0)} ({self.total(self.hands[0])}). Turn: {self._name(0)}.",
+            )
+        else:
+            self._msg(
+                f"Раздача. Ваши карты: {self._hand_txt(0)} ({self.total(self.hands[0])}). Ваш ход.",
+                f"Dealt. Your cards: {self._hand_txt(0)} ({self.total(self.hands[0])}). Your turn.",
+            )
 
     @staticmethod
     def total(hand):
@@ -487,8 +515,10 @@ class BlackjackGame(BaseCardsGame):
         self.actor = None
         if self.winner == "draw":
             self._msg(f"Ничья: {t0} : {t1}.", f"Draw: {t0} : {t1}.")
+        elif self.is_human(self.winner):
+            self._msg(f"Вы выиграли: {t0} : {t1}.", f"You win: {t0} : {t1}.")
         else:
-            self._msg(f"{self._name(self.winner)} выиграл(а): {t0} : {t1}.",
+            self._msg(f"{self._name(self.winner)} выигрывает: {t0} : {t1}.",
                       f"{self._name(self.winner)} wins: {t0} : {t1}.")
 
     def apply_action(self, idx, action):
@@ -512,23 +542,46 @@ class BlackjackGame(BaseCardsGame):
                     self.winner = 1 - idx
                     self.phase = "over"
                     self.actor = None
-                    self._msg(
-                        f"{self._name(idx)} берёт {card_label(card)} → перебор ({tot}). {self._name(1 - idx)} выиграл(а).",
-                        f"{self._name(idx)} draws {card_label(card)} → bust ({tot}). {self._name(1 - idx)} wins.",
-                    )
+                    if self.is_human(idx):
+                        self._msg(
+                            f"Вы берёте {card_label(card)} → перебор ({tot}). Вы проиграли.",
+                            f"You draw {card_label(card)} → bust ({tot}). You lose.",
+                        )
+                    elif self.is_human(1 - idx):
+                        self._msg(
+                            f"{self._name(idx)} берёт {card_label(card)} → перебор ({tot}). Вы выиграли!",
+                            f"{self._name(idx)} draws {card_label(card)} → bust ({tot}). You win!",
+                        )
+                    else:
+                        self._msg(
+                            f"{self._name(idx)} берёт {card_label(card)} → перебор ({tot}). {self._name(1 - idx)} выигрывает.",
+                            f"{self._name(idx)} draws {card_label(card)} → bust ({tot}). {self._name(1 - idx)} wins.",
+                        )
                     return {"ok": True}
-                self._msg(
-                    f"{self._name(idx)} берёт {card_label(card)}. Карты: {self._hand_txt(idx)} ({tot}).",
-                    f"{self._name(idx)} draws {card_label(card)}. Hand: {self._hand_txt(idx)} ({tot}).",
-                )
+                if self.is_human(idx):
+                    self._msg(
+                        f"Вы берёте {card_label(card)}. Карты: {self._hand_txt(idx)} ({tot}).",
+                        f"You draw {card_label(card)}. Hand: {self._hand_txt(idx)} ({tot}).",
+                    )
+                else:
+                    self._msg(
+                        f"{self._name(idx)} берёт {card_label(card)}. Карты: {self._hand_txt(idx)} ({tot}).",
+                        f"{self._name(idx)} draws {card_label(card)}. Hand: {self._hand_txt(idx)} ({tot}).",
+                    )
                 return {"ok": True}
         # stand
         if idx == 0:
             self.actor = 1
-            self._msg(
-                f"{self._name(0)}: стоп ({self.total(self.hands[0])}). Ход: {self._name(1)}.",
-                f"{self._name(0)} stands ({self.total(self.hands[0])}). Turn: {self._name(1)}.",
-            )
+            if self.is_human(0):
+                self._msg(
+                    f"Вы: хватит ({self.total(self.hands[0])}). " + self._turn_text(1),
+                    f"You stand ({self.total(self.hands[0])}). " + self._turn_text(1),
+                )
+            else:
+                self._msg(
+                    f"{self._name(0)}: хватит ({self.total(self.hands[0])}). " + self._turn_text(1),
+                    f"{self._name(0)} stands ({self.total(self.hands[0])}). " + self._turn_text(1),
+                )
         else:
             self._finish_compare()
         return {"ok": True}
