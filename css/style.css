@@ -1457,7 +1457,7 @@ pre.code-live {
   .msg .bubble { font-size: 13.5px; padding: 10px 12px; }
   .composer { padding: 75px 10px 12px; }
   .composer .box { padding: 8px; }
-  .scroll-down { top: 3px; }
+  .scroll-down { right: 20px; top: 14px; }
   .scroll-down svg { width: 15px; height: 15px; }
   #input { font-size: 14px; }
   .send { width: 36px; height: 36px; flex: 0 0 36px; }
@@ -2255,9 +2255,9 @@ pre.code-live {
 }
 
 
-/* === SCROLL TO BOTTOM: elegant round button centred above the input (own strip, never overlaps chat text) === */
+/* === SCROLL TO BOTTOM: elegant round button above the input, aligned with the Send button (own strip, never overlaps chat text) === */
 .scroll-down {
-  position: absolute; left: 50%; top: 4px; margin: 0;
+  position: absolute; right: 33px; top: 15px; margin: 0;
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; padding: 0;
   border-radius: 50%; cursor: pointer;
@@ -2266,17 +2266,17 @@ pre.code-live {
   border: 1px solid rgba(255, 255, 255, .12);
   box-shadow: 0 5px 14px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  opacity: 0; transform: translateX(-50%) translateY(6px) scale(.94); pointer-events: none;
+  opacity: 0; transform: translateY(6px) scale(.94); pointer-events: none;
   transition: opacity .2s ease, transform .2s ease, border-color .18s ease, color .18s ease, background .18s ease, box-shadow .18s ease;
   z-index: 6; -webkit-tap-highlight-color: transparent;
 }
-.scroll-down.show { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
+.scroll-down.show { opacity: 1; transform: none; pointer-events: auto; }
 .scroll-down:hover {
   color: #cdbba4; border-color: rgba(205, 187, 164, .48);
   background: rgba(18, 19, 22, .94);
   box-shadow: 0 7px 18px rgba(0, 0, 0, .55), 0 0 12px rgba(205, 187, 164, .16), inset 0 1px 0 rgba(255, 255, 255, .1);
 }
-.scroll-down:active { transform: translateX(-50%) translateY(1px) scale(.96); }
+.scroll-down:active { transform: translateY(1px) scale(.96); }
 .scroll-down:focus { outline: none; }
 .scroll-down:focus-visible { outline: 2px solid rgba(205, 187, 164, .5); outline-offset: 2px; }
 .scroll-down svg { display: block; width: 16px; height: 16px; transition: transform .18s ease; }
