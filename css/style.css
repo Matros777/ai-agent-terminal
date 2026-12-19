@@ -3001,9 +3001,11 @@ body.topbar-hidden .chat { padding-top: 20px; }
 .mcp-tool, .mcp-card-head, .mcp-card-tr, .mcp-card-keys, .mcp-card-body code, .mcp-card-status,
 .am-head button, .fm-toolbar button, .guide-h, .sp-default,
 .cron-id, .fv-media-name, .fv-bin-meta, .fv-edit-msg, .fv-loading, .fv-lines {
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-weight: 700;
   text-shadow: none;
-  letter-spacing: .15px;
+  letter-spacing: 0;
+  font-synthesis: none;
 }
 
 /* composer: model + ctx chips and placeholder */
