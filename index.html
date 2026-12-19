@@ -413,25 +413,27 @@ const I18N = {
     "settings.exaHint": "Free key: exa.ai → Dashboard → API Keys. The free plan gives $10 of credits every month (about 1,400 searches).",
     "settings.guide": "Guide",
     "settings.gitTab": "Git",
-    "git.hint": "Git in the workspace works out of the box with Shell isolation: init, add, commit and local push need no key. To push to GitHub over SSH (git@github.com:user/repo.git), paste your classic private SSH key below — it is stored in workspace/.secrets/git and used by the agent shell automatically.",
-    "git.status": "SSH key",
+    "git.hint": "Git in the workspace works out of the box with Shell isolation: init, add, commit and local push need no key. To push to GitHub, paste a classic Personal Access Token (ghp_…) or a private SSH key below — it is stored in workspace/.secrets/git and used automatically. A token works over HTTPS for any GitHub repo (SSH remotes git@github.com:… are switched to HTTPS automatically).",
+    "git.status": "Saved secret",
     "git.installed": "Installed",
     "git.notInstalled": "Not installed",
-    "git.credentials": "HTTPS credentials (workspace/.secrets/git/credentials): {state}",
+    "git.credentials": "Token / HTTPS credentials (workspace/.secrets/git/credentials): {state}",
     "git.present": "installed",
     "git.absent": "not installed",
-    "git.key": "GitHub SSH private key",
-    "git.keyPh": "-----BEGIN OPENSSH PRIVATE KEY-----",
-    "git.keyHint": "Paste the full private key (from -----BEGIN … PRIVATE KEY----- to -----END … PRIVATE KEY-----), preferably without a passphrase — the shell has no interactive prompt. Add the matching public key to GitHub → Settings → SSH and GPG keys. The key is never shown back.",
-    "git.guide": "How to get a key: on your computer run ssh-keygen -t ed25519 -C \"ai-agent\" and copy the contents of ~/.ssh/id_ed25519 (private) here; add ~/.ssh/id_ed25519.pub to GitHub. For HTTPS tokens (PAT) you can also put a line https://user:token@github.com into workspace/.secrets/git/credentials.",
-    "git.delete": "Remove key",
-    "git.confirmDelete": "Remove the GitHub SSH key?",
-    "git.saved": "SSH key saved",
-    "git.deleted": "SSH key removed",
-    "git.needKey": "Paste a private key first",
-    "git.err.no_key": "Paste a private key first",
-    "git.err.bad_key": "This does not look like a private SSH key (need -----BEGIN … PRIVATE KEY-----)",
-    "git.err.write_failed": "Could not save the key (check permissions on workspace/.secrets)",
+    "git.kindToken": "token over HTTPS",
+    "git.kindSsh": "SSH key",
+    "git.key": "GitHub classic token or SSH private key",
+    "git.keyPh": "ghp_… (classic token) or -----BEGIN OPENSSH PRIVATE KEY-----",
+    "git.keyHint": "Paste a classic GitHub token (Settings → Developer settings → Personal access tokens → Tokens (classic), scope: repo) — it is saved as workspace/.secrets/git/credentials and works for any GitHub project over HTTPS. Or paste a private SSH key (from -----BEGIN … PRIVATE KEY----- to -----END … PRIVATE KEY-----) — it is saved as workspace/.secrets/git/id_ed25519. Secrets are never shown back.",
+    "git.guide": "Classic token — the easiest way: github.com → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → tick repo → paste ghp_… here. No SSH key needed: remotes like git@github.com:user/repo.git are switched to HTTPS automatically, so it works for any project.",
+    "git.delete": "Remove secret",
+    "git.confirmDelete": "Remove the saved GitHub token / SSH key?",
+    "git.saved": "Saved",
+    "git.deleted": "Removed",
+    "git.needKey": "Paste a token or a private key first",
+    "git.err.no_key": "Paste a token or a private key first",
+    "git.err.bad_key": "This is neither a GitHub token (ghp_…) nor a private SSH key (-----BEGIN … PRIVATE KEY-----)",
+    "git.err.write_failed": "Could not save the secret (check permissions on workspace/.secrets)",
     "guide.s1t": "1. ASI1 — the main key (chat + images)",
     "guide.s1b": "Sign in at {asi1}, create an API key, then open Providers → preset ASI1 and save it (or put it in .env as LLM_API_KEY). The same key powers chat answers AND image generation — no separate key for images is needed. Without it the agent can chat locally but cannot draw pictures.",
     "guide.s2t": "2. Exa — web search (optional, free tier)",
@@ -779,25 +781,27 @@ const I18N = {
     "settings.exaHint": "Бесплатный ключ: exa.ai → Dashboard → API Keys. Бесплатный тариф даёт $10 кредитов каждый месяц (≈1400 поисков).",
     "settings.guide": "Гайд",
     "settings.gitTab": "Git",
-    "git.hint": "Git в workspace работает из коробки с изоляцией Shell: init, add, commit и локальный push не требуют ключа. Чтобы пушить в GitHub по SSH (git@github.com:user/repo.git), вставь классический приватный SSH-ключ ниже — он сохраняется в workspace/.secrets/git и автоматически используется shell агента.",
-    "git.status": "SSH-ключ",
+    "git.hint": "Git в workspace работает из коробки с изоляцией Shell: init, add, commit и локальный push не требуют ключа. Чтобы пушить в GitHub, вставь классический токен (ghp_…) или приватный SSH-ключ ниже — секрет сохраняется в workspace/.secrets/git и используется автоматически. Токен работает по HTTPS для любого GitHub-репозитория (SSH-адреса git@github.com:… автоматически переключаются на HTTPS).",
+    "git.status": "Сохранённый секрет",
     "git.installed": "Установлен",
     "git.notInstalled": "Не установлен",
-    "git.credentials": "HTTPS-креды (workspace/.secrets/git/credentials): {state}",
+    "git.credentials": "Токен / HTTPS-креды (workspace/.secrets/git/credentials): {state}",
     "git.present": "есть",
     "git.absent": "нет",
-    "git.key": "Приватный SSH-ключ GitHub",
-    "git.keyPh": "-----BEGIN OPENSSH PRIVATE KEY-----",
-    "git.keyHint": "Вставь приватный ключ целиком (от -----BEGIN … PRIVATE KEY----- до -----END … PRIVATE KEY-----), желательно без парольной фразы — shell не запрашивает пароль. Публичный ключ добавь в GitHub → Settings → SSH and GPG keys. Ключ больше не показывается.",
-    "git.guide": "Как получить: на своём компьютере выполни ssh-keygen -t ed25519 -C \"ai-agent\" и скопируй содержимое ~/.ssh/id_ed25519 (приватный) сюда; ~/.ssh/id_ed25519.pub добавь в GitHub. Для HTTPS (PAT) можно также положить строку https://user:token@github.com в workspace/.secrets/git/credentials.",
-    "git.delete": "Удалить ключ",
-    "git.confirmDelete": "Удалить SSH-ключ GitHub?",
-    "git.saved": "SSH-ключ сохранён",
-    "git.deleted": "SSH-ключ удалён",
-    "git.needKey": "Сначала вставь приватный ключ",
-    "git.err.no_key": "Сначала вставь приватный ключ",
-    "git.err.bad_key": "Это не похоже на приватный SSH-ключ (нужен -----BEGIN … PRIVATE KEY-----)",
-    "git.err.write_failed": "Не удалось сохранить ключ (проверь права на workspace/.secrets)",
+    "git.kindToken": "токен (HTTPS)",
+    "git.kindSsh": "SSH-ключ",
+    "git.key": "Классический токен GitHub или приватный SSH-ключ",
+    "git.keyPh": "ghp_… (классический токен) или -----BEGIN OPENSSH PRIVATE KEY-----",
+    "git.keyHint": "Вставь классический токен GitHub (Settings → Developer settings → Personal access tokens → Tokens (classic), галочка repo) — он сохранится в workspace/.secrets/git/credentials и будет работать для любого GitHub-проекта по HTTPS. Или вставь приватный SSH-ключ (от -----BEGIN … PRIVATE KEY----- до -----END … PRIVATE KEY-----) — он сохранится в workspace/.secrets/git/id_ed25519. Секреты больше не показываются.",
+    "git.guide": "Классический токен — проще всего: github.com → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → галочка repo → вставь ghp_… сюда. SSH-ключ не нужен: адреса вида git@github.com:user/repo.git автоматически переключаются на HTTPS и работают для любого проекта.",
+    "git.delete": "Удалить секрет",
+    "git.confirmDelete": "Удалить сохранённый токен / SSH-ключ GitHub?",
+    "git.saved": "Сохранено",
+    "git.deleted": "Удалено",
+    "git.needKey": "Сначала вставь токен или приватный ключ",
+    "git.err.no_key": "Сначала вставь токен или приватный ключ",
+    "git.err.bad_key": "Это не токен GitHub (ghp_…) и не приватный SSH-ключ (нужен -----BEGIN … PRIVATE KEY-----)",
+    "git.err.write_failed": "Не удалось сохранить секрет (проверь права на workspace/.secrets)",
     "guide.s1t": "1. ASI1 — главный ключ (чат + картинки)",
     "guide.s1b": "Зайди на {asi1}, создай API-ключ и добавь его в Провайдеры → пресет ASI1 (или впиши в .env как LLM_API_KEY). Тот же ключ работает и для ответов в чате, и для генерации изображений — отдельный ключ для картинок не нужен. Без него агент сможет отвечать локальной моделью, но рисовать картинки не сможет.",
     "guide.s2t": "2. Exa — веб-поиск (по желанию, бесплатно)",
@@ -4476,7 +4480,11 @@ async function renderGit(){
   body.innerHTML = '<div class="mem-empty">' + escapeHtml(t('settings.loading')) + '</div>';
   let st = {installed: false, has_credentials: false};
   try { st = await (await fetch('/api/git')).json(); } catch(e){}
-  const stateTxt = (st.installed ? t('git.installed') : t('git.notInstalled')) + (st.name ? ' (' + st.name + ')' : '');
+  const kind = st.kind || (st.installed ? 'ssh' : (st.has_credentials ? 'token' : ''));
+  let stateTxt = t('git.notInstalled');
+  if(kind === 'token') stateTxt = t('git.installed') + ' (' + t('git.kindToken') + ')';
+  else if(kind === 'ssh') stateTxt = t('git.installed') + ' (' + (st.name || t('git.kindSsh')) + ')';
+  else if(kind === 'both') stateTxt = t('git.installed') + ' (' + t('git.kindToken') + ' + ' + (st.name || t('git.kindSsh')) + ')';
   const credTxt = st.has_credentials ? t('git.present') : t('git.absent');
   let h = '<div class="set-form">';
   h += '<div class="set-hint">' + escapeHtml(t('git.hint')) + '</div>';
@@ -4486,7 +4494,7 @@ async function renderGit(){
   h += '<div class="set-hint">' + escapeHtml(t('git.keyHint')) + '</div>';
   h += '<div class="set-actions">';
   h += '<button type="button" class="set-btn primary" onclick="gitSaveKey()">' + escapeHtml(t('settings.save')) + '</button>';
-  if(st.installed) h += '<button type="button" class="set-btn danger" onclick="gitDeleteKey()">' + escapeHtml(t('git.delete')) + '</button>';
+  if(kind) h += '<button type="button" class="set-btn danger" onclick="gitDeleteKey()">' + escapeHtml(t('git.delete')) + '</button>';
   h += '</div>';
   h += '<div class="set-hint">' + escapeHtml(t('git.guide')) + '</div>';
   h += '<div class="set-status" id="setStatus"></div></div>';

@@ -263,6 +263,20 @@ GIT_SECRETS_DIR = WORKSPACE_DIR / ".secrets" / "git"
 GIT_IDENTITY_NAME = "AI Agent Terminal"
 GIT_IDENTITY_EMAIL = "agent@localhost"
 
+# GitHub classic / fine-grained PAT (works over HTTPS for any repo) + готовые HTTPS-креды
+GIT_TOKEN_RE = re.compile(r"^(?:gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})$")
+GIT_CRED_LINE_RE = re.compile(r"^https://[^\s/@]+(?::[^\s/@]+)?@github\.com/?$")
+
+
+def git_secret_kind(text: str) -> str:
+    """'token' для GitHub PAT (ghp_...), 'credentials' для строки https://user:token@github.com, иначе ''."""
+    t = str(text or "").strip()
+    if GIT_TOKEN_RE.match(t):
+        return "token"
+    if GIT_CRED_LINE_RE.match(t):
+        return "credentials"
+    return ""
+
 
 def _sandbox_pwd(sandbox_user: str):
     try:
@@ -364,6 +378,27 @@ def _prepare_sandbox_git_creds(sandbox_user: str) -> dict:
                                capture_output=True, timeout=8)
             except Exception:
                 pass
+        # Токен (HTTPS) работает для любого GitHub-репозитория: SSH-адреса переписываем на HTTPS
+        try:
+            def _sb_git(*gargs):
+                return subprocess.run(["sudo", "-n", "-H", "-u", sandbox_user, "git", *gargs],
+                                      capture_output=True, text=True, timeout=10)
+            if out.get("credentials"):
+                _sb_git("config", "--global", "--replace-all",
+                        "url.https://github.com/.insteadOf", "git@github.com:")
+                cur = (_sb_git("config", "--global", "--get-all",
+                               "url.https://github.com/.insteadOf").stdout or "").splitlines()
+                if "ssh://git@github.com/" not in cur:
+                    _sb_git("config", "--global", "--add",
+                            "url.https://github.com/.insteadOf", "ssh://git@github.com/")
+                _sb_git("config", "--global", "--replace-all",
+                        "credential.https://github.com.helper",
+                        "store --file=" + home + "/.git-credentials")
+            else:
+                _sb_git("config", "--global", "--unset-all", "url.https://github.com/.insteadOf")
+                _sb_git("config", "--global", "--unset-all", "credential.https://github.com.helper")
+        except Exception:
+            pass
     except Exception:
         pass
     return out
@@ -469,18 +504,47 @@ def git_key_status() -> dict:
         has_creds = any((GIT_SECRETS_DIR / nm).exists() for nm in ("credentials", ".git-credentials"))
     except Exception:
         pass
-    return {"ok": True, "installed": bool(name), "name": name,
+    kind = "both" if (name and has_creds) else ("ssh" if name else ("token" if has_creds else ""))
+    return {"ok": True, "installed": bool(name), "name": name, "kind": kind,
             "has_credentials": bool(has_creds), "dir": "workspace/.secrets/git"}
 
 
 def save_git_key(key_text: str) -> dict:
-    """Сохранить приватный SSH-ключ GitHub в workspace/.secrets/git/id_ed25519 (600)."""
+    """Сохранить доступ к GitHub: классический токен (ghp_...) / строку https://user:token@github.com
+    в workspace/.secrets/git/credentials, либо приватный SSH-ключ в workspace/.secrets/git/id_ed25519 (600)."""
     try:
         key = str(key_text or "").lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").strip()
         if not key:
-            return {"ok": False, "error": "нужен приватный ключ", "error_code": "no_key"}
+            return {"ok": False, "error": "нужен токен или приватный ключ", "error_code": "no_key"}
         if len(key) > 32768:
-            return {"ok": False, "error": "ключ слишком большой", "error_code": "bad_key"}
+            return {"ok": False, "error": "слишком длинный секрет", "error_code": "bad_key"}
+        kind = git_secret_kind(key)
+        if kind:
+            line = ("https://x-access-token:" + key + "@github.com") if kind == "token" else key.rstrip("/")
+            GIT_SECRETS_DIR.mkdir(parents=True, exist_ok=True)
+            dst = GIT_SECRETS_DIR / "credentials"
+            tmp = GIT_SECRETS_DIR / (".credentials.tmp." + str(os.getpid()))
+            fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(line + "\n")
+            try:
+                os.chmod(str(tmp), 0o600)
+            except Exception:
+                pass
+            os.replace(str(tmp), str(dst))
+            try:
+                p = GIT_SECRETS_DIR / ".git-credentials"
+                if p.exists():
+                    p.unlink()
+            except Exception:
+                pass
+            try:
+                sb, _why = _sandbox_check()
+                if sb:
+                    _prepare_sandbox_git_creds(sb)
+            except Exception:
+                pass
+            return {"ok": True, "installed": False, "kind": kind, "has_credentials": True, "name": "credentials"}
         if ("-----BEGIN" not in key or "PRIVATE KEY-----" not in key or "-----END" not in key
                 or ("-----END" in key and key.find("-----BEGIN") > key.find("-----END"))):
             return {"ok": False, "error": "это не похоже на приватный SSH-ключ", "error_code": "bad_key"}
@@ -517,10 +581,10 @@ def save_git_key(key_text: str) -> dict:
 
 
 def delete_git_key() -> dict:
-    """Удалить сохранённый SSH-ключ и его копию в sandbox."""
+    """Удалить сохранённый секрет GitHub (SSH-ключ и/или токен) и его копии в sandbox."""
     try:
         removed = []
-        for nm in ("id_ed25519", "id_ecdsa", "id_rsa", "id_dsa"):
+        for nm in ("id_ed25519", "id_ecdsa", "id_rsa", "id_dsa", "credentials", ".git-credentials"):
             try:
                 p = GIT_SECRETS_DIR / nm
                 if p.exists():
