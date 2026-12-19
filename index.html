@@ -4871,9 +4871,9 @@ try{ applyI18n(); }catch(e){}
 (function initScrollDown(){
   const btn = document.getElementById('scrollDown');
   if(!btn || !chat) return;
-  const nearBottom = function(){ return (chat.scrollHeight - chat.scrollTop - chat.clientHeight) <= 120; };
+  const nearBottom = function(){ return (chat.scrollHeight - chat.scrollTop - chat.clientHeight) <= 80; };
   const sync = function(){
-    const can = (chat.scrollHeight - chat.clientHeight) > 180;
+    const can = (chat.scrollHeight - chat.clientHeight) > 80;
     btn.classList.toggle('show', can && !nearBottom());
   };
   chat.addEventListener('scroll', sync, {passive:true});

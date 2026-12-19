@@ -737,7 +737,7 @@ body::before {
 }
 
 /* Composer */
-.composer { position: relative; padding: 76px 22px calc(20px + env(safe-area-inset-bottom)); }
+.composer { position: relative; padding: 14px 22px calc(20px + env(safe-area-inset-bottom)); }
 
 .box {
   background: var(--bg-card);
@@ -1455,9 +1455,8 @@ pre.code-live {
   .chat { padding: 14px 12px 8px; }
   .msg { max-width: 94%; }
   .msg .bubble { font-size: 13.5px; padding: 10px 12px; }
-  .composer { padding: 75px 10px 12px; }
+  .composer { padding: 8px 10px 12px; }
   .composer .box { padding: 8px; }
-  .scroll-down { right: 20px; top: 14px; }
   .scroll-down svg { width: 15px; height: 15px; }
   #input { font-size: 14px; }
   .send { width: 36px; height: 36px; flex: 0 0 36px; }
@@ -2257,7 +2256,7 @@ pre.code-live {
 
 /* === SCROLL TO BOTTOM: elegant round button above the input, aligned with the Send button (own strip, never overlaps chat text) === */
 .scroll-down {
-  position: absolute; right: 33px; top: 15px; margin: 0;
+  position: absolute; right: 33px; bottom: calc(100% - 6px); margin: 0;
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; padding: 0;
   border-radius: 50%; cursor: pointer;
@@ -2281,6 +2280,10 @@ pre.code-live {
 .scroll-down:focus-visible { outline: 2px solid rgba(205, 187, 164, .5); outline-offset: 2px; }
 .scroll-down svg { display: block; width: 16px; height: 16px; transition: transform .18s ease; }
 .scroll-down:hover svg { transform: translateY(1.5px); }
+@media (max-width: 860px) {
+  .scroll-down { right: 20px; bottom: calc(100% - 1px); }
+  .scroll-down svg { width: 15px; height: 15px; }
+}
 
 /* === NEUTRAL DARK PANELS: no blue tint — same dark colour as the chat === */
 /* sidebar + chats */
