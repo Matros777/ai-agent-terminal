@@ -2985,3 +2985,105 @@ body.topbar-hidden .chat { padding-top: 20px; }
 /* MCP card: saved but server failed to start */
 .mcp-card.accepted.warn { border-color: rgba(255, 179, 138, 0.45); }
 .mcp-card.accepted.warn .mcp-card-status { color: #ffb38a; }
+
+/* === BOLDER MATTE SMALL TEXT + BUTTONS ===
+   All small mono labels (composer model/ctx chips, message meta, sidebar, files, MCP, settings)
+   and buttons: font-weight 700, muted matte colours (no neon, no glow). */
+.model-pick, .model-pick .mp-name, .ctx-pick, .ctx-pick .cp-k, .ctx-pick .cp-name,
+.msg-model, .msg-tokens, .msg .who, .step, .model-info, .attach-status, .hint,
+.mm-item, .mm-group-title, .ctx-opt, .attach-chip,
+.am-item, .am-path, .am-empty, .am-hint, .am-dblhint,
+.fp-title, .fp-path, .fp-hint, .fp-tools button, .fp-term-title, .fp-term-running-label,
+.sec, .sec.acc, .side-foot button, .tool b, .tool span, .new-chat, .chat-search, .ci-body span, .chat-empty, .chat-res span,
+.topbar .path, .topbar .right, .lang button,
+.set-btn, .set-sub, .set-dim, .set-hint, .set-status, .set-model, .set-tool,
+.modal-tabs .mt, .edit-actions button, .fv-btn, .lb-act, .vp-lang, .voice-panel,
+.mcp-tool, .mcp-card-head, .mcp-card-tr, .mcp-card-keys, .mcp-card-body code, .mcp-card-status,
+.am-head button, .fm-toolbar button, .guide-h, .sp-default,
+.cron-id, .fv-media-name, .fv-bin-meta, .fv-edit-msg, .fv-loading, .fv-lines {
+  font-weight: 700;
+  text-shadow: none;
+  letter-spacing: .15px;
+}
+
+/* composer: model + ctx chips and placeholder */
+.model-pick { color: #9aa0a8; }
+.model-pick:hover { color: #c1b6a3; }
+.model-pick.open { color: #c6cace; }
+.model-pick .mp-chev { opacity: .55; }
+.ctx-pick { color: #8e949c; }
+.ctx-pick:hover { color: #c1b6a3; }
+.ctx-pick.open { color: #c6cace; }
+.ctx-pick .cp-k { opacity: .85; }
+.ctx-pick .cp-name { color: #b2a693; }
+.ctx-pick .mp-chev { opacity: .55; }
+textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
+
+/* messages: who / model / tokens / steps */
+.msg .who { color: #80868e; }
+.msg .who.user-who { color: #a99e8b; }
+.msg .who.bot-who { color: #9aa0a8; }
+.msg-model { color: #8f959c; }
+.msg-tokens { color: #787e86; }
+.step, .model-info { color: #80868e; }
+.hint { color: #6f757d; }
+.hint b { color: #93a893; }
+.attach-status { color: #93a0a6; }
+.attach-status.err { color: #c48f96; }
+
+/* model menu / ctx menu */
+.mm-item { color: #b2a693; }
+.mm-item:hover, .mm-item.active { color: #cfc4b1; }
+.mm-group-title { color: #8e949c; }
+.ctx-opt { color: #a4a9b0; }
+
+/* sidebar + topbar */
+.sec, .sec.acc { color: #7c828a; }
+.tool b { color: #b0b6bd; }
+.tool span { color: #7c828a; }
+.side-foot button { color: #a6acb3; }
+.new-chat { color: #b4b9bf; }
+.chat-search { color: #c2c6cb; }
+.chat-search::placeholder { color: #7c828a; }
+.ci-body span { color: #7c828a; }
+.chat-empty { color: #7c828a; }
+.chat-res span { color: #8a9098; }
+.topbar .path { color: #8d939a; }
+.topbar .right { color: #7c828a; }
+.lang button { color: #8b9199; }
+
+/* buttons (icon buttons + general) */
+.send, .mic-btn { color: #a8aeb5; }
+.send:hover, .mic-btn:hover { color: #c4b8a4; }
+.attach-btn::before, .attach-btn::after { background: linear-gradient(180deg, #b4b9bf 0%, #868b93 100%); }
+.fp-title, .fp-term-title, .fp-tools button, .am-head button, .fm-toolbar button { color: #b2a693; }
+.fp-path, .am-path { color: #948d82; }
+.fp-hint, .am-hint, .am-dblhint, .am-empty, .cron-id { color: #7c828a; }
+.am-item, .attach-chip { color: #b2a693; }
+.edit-actions button, .fv-btn, .lb-act { color: #b6bbc1; }
+.modal-tabs .mt { color: #9aa0a8; }
+.vp-lang { color: #97a0a7; }
+.voice-panel { color: #b0b6bd; }
+
+/* settings */
+.set-btn { color: #b8bdc3; }
+.set-btn:hover { color: #cfc4b1; }
+.set-btn.primary { color: #101316; background: linear-gradient(135deg, #5a9aa6, #7a779f); font-weight: 700; }
+.set-btn.danger { color: #c9a0a6; border-color: rgba(160, 110, 118, .45); }
+.set-sub { color: #96a0a8; }
+.set-dim { color: #767c84; }
+.set-hint { color: #8a8781; }
+.set-status { color: #858b93; }
+.set-status.ok { color: #8fae9c; }
+.set-status.err { color: #c48f96; }
+.set-model { color: #b0b6bd; }
+.set-tool { color: #b2a693; }
+.set-row input, .set-row select, .set-row textarea { color: #c4c1ba; }
+
+/* MCP / files / viewer */
+.mcp-tool { color: #948d82; }
+.mcp-card-head, .mcp-card-status, .mcp-card-body code { color: #98a0a8; }
+.mcp-card-tr, .mcp-card-keys { color: #8f8a82; }
+.guide-h, .sp-default { color: #b2a693; }
+.fv-media-name { color: #b4b9bf; }
+.fv-bin-meta, .fv-edit-msg, .fv-loading, .fv-lines { color: #7c828a; }
