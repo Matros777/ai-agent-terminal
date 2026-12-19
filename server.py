@@ -1220,8 +1220,7 @@ class Handler(SimpleHTTPRequestHandler):
             g = GAME["g"]
             g.brain = BRAIN["brain"]
             g.model = BRAIN["model"]
-            actions = _after_player_move() if g.turn == "agent" else []
-            return self._json({"ok": True, "state": g.state(), "actions": actions})
+            return self._json({"ok": True, "state": g.state(), "actions": []})
 
         if self.path == "/api/domino/brain":
             data = self._body()
@@ -1258,8 +1257,7 @@ class Handler(SimpleHTTPRequestHandler):
             res = g.play_player(tuple(tile), side)
             if not res.get("ok"):
                 return self._json({"ok": False, "error": res.get("error"), "state": g.state()}, 400)
-            actions = _after_player_move()
-            return self._json({"ok": True, "state": g.state(), "actions": actions})
+            return self._json({"ok": True, "state": g.state(), "actions": []})
 
         if self.path == "/api/domino/draw":
             data = self._body()
@@ -1282,8 +1280,25 @@ class Handler(SimpleHTTPRequestHandler):
             res = g.pass_player()
             if not res.get("ok"):
                 return self._json({"ok": False, "error": res.get("error"), "state": g.state()}, 400)
-            actions = _after_player_move()
-            return self._json({"ok": True, "state": g.state(), "actions": actions})
+            return self._json({"ok": True, "state": g.state(), "actions": []})
+
+        if self.path == "/api/domino/step":
+            data = self._body()
+            lang = _dom_lang(data)
+            g = GAME["g"]
+            if g is None:
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 400)
+            g.lang = lang
+            if g.winner:
+                return self._json({"ok": True, "state": g.state(), "actions": []})
+            if g.turn != "agent":
+                return self._json({"ok": False, "error": _dom_t(lang, "Сейчас ваш ход", "It's your turn"), "state": g.state()}, 400)
+            r = _agent_step(g)
+            acts = []
+            if r.get("ok"):
+                acts.append({k: r[k] for k in ("action", "tile", "side") if k in r})
+            return self._json({"ok": bool(r.get("ok")), "error": r.get("error"),
+                               "state": g.state(), "actions": acts})
 
         if self.path == "/api/cards/new":
             data = self._body()

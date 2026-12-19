@@ -430,15 +430,27 @@
   var aiBusy = false;
   var runToken = 0;
   var lastStart = null;
+  var abortCtrl = null;
 
   // ---- API ----
   function apiGet(path){
     return fetch(path).then(function(r){ return r.json(); });
   }
+  function abortPending(){ try { if (abortCtrl) abortCtrl.abort(); } catch(e){} abortCtrl = null; }
   function apiPost(path, body){
     var payload = Object.assign({}, body || {}, {lang: LANG});
-    return fetch(path, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) })
-      .then(function(r){ return r.json(); });
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    abortCtrl = ctrl;
+    return fetch(path, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if (abortCtrl === ctrl) abortCtrl = null;
+      return j;
+    }, function(e){
+      if (abortCtrl === ctrl) abortCtrl = null;
+      throw e;
+    });
   }
   function setSetupMsg(text){
     var e = el('setupMsg'); if (e) e.textContent = text || '';
@@ -515,6 +527,7 @@
   function restartGame(){
     if (!lastStart) { showSetup(); return; }
     runToken++;
+    abortPending();
     busy = true; aiBusy = false;
     apiPost('/api/cards/new', lastStart).then(function(d){
       busy = false;
@@ -530,6 +543,7 @@
   }
   function showSetup(){
     runToken++;
+    abortPending();
     aiBusy = false; busy = false;
     state = null;
     el('tableWrap').style.display = 'none';
@@ -687,7 +701,11 @@
   function render(){
     if (!state) return;
     el('playersLine').textContent = playersLine(state);
-    setStatus(state.message || '');
+    if (aiBusy && !isOver(state)) {
+      setStatus((state.message ? state.message + ' · ' : '') + t('thinking') + (actorName(state) ? ' ' + actorName(state) : ''));
+    } else {
+      setStatus(state.message || '');
+    }
     var res = el('resultMsg');
     if (isOver(state)){
       var txt = '', cls = '';
@@ -733,7 +751,7 @@
         while (state && !isOver(state) && !state.actor_is_human && tok === runToken){
           aiBusy = true;
           render();
-          await sleep(400);
+          await sleep(2400);
           if (tok !== runToken) break;
           var d = await apiPost('/api/cards/step', {});
           if (tok !== runToken) break;
@@ -747,9 +765,10 @@
           state = d.state;
           render();
           if (!d.acted) break;
-          await sleep(350);
+          await sleep(900);
         }
       } catch(e){
+        if (e && e.name === 'AbortError') return;
         aiBusy = false;
         if (tok === runToken) setStatus(t('errorPrefix') + e);
       } finally {
@@ -769,23 +788,10 @@
 
   applyI18n();
   onModeChange();
-  loadModels().then(function(){
-    apiGet('/api/cards/state?lang=' + encodeURIComponent(LANG)).then(function(d){
-      if (d && d.ok && d.state){
-        state = d.state;
-        lastStart = {
-          game: state.game,
-          mode: state.spectator ? 'model_vs_model' : ((state.brains && state.brains[1] === 'model') ? 'model' : 'algo'),
-          model: (state.models && state.models[1]) || undefined,
-          model1: (state.models && state.models[0]) || undefined,
-          model2: (state.models && state.models[1]) || undefined
-        };
-        showTable();
-        render();
-        kickAuto();
-      }
-    }).catch(function(){});
-  });
+  // Always open the setup screen — never auto-start or auto-resume a game on page load.
+  state = null;
+  showSetup();
+  loadModels();
   window.addEventListener('storage', function(e){ if (e.key === 'ai_lang') location.reload(); });
 })();
 </script>

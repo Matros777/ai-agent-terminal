@@ -255,6 +255,7 @@ const I18N = {
     boneyard: "boneyard:",
     boardEmpty: "BOARD EMPTY — FIRST MOVE",
     dealing: "Dealing…",
+    thinking: "Opponent is thinking…",
     opponent: "Opponent",
     newGame: "NEW GAME",
     drawTile: "DRAW TILE",
@@ -300,6 +301,7 @@ const I18N = {
     boneyard: "базар:",
     boardEmpty: "ПОЛЕ ПУСТО — ПЕРВЫЙ ХОД",
     dealing: "Раздача…",
+    thinking: "Соперник думает…",
     opponent: "Соперник",
     newGame: "НОВАЯ ИГРА",
     drawTile: "ВЗЯТЬ ИЗ БАЗАРА",
@@ -407,6 +409,7 @@ const $ = id => document.getElementById(id);
 let S = null;          // состояние игры
 let busy = false;
 let revealed = false;
+let autoToken = 0, autoRunning = false, aiThinking = false;
 
 function setStatus(html){ $('statusMsg').innerHTML = html; }
 
@@ -491,11 +494,15 @@ function render(){
   } else if (busy) {
     setStatus('…');
   } else if (S.turn === 'player') {
-    const canCount = (S.player_can_play || []).length;
-    setStatus('<span class="turn-me">' + t('yourTurn') + '</span> · ' + escapeHtml(S.message) +
-      ' · ' + t('playable') + ': ' + canCount);
+    if (aiThinking) {
+      setStatus('<span class="turn-ai">' + t('thinking') + '</span>');
+    } else {
+      const canCount = (S.player_can_play || []).length;
+      setStatus('<span class="turn-me">' + t('yourTurn') + '</span> · ' + escapeHtml(S.message) +
+        ' · ' + t('playable') + ': ' + canCount);
+    }
   } else {
-    setStatus('<span class="turn-ai">' + t('agentThinking') + '</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
+    setStatus('<span class="turn-ai">' + (aiThinking ? t('thinking') : t('agentThinking')) + '</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
   }
 }
 
@@ -541,23 +548,40 @@ async function play(tile, side){
   S = d.state;
   busy = false;
   render();
-  if (d.actions && d.actions.length) await animateAgent(d.actions);
-  render();
+  kickDominoAuto();
 }
 
-async function animateAgent(actions){
-  busy = true;
-  for (const act of actions) {
-    if (act.action === 'play') {
-      setStatus('<span class="turn-ai">' + t('agentPlays', {tile: act.tile[0] + ':' + act.tile[1]}) + '</span>');
-    } else if (act.action === 'draw') {
-      setStatus('<span class="turn-ai">' + t('agentDraws') + '</span>');
-    } else {
-      setStatus('<span class="turn-ai">' + t('agentPasses') + '</span>');
+function stopDominoAuto(){ autoToken++; autoRunning = false; aiThinking = false; }
+
+async function dominoAutoLoop(){
+  if (!S || S.winner || S.turn !== 'agent') return;
+  if (autoRunning) return;
+  const tok = autoToken;
+  autoRunning = true;
+  try {
+    while (S && !S.winner && S.turn === 'agent' && tok === autoToken) {
+      aiThinking = true;
+      render();
+      await sleep(2400);
+      if (tok !== autoToken) break;
+      const d = await post('/api/domino/step', {});
+      if (tok !== autoToken) break;
+      aiThinking = false;
+      if (!d.ok) { setStatus('⚠ ' + escapeHtml(d.error || t('moveError'))); break; }
+      S = d.state;
+      render();
+      await sleep(900);
     }
-    await sleep(650);
+  } catch(e) {
+    if (tok === autoToken) setStatus('⚠ ' + escapeHtml(String(e)));
+  } finally {
+    if (tok === autoToken) { autoRunning = false; aiThinking = false; render(); }
   }
-  busy = false;
+}
+function kickDominoAuto(){
+  if (!S || S.winner || S.turn !== 'agent') return;
+  if (autoRunning) return;
+  dominoAutoLoop();
 }
 
 async function drawTile(){
@@ -568,6 +592,7 @@ async function drawTile(){
   if (d.state) S = d.state;
   if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || t('drawError')));
   render();
+  kickDominoAuto();
 }
 
 async function passTurn(){
@@ -578,20 +603,22 @@ async function passTurn(){
   if (!d.ok) setStatus('⚠ ' + escapeHtml(d.error || t('passError')));
   busy = false;
   render();
-  if (d.actions && d.actions.length) { await animateAgent(d.actions); render(); }
+  kickDominoAuto();
 }
 
 /* ---------------- новая игра ---------------- */
 async function newGame(){
   if (busy) return;
+  stopDominoAuto();
   busy = true;
   hideOverlay();
   setStatus(t('dealingTiles'));
   const d = await post('/api/domino/new');
-  S = d.state;
   busy = false;
+  if (!d || !d.ok) { setStatus('⚠ ' + escapeHtml((d && d.error) || t('moveError'))); return; }
+  S = d.state;
   render();
-  if (d.actions && d.actions.length) { await animateAgent(d.actions); render(); }
+  kickDominoAuto();
 }
 
 /* ---------------- оверлей ---------------- */
@@ -620,7 +647,7 @@ async function setBrain(){
   const body = (v === 'algo') ? {brain:'algo'} : {brain:'llm', model:v};
   setStatus(t('switching'));
   const d = await post('/api/domino/brain', body);
-  if (d.ok && d.state) { S = d.state; render(); }
+  if (d.ok && d.state) { S = d.state; render(); kickDominoAuto(); }
   else setStatus('⚠ ' + escapeHtml(d.error || t('switchError')));
 }
 
@@ -639,6 +666,7 @@ $('btnReveal').onclick = () => { revealed = !revealed; render(); };
       S = d.state;
       if (S.brain !== 'algo' && S.model) $('opponent').value = S.model;
       render();
+      kickDominoAuto();
       return;
     }
   }
