@@ -122,6 +122,7 @@
         var f = dt / 16.667;
 
         ctx.clearRect(0, 0, W, H);
+        ctx.globalAlpha = 1;
 
         if (now >= nextLaunch && elapsed < DURATION - 820 && burstsDone < MAX_BURSTS) {
           spawnRocket(now);
