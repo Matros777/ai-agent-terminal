@@ -36,7 +36,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261219a">
+<link rel="stylesheet" href="css/style.css?v=20261219b">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -139,6 +139,7 @@
       </div>
 
       <div class="composer">
+        <button type="button" class="scroll-down" id="scrollDown" title="Scroll to bottom" aria-label="Scroll to bottom" data-i18n-title="scroll.down" data-i18n-aria="scroll.down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 9.5 12 16l6.5-6.5"/></svg></button>
         <div class="box" id="composerBox">
           <div class="attach-chips" id="attachChips" hidden></div>
           <div class="attach-status" id="attachStatus" hidden></div>
@@ -297,6 +298,7 @@ const I18N = {
     "term.err": "Error: ",
     "term.stop": "Stop",
     "attach.title": "Attach files",
+    "scroll.down": "Scroll to bottom",
     "attach.uploadFile": "Upload file",
     "attach.uploadImage": "Upload image",
     "attach.refresh": "Refresh",
@@ -662,6 +664,7 @@ const I18N = {
     "term.err": "Ошибка: ",
     "term.stop": "Остановить",
     "attach.title": "Прикрепить файлы",
+    "scroll.down": "Прокрутить вниз",
     "attach.uploadFile": "Загрузить файл",
     "attach.uploadImage": "Загрузить изображение",
     "attach.refresh": "Обновить",
@@ -4863,6 +4866,26 @@ function toggleDefault(){
 
 /* init language (EN by default) */
 try{ applyI18n(); }catch(e){}
+
+/* === SCROLL TO BOTTOM: show button when the chat is scrolled up, click = smooth scroll to end === */
+(function initScrollDown(){
+  const btn = document.getElementById('scrollDown');
+  if(!btn || !chat) return;
+  const nearBottom = function(){ return (chat.scrollHeight - chat.scrollTop - chat.clientHeight) <= 120; };
+  const sync = function(){
+    const can = (chat.scrollHeight - chat.clientHeight) > 180;
+    btn.classList.toggle('show', can && !nearBottom());
+  };
+  chat.addEventListener('scroll', sync, {passive:true});
+  window.addEventListener('resize', sync);
+  btn.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  btn.addEventListener('click', function(){
+    try { chat.scrollTo({top: chat.scrollHeight, behavior: 'smooth'}); } catch(e){ chat.scrollTop = chat.scrollHeight; }
+    setTimeout(sync, 350);
+  });
+  try { new MutationObserver(sync).observe(chat, {childList:true, subtree:true, characterData:true}); } catch(e){}
+  sync();
+})();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <!-- ===================== MEMORY MODAL ===================== -->
