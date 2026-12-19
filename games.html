@@ -62,13 +62,18 @@
   .game-art .fan-a{transform:rotate(-7deg) translateY(4px)}
   .game-art .fan-b{transform:rotate(6deg) translateY(-2px)}
   .tile-demo{
-    width:58px; height:116px; border-radius:10px; background:linear-gradient(160deg,#fbf7ee,#e6dece);
-    border:1px solid rgba(0,0,0,.35); box-shadow:0 8px 16px rgba(0,0,0,.55); position:relative;
-    display:grid; grid-template-rows:1fr 1px 1fr; padding:9px 7px; gap:5px;
+    width:64px; height:124px; border-radius:11px;
+    background:linear-gradient(160deg,#fdfaf3 0%,#f3ecdf 52%,#e5ddcb 100%);
+    border:1px solid rgba(0,0,0,.42);
+    box-shadow:0 10px 20px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.85), inset 0 -2px 4px rgba(0,0,0,.10);
+    display:grid; grid-template-rows:1fr 1px 1fr; gap:7px; padding:9px 8px;
   }
-  .tile-demo .d{background:rgba(0,0,0,.22)}
-  .tile-demo .h{display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:3px}
-  .tile-demo .h i{width:7px;height:7px;border-radius:50%;background:#15171b;margin:auto}
+  .tile-demo .d{background:rgba(0,0,0,.28); border-radius:1px; margin:0 -1px}
+  .tile-demo .h{display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:1px}
+  .tile-demo .h i{width:9px;height:9px;border-radius:50%;margin:auto;
+    background:radial-gradient(circle at 35% 30%, #474d57 0%, #1b1e23 55%, #0f1114 100%);
+    box-shadow:0 1px 1px rgba(0,0,0,.28), inset 0 1px 1px rgba(255,255,255,.10)}
+  .tile-demo .h i.off{visibility:hidden}
   .game-card h3{margin:0; font-size:20px; font-weight:700}
   .game-card p{margin:0; color:var(--muted); font-size:13.5px; line-height:1.55}
   .go{display:inline-flex; align-items:center; gap:8px; margin-top:4px; font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--cyan); letter-spacing:.6px}
@@ -101,8 +106,8 @@
     <a class="game-card" href="/domino.html">
       <span class="tag" data-i18n="tagBoard">Board</span>
       <div class="game-art">
-        <div class="tile-demo"><div class="h"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="visibility:hidden"></i></div><div class="d"></div><div class="h"><i></i><i></i><i></i><i></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i></div></div>
-        <div class="tile-demo"><div class="h"><i></i><i></i><i></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i></div><div class="d"></div><div class="h"><i></i><i></i><i style="visibility:hidden"></i><i></i><i></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i><i style="visibility:hidden"></i></div></div>
+        <div class="tile-demo"><div class="h"><i></i><i class="off"></i><i></i><i class="off"></i><i></i><i class="off"></i><i></i><i class="off"></i><i></i></div><div class="d"></div><div class="h"><i></i><i class="off"></i><i class="off"></i><i class="off"></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i><i></i></div></div>
+        <div class="tile-demo"><div class="h"><i></i><i class="off"></i><i></i><i></i><i class="off"></i><i></i><i></i><i class="off"></i><i></i></div><div class="d"></div><div class="h"><i></i><i class="off"></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i><i></i><i class="off"></i><i></i></div></div>
       </div>
       <h3 data-i18n="dominoTitle">Domino</h3>
       <p data-i18n="dominoDesc">Classic domino against the algorithm or a local model. Light tiles, dark table, live score.</p>
