@@ -34,6 +34,7 @@ from agent import run_agent, run_agent_stream, get_models_list, set_model, get_m
 from real_tools import TOOLS, load_chat_log, _load_memory, _save_memory, GENERATED_DIR
 import chats as chat_store
 from domino import DominoGame
+import cards as cardgames
 from agent import llm_chat_as
 import auth
 import files as file_store
@@ -109,6 +110,53 @@ def _preview_check_token(tok: str):
 
 GAME = {"g": None}
 BRAIN = {"brain": "algo", "model": None}
+CARDS = {"g": None}
+
+
+def _cards_model_action(g, actor) -> bool:
+    """Ask the model for one legal card-game action; fall back to the algorithm."""
+    model = (g.models[actor] or "").strip()
+    msgs = g.model_messages(actor)
+    for attempt in range(2):
+        raw = ""
+        if model:
+            try:
+                raw = llm_chat_as(model, msgs, timeout=90)
+            except Exception as e:
+                print("[cards] model error:", type(e).__name__, str(e)[:160], file=sys.stderr)
+                raw = ""
+        data = _parse_loose_json(raw)
+        cand = None
+        if isinstance(data, dict):
+            act = data.get("action") if isinstance(data.get("action"), dict) else data
+            typ = str(act.get("type") or act.get("action") or "").strip().lower()
+            if typ in ("take", "hit", "stand", "done"):
+                cand = {"type": typ}
+            elif typ in ("attack", "defend"):
+                cand = {"type": typ, "card": act.get("card")}
+        if cand:
+            res = g.apply_action(actor, cand)
+            if res.get("ok"):
+                return True
+            if attempt == 0 and raw:
+                msgs = msgs + [
+                    {"role": "assistant", "content": str(raw)[:2000]},
+                    {"role": "user", "content": "Invalid action: " + str(res.get("error")) + ". Reply with ONE legal JSON action from the list above."},
+                ]
+                continue
+        elif attempt == 0 and raw:
+            msgs = msgs + [
+                {"role": "assistant", "content": str(raw)[:2000]},
+                {"role": "user", "content": "Reply with ONE legal JSON object only, no extra text."},
+            ]
+            continue
+    fallback = g.algo_action(actor)
+    if fallback:
+        try:
+            g.apply_action(actor, fallback)
+        except Exception:
+            pass
+    return False
 
 
 def _dom_lang(data=None, qs=None):
@@ -1237,6 +1285,73 @@ class Handler(SimpleHTTPRequestHandler):
             actions = _after_player_move()
             return self._json({"ok": True, "state": g.state(), "actions": actions})
 
+        if self.path == "/api/cards/new":
+            data = self._body()
+            lang = _dom_lang(data)
+            game = data.get("game") or "durak"
+            mode = data.get("mode") or "algo"
+            model = data.get("model") or None
+            model1 = data.get("model1") or None
+            model2 = data.get("model2") or None
+            g, err = cardgames.create_game(game=game, mode=mode, model=model,
+                                           model1=model1, model2=model2, lang=lang)
+            if err:
+                err_msgs = {
+                    "bad_game": ("Неизвестная игра", "Unknown game"),
+                    "need_model": ("Выберите модель", "Select a model"),
+                    "need_two_models": ("Выберите две модели", "Select two models"),
+                }
+                ru, en = err_msgs.get(err, (err, err))
+                return self._json({"ok": False, "error": _dom_t(lang, ru, en)}, 400)
+            CARDS["g"] = g
+            return self._json({"ok": True, "state": g.state()})
+
+        if self.path == "/api/cards/action":
+            data = self._body()
+            lang = _dom_lang(data)
+            g = CARDS["g"]
+            if g is None:
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 400)
+            g.lang = lang
+            actor = g.actor
+            if actor is None or not g.is_human(actor):
+                return self._json({"ok": False, "error": _dom_t(lang, "Сейчас не ваш ход", "Not your turn"), "state": g.state()}, 400)
+            res = g.apply_action(actor, data.get("action") or {})
+            if not res.get("ok"):
+                return self._json({"ok": False, "error": res.get("error"), "state": g.state()}, 400)
+            return self._json({"ok": True, "state": g.state()})
+
+        if self.path == "/api/cards/step":
+            data = self._body()
+            lang = _dom_lang(data)
+            g = CARDS["g"]
+            if g is None:
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 400)
+            g.lang = lang
+            if g.winner is not None:
+                return self._json({"ok": True, "state": g.state(), "acted": False})
+            actor = g.actor
+            if actor is None or g.is_human(actor):
+                return self._json({"ok": False, "error": _dom_t(lang, "Сейчас ваш ход", "It's your turn"), "state": g.state()}, 400)
+            if g.brains[actor] == "algo":
+                act = g.algo_action(actor)
+                if act is None:
+                    legal = g.legal_actions(actor)
+                    if any(a.get("type") == "done" for a in legal):
+                        act = {"type": "done"}
+                    elif any(a.get("type") == "take" for a in legal):
+                        act = {"type": "take"}
+                    elif g.game == "blackjack":
+                        act = {"type": "stand"}
+                if not act:
+                    return self._json({"ok": True, "state": g.state(), "acted": False})
+                res = g.apply_action(actor, act)
+                if not res.get("ok"):
+                    return self._json({"ok": False, "error": res.get("error"), "state": g.state()}, 400)
+            else:
+                _cards_model_action(g, actor)
+            return self._json({"ok": True, "state": g.state(), "acted": True})
+
         if self.path == "/api/chats/new":
             chat = chat_store.new_chat()
             return self._json({"ok": True, "chat": chat})
@@ -1389,6 +1504,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self._serve_html_dynamic("index.html")
         if _path == "/domino.html":
             return self._serve_html_dynamic("domino.html")
+        if _path == "/games.html":
+            return self._serve_html_dynamic("games.html")
+        if _path == "/cards.html":
+            return self._serve_html_dynamic("cards.html")
         if _path in ("/login", "/login.html"):
             return self._serve_login()
         if _path == "/auth/state":
@@ -1531,6 +1650,15 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/domino":
             lang = _dom_lang(None, qs)
             g = GAME["g"]
+            if g is None:
+                return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 404)
+            g.lang = lang
+            return self._json({"ok": True, "state": g.state()})
+
+        if _path == "/api/cards/state":
+            cqs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            lang = _dom_lang(None, cqs)
+            g = CARDS["g"]
             if g is None:
                 return self._json({"ok": False, "error": _dom_t(lang, "Игра не начата", "Game not started")}, 404)
             g.lang = lang

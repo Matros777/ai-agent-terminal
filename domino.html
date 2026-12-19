@@ -17,7 +17,7 @@
 <meta name="twitter:image" content="/assets/ai-agent-16x9.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -29,67 +29,59 @@
 <link rel="manifest" href="/manifest.webmanifest?v=11">
 <style>
   :root{
-    --bg:#03060d; --bg2:#070e1b;
-    --cyan:#22d3ee; --pink:#ec4899; --violet:#8b5cf6;
-    --line:rgba(34,211,238,.28);
-    --panel:rgba(8,16,30,.78);
+    --bg:#050506; --bg2:#0a0b0e; --panel:#101216; --panel2:#15181e;
+    --line:rgba(255,255,255,.12); --text:#f5f6f7; --muted:#a3a9b3; --dim:#7c8490;
+    --cyan:#2ce5f6; --pink:#f472b6; --ivory:#f8f4ea; --ink:#14161a;
   }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box}
   html,body{height:100%}
   body{
-    margin:0; background:
-      radial-gradient(1200px 600px at 50% -10%, rgba(34,211,238,.10), transparent 60%),
-      radial-gradient(900px 500px at 100% 110%, rgba(236,72,153,.10), transparent 60%),
-      linear-gradient(180deg, var(--bg), var(--bg2));
-    color:#d7e9f5; font-family:'Rajdhani',system-ui,sans-serif;
-    display:flex; flex-direction:column; min-height:100vh;
-  }
-  body::before{
-    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
-    background-image:linear-gradient(rgba(34,211,238,.05) 1px, transparent 1px),
-                     linear-gradient(90deg, rgba(34,211,238,.05) 1px, transparent 1px);
-    background-size:44px 44px; mask-image:radial-gradient(circle at 50% 40%, #000 55%, transparent 100%);
+    margin:0;
+    background:radial-gradient(900px 460px at 50% -160px, rgba(44,229,246,.12), transparent 70%), var(--bg);
+    color:var(--text); font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh; -webkit-font-smoothing:antialiased;
   }
   header{
-    position:relative; z-index:2; display:flex; align-items:center; gap:18px;
+    position:relative; z-index:2; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
     padding:14px 22px; border-bottom:1px solid var(--line);
-    background:rgba(3,8,16,.7); backdrop-filter:blur(8px);
+    background:rgba(5,5,6,.85); backdrop-filter:blur(10px);
   }
   header h1{
-    margin:0; font-family:'Orbitron',sans-serif; font-size:18px; letter-spacing:3px;
-    color:#eaf7ff; text-shadow:0 0 18px rgba(34,211,238,.55);
+    margin:0; font-family:'Share Tech Mono',monospace; font-size:15px; letter-spacing:2px;
+    color:var(--text); font-weight:500;
   }
-  header h1 span{color:var(--pink); text-shadow:0 0 18px rgba(236,72,153,.5); font-size:14px}
+  header h1 span{color:var(--cyan)}
   .back{
     font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--cyan);
-    text-decoration:none; border:1px solid var(--line); padding:7px 12px; border-radius:8px;
+    text-decoration:none; border:1px solid var(--line); padding:8px 12px; border-radius:9px;
+    background:rgba(255,255,255,.03);
   }
-  .back:hover{box-shadow:0 0 18px rgba(34,211,238,.35)}
+  .back:hover{border-color:rgba(44,229,246,.5); box-shadow:0 0 16px rgba(44,229,246,.16)}
   .spacer{flex:1}
-  .score{font-family:'Share Tech Mono',monospace; font-size:12.5px; color:#9fb6c9}
-  .score b{color:var(--cyan); font-size:15px}
-  .score .vs{color:#3d5568; margin:0 8px}
+  .score{font-family:'Share Tech Mono',monospace; font-size:12.5px; color:var(--muted)}
+  .score b{color:var(--text); font-size:15px}
+  .score .vs{color:var(--dim); margin:0 8px}
 
   main{
-    position:relative; z-index:2; flex:1; display:flex; flex-direction:column; gap:10px;
-    padding:14px clamp(12px,3vw,34px) 18px; max-width:1500px; width:100%; margin:0 auto;
+    position:relative; z-index:2; flex:1; display:flex; flex-direction:column; gap:12px;
+    padding:14px clamp(12px,3vw,34px) 20px; max-width:1500px; width:100%; margin:0 auto;
   }
   .row-label{
-    display:flex; align-items:center; gap:10px;
-    font-family:'Share Tech Mono',monospace; font-size:11.5px; letter-spacing:1.5px; color:#7f9bb0;
-    text-transform:uppercase; margin:2px 0 6px;
+    display:flex; align-items:center; gap:8px;
+    font-family:'Share Tech Mono',monospace; font-size:11.5px; letter-spacing:1.4px; color:var(--muted);
+    text-transform:uppercase; margin:2px 0 7px;
   }
-  .row-label i{width:7px;height:7px;border-radius:50%;background:var(--cyan); box-shadow:0 0 10px var(--cyan); display:inline-block}
-  .row-label.pink i{background:var(--pink); box-shadow:0 0 10px var(--pink)}
+  .row-label i{width:7px;height:7px;border-radius:50%;background:var(--cyan); box-shadow:0 0 10px rgba(44,229,246,.55); display:inline-block}
+  .row-label.pink i{background:var(--pink); box-shadow:0 0 10px rgba(244,114,182,.5)}
 
-  .hand{display:flex; flex-wrap:wrap; gap:8px; min-height:52px}
+  .hand{display:flex; flex-wrap:wrap; gap:8px; min-height:54px}
 
-  /* --- кость --- */
+  /* --- light domino tiles on dark table --- */
   .tile{
-    position:relative; display:flex; width:78px; height:40px; border-radius:9px;
-    background:linear-gradient(160deg, rgba(18,30,48,.95), rgba(8,14,26,.98));
-    border:1px solid var(--line);
-    box-shadow:0 3px 10px rgba(0,0,0,.55), inset 0 0 14px rgba(34,211,238,.06);
+    position:relative; display:flex; width:80px; height:42px; border-radius:9px;
+    background:linear-gradient(160deg,#fdfaf2,#e9e1cf);
+    border:1px solid rgba(0,0,0,.55);
+    box-shadow:0 4px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.65);
     transition:transform .12s ease, box-shadow .15s ease, border-color .15s ease;
     user-select:none;
   }
@@ -97,110 +89,112 @@
     flex:1; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
     padding:5px; gap:1px;
   }
-  .tile .half i{width:6px;height:6px;border-radius:50%;margin:auto;background:#e8fbff;
-    box-shadow:0 0 7px rgba(34,211,238,.9), 0 0 2px #fff}
-  .tile .div{width:1px; background:linear-gradient(180deg, transparent, rgba(34,211,238,.35), transparent)}
-  .tile.playable{cursor:pointer; border-color:rgba(34,211,238,.75); box-shadow:0 0 16px rgba(34,211,238,.28)}
-  .tile.playable:hover{transform:translateY(-4px) scale(1.03); box-shadow:0 6px 22px rgba(34,211,238,.45)}
-  .tile.dim{opacity:.42; filter:saturate(.4)}
-  .tile.blank{background:linear-gradient(160deg, rgba(14,24,40,.95), rgba(6,12,22,.98))}
+  .tile .half i{width:6px;height:6px;border-radius:50%;margin:auto;background:var(--ink);
+    box-shadow:0 1px 1px rgba(0,0,0,.25)}
+  .tile .div{width:1px; background:rgba(0,0,0,.28)}
+  .tile.playable{cursor:pointer; border-color:rgba(44,229,246,.9);
+    box-shadow:0 0 0 1px rgba(44,229,246,.45), 0 0 16px rgba(44,229,246,.28), 0 4px 12px rgba(0,0,0,.55)}
+  .tile.playable:hover{transform:translateY(-5px) scale(1.03);
+    box-shadow:0 0 0 1px rgba(44,229,246,.7), 0 0 22px rgba(44,229,246,.42), 0 8px 16px rgba(0,0,0,.6)}
+  .tile.dim{opacity:.42; filter:saturate(.35)}
+  .tile.blank{
+    background:linear-gradient(160deg,#1c222c,#12151b);
+    border-color:rgba(255,255,255,.18);
+    box-shadow:0 4px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06);
+  }
   .tile.blank .half i{display:none}
   .tile.blank::after{
     content:'AI'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-    font-family:'Orbitron',sans-serif; font-size:11px; letter-spacing:2px; color:rgba(34,211,238,.35);
+    font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:2px; color:rgba(255,255,255,.55);
   }
 
-  /* --- поле --- */
+  /* --- board --- */
   .board{
     flex:1; min-height:190px; border:1px solid var(--line); border-radius:16px;
     background:
-      radial-gradient(600px 220px at 50% 50%, rgba(34,211,238,.07), transparent 70%),
-      rgba(4,10,20,.62);
+      radial-gradient(600px 220px at 50% 50%, rgba(44,229,246,.06), transparent 70%),
+      rgba(10,11,14,.78);
     display:flex; flex-direction:column; padding:12px 14px; gap:10px;
-    box-shadow:inset 0 0 60px rgba(34,211,238,.05);
+    box-shadow:inset 0 0 60px rgba(0,0,0,.35);
   }
-  .ends{display:flex; align-items:center; gap:10px; font-family:'Share Tech Mono',monospace; font-size:11.5px; color:#7f9bb0}
-  .ends b{
-    display:inline-flex; align-items:center; justify-content:center;
-    min-width:26px; height:26px; padding:0 8px; border-radius:7px;
-    background:rgba(34,211,238,.10); border:1px solid var(--line); color:var(--cyan);
-    font-size:14px;
+  .ends{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--muted);
   }
+  .ends b{color:var(--text); font-size:15px}
   .chain{
     flex:1; display:flex; align-items:center; gap:0; overflow-x:auto; overflow-y:hidden;
-    padding:8px 2px; scrollbar-color:rgba(34,211,238,.3) transparent;
+    padding:8px 2px; scrollbar-color:rgba(44,229,246,.3) transparent;
   }
-  .chain .tile{flex:0 0 auto; margin-right:-1px; border-radius:6px; width:86px; height:44px}
+  .chain .tile{flex:0 0 auto; margin-right:-1px; border-radius:6px; width:88px; height:46px}
   .chain .tile:first-child{border-radius:9px 6px 6px 9px}
   .chain .tile:last-child{border-radius:6px 9px 9px 6px}
   .empty-board{
-    margin:auto; font-family:'Share Tech Mono',monospace; color:#5b7488; font-size:12.5px; letter-spacing:1px;
+    margin:auto; font-family:'Share Tech Mono',monospace; color:#b7c0cb; font-size:12.5px; letter-spacing:1px;
   }
 
-  /* --- статус и кнопки --- */
+  /* --- status and buttons --- */
   .status{
     display:flex; align-items:center; gap:12px; flex-wrap:wrap;
     padding:10px 14px; border:1px solid var(--line); border-radius:12px;
     background:var(--panel);
   }
-  #statusMsg{font-family:'Share Tech Mono',monospace; font-size:12.5px; color:#c8e2f0; flex:1; min-width:220px}
+  #statusMsg{font-family:'Share Tech Mono',monospace; font-size:12.5px; color:#e8eef5; flex:1; min-width:220px; line-height:1.5}
   #statusMsg .turn-me{color:var(--cyan)}
   #statusMsg .turn-ai{color:var(--pink)}
   .buttons{display:flex; gap:8px; flex-wrap:wrap}
   button{
-    font-family:'Share Tech Mono',monospace; font-size:11.5px; letter-spacing:.5px;
+    font-family:'Share Tech Mono',monospace; font-size:11.5px; letter-spacing:.4px;
     padding:9px 14px; border-radius:9px; cursor:pointer;
-    background:rgba(34,211,238,.07); color:#bfe6f2; border:1px solid var(--line);
+    background:rgba(255,255,255,.04); color:var(--text); border:1px solid var(--line);
     transition:.15s;
   }
-  button:hover:not(:disabled){background:rgba(34,211,238,.16); box-shadow:0 0 18px rgba(34,211,238,.28); color:#eafcff}
+  button:hover:not(:disabled){border-color:rgba(44,229,246,.55); background:rgba(44,229,246,.10); color:#eaffff}
   button:disabled{opacity:.38; cursor:not-allowed}
-  button.primary{background:rgba(236,72,153,.12); border-color:rgba(236,72,153,.45); color:#ffd9ec}
-  button.primary:hover:not(:disabled){background:rgba(236,72,153,.22); box-shadow:0 0 18px rgba(236,72,153,.35)}
+  button.primary{background:rgba(44,229,246,.12); border-color:rgba(44,229,246,.55); color:#eaffff}
+  button.primary:hover:not(:disabled){background:rgba(44,229,246,.20); box-shadow:0 0 18px rgba(44,229,246,.2)}
   .sel{
     font-family:'Share Tech Mono',monospace; font-size:11.5px;
     padding:9px 12px; border-radius:9px; cursor:pointer;
-    background:rgba(139,92,246,.12); color:#dcd6ff;
-    border:1px solid rgba(139,92,246,.45);
-    max-width:220px;
+    background:#0b0d12; color:var(--text); border:1px solid var(--line);
+    max-width:230px;
   }
-  .sel:hover{box-shadow:0 0 18px rgba(139,92,246,.35)}
-  .sel option{background:#0a1220; color:#dceaf5}
+  .sel:hover{border-color:rgba(44,229,246,.5)}
+  .sel option{background:#0b0d12; color:var(--text)}
 
-  /* --- финал --- */
+  /* --- finish overlay --- */
   .overlay{
     position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
-    background:rgba(2,5,12,.86); backdrop-filter:blur(6px);
+    background:rgba(3,4,6,.86); backdrop-filter:blur(6px);
   }
   .overlay.show{display:flex}
   .overlay-card{
     width:min(520px,92vw); padding:26px; border-radius:18px; text-align:center;
-    background:rgba(8,16,30,.98); border:1px solid rgba(34,211,238,.4);
-    box-shadow:0 0 60px rgba(34,211,238,.22);
+    background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid rgba(44,229,246,.4);
+    box-shadow:0 0 60px rgba(44,229,246,.18);
   }
-  .overlay-card h2{margin:0 0 10px; font-family:'Orbitron',sans-serif; font-size:22px; letter-spacing:2px; color:var(--cyan)}
-  .overlay-card p{margin:0 0 18px; font-family:'Share Tech Mono',monospace; font-size:13px; color:#b9d6e6; line-height:1.5}
+  .overlay-card h2{margin:0 0 10px; font-family:'Share Tech Mono',monospace; font-size:22px; letter-spacing:2px; color:var(--cyan)}
+  .overlay-card p{margin:0 0 18px; font-size:13.5px; color:#d5dde7; line-height:1.5}
   @media(max-width:700px){
-    header h1{font-size:15px}
-    .tile{width:64px;height:34px}
+    header{padding:12px 14px; gap:10px}
+    header h1{font-size:11.5px; letter-spacing:1.2px}
+    .tile{width:64px;height:35px}
     .chain .tile{width:70px;height:38px}
     .badge{display:none}
   }
-
-  /* тёмные тонкие скроллбары */
-  *{scrollbar-width:thin; scrollbar-color:rgba(34,211,238,.32) rgba(2,6,14,.65)}
+  *{scrollbar-width:thin; scrollbar-color:rgba(44,229,246,.3) rgba(4,6,10,.65)}
   *::-webkit-scrollbar{width:8px;height:8px}
-  *::-webkit-scrollbar-track{background:rgba(2,6,14,.65);border-radius:8px}
-  *::-webkit-scrollbar-thumb{background:rgba(34,211,238,.28);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
-  *::-webkit-scrollbar-thumb:hover{background:rgba(34,211,238,.55);background-clip:padding-box}
+  *::-webkit-scrollbar-track{background:rgba(4,6,10,.65);border-radius:8px}
+  *::-webkit-scrollbar-thumb{background:rgba(44,229,246,.26);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  *::-webkit-scrollbar-thumb:hover{background:rgba(44,229,246,.5);background-clip:padding-box}
   *::-webkit-scrollbar-corner{background:transparent}
 </style>
 </head>
 <body>
 
 <header>
-  <a class="back" href="/" data-i18n="back">← agent</a>
-  <h1><span data-i18n="h1">DOMINO</span> <span>// AI AGENT</span></h1>
+  <a class="back" href="/games.html" data-i18n="back">← games</a>
+  <h1><span data-i18n="h1">DOMINO</span> <span>// AI AGENT TERMINAL</span></h1>
   <div class="spacer"></div>
   <div class="score"><span data-i18n="you">YOU</span> <b id="pScore">0</b><span class="vs">·</span><span data-i18n="agent">AGENT</span> <b id="aScore">0</b></div>
 </header>
@@ -252,7 +246,7 @@
 const LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
 const I18N = {
   en: {
-    back: "← agent",
+    back: "← games",
     h1: "DOMINO",
     you: "YOU",
     agent: "AGENT",
@@ -297,7 +291,7 @@ const I18N = {
     ogDesc: "Play domino against an AI agent: algorithm or local model, Elo rating, nice tiles."
   },
   ru: {
-    back: "← агент",
+    back: "← игры",
     h1: "ДОМИНО",
     you: "ВЫ",
     agent: "АГЕНТ",

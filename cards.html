@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Cards · AI Agent Terminal</title>
+<meta name="description" id="metaDesc" content="Durak and Blackjack 21 in AI Agent Terminal — play against the algorithm, a local model, or watch model vs model.">
+<meta name="theme-color" content="#050506">
+<link rel="icon" href="/favicon.ico?v=4" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=4">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=5">
+<link rel="manifest" href="/manifest.webmanifest?v=11">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050506; --bg2:#0b0c10; --panel:#101216; --panel2:#15181e; --panel3:#1a1e26;
+    --line:rgba(255,255,255,.11); --text:#f5f6f7; --muted:#a3a9b3; --dim:#7c8490;
+    --cyan:#2ce5f6; --pink:#f472b6; --ok:#4ade80; --err:#f87171; --gold:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:radial-gradient(1000px 500px at 50% -170px, rgba(44,229,246,.12), transparent 70%), var(--bg);
+    color:var(--text); font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  header{
+    display:flex; align-items:center; gap:16px; padding:14px 22px;
+    border-bottom:1px solid var(--line); background:rgba(5,5,6,.82); backdrop-filter:blur(10px);
+    position:sticky; top:0; z-index:10;
+  }
+  .back{
+    font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--cyan);
+    text-decoration:none; border:1px solid var(--line); padding:8px 12px; border-radius:9px; background:rgba(255,255,255,.03);
+  }
+  .back:hover{border-color:rgba(44,229,246,.5)}
+  header h1{margin:0; font-family:'Share Tech Mono',monospace; font-size:15px; letter-spacing:2px; font-weight:500}
+  header h1 span{color:var(--cyan)}
+  .spacer{flex:1}
+  .home{font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--muted); text-decoration:none}
+  .home:hover{color:var(--cyan)}
+  main{flex:1; width:100%; max-width:1120px; margin:0 auto; padding:22px 16px 40px}
+  .panel{
+    background:linear-gradient(180deg, var(--panel2), var(--panel)); border:1px solid var(--line);
+    border-radius:18px; padding:22px;
+  }
+  .setup h2{margin:0 0 16px; font-size:20px; font-weight:700}
+  .game-pick{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:18px}
+  .pick{
+    text-align:left; color:var(--text); background:var(--panel3); border:1px solid var(--line);
+    border-radius:14px; padding:16px; cursor:pointer; font-family:inherit;
+    display:flex; flex-direction:column; gap:6px; transition:border-color .15s, box-shadow .15s;
+  }
+  .pick:hover{border-color:rgba(44,229,246,.4)}
+  .pick.active{border-color:var(--cyan); box-shadow:0 0 0 1px rgba(44,229,246,.25), 0 0 22px rgba(44,229,246,.10)}
+  .pick-art{display:flex; gap:8px; margin-bottom:4px; align-items:center; justify-content:center; height:96px}
+  .pick-art .card{height:90px; width:auto}
+  .pick b{font-size:17px}
+  .pick span{font-size:12.5px; color:var(--muted); line-height:1.45}
+  .form-row{display:flex; align-items:center; gap:12px; margin:10px 0; flex-wrap:wrap}
+  .form-row label{min-width:150px; font-size:13px; color:var(--muted); font-weight:600}
+  select{
+    flex:1; min-width:200px; padding:10px 12px; border-radius:10px; border:1px solid var(--line);
+    background:#0b0d12; color:var(--text); font-size:14px; font-family:inherit; outline:none;
+  }
+  select:focus{border-color:rgba(44,229,246,.6)}
+  .setup-actions{display:flex; align-items:center; gap:14px; margin-top:16px; flex-wrap:wrap}
+  .setup-msg{font-size:13px; color:var(--err); min-height:18px}
+  .btn{
+    font-family:'Share Tech Mono',monospace; font-size:12px; letter-spacing:.4px;
+    padding:10px 16px; border-radius:10px; cursor:pointer;
+    background:rgba(255,255,255,.04); color:var(--text); border:1px solid var(--line);
+    transition:border-color .15s, background .15s, box-shadow .15s;
+  }
+  .btn:hover:not(:disabled){border-color:rgba(44,229,246,.55); box-shadow:0 0 16px rgba(44,229,246,.15)}
+  .btn.primary{background:rgba(44,229,246,.12); border-color:rgba(44,229,246,.55); color:#eaffff}
+  .btn:disabled{opacity:.45; cursor:not-allowed}
+
+  .game-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px}
+  .game-badge{
+    font-family:'Share Tech Mono',monospace; font-size:12px; letter-spacing:1.4px; color:var(--cyan);
+    border:1px solid rgba(44,229,246,.35); background:rgba(44,229,246,.08); padding:7px 12px; border-radius:9px;
+  }
+  .players{font-size:12.5px; color:var(--muted)}
+  .status-card{
+    border:1px solid var(--line); background:var(--panel); border-radius:14px; padding:12px 16px; margin-bottom:14px;
+  }
+  .status-msg{font-size:15px; line-height:1.45; color:var(--text); font-weight:500}
+  .result{margin-top:6px; font-size:16px; font-weight:700; color:var(--gold)}
+  .result.win{color:var(--ok)} .result.lose{color:var(--err)}
+  .row-block{margin:14px 0}
+  .row-head{display:flex; align-items:center; gap:10px; margin-bottom:8px; font-size:12.5px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.8px}
+  .row-head .count{color:var(--cyan); font-family:'Share Tech Mono',monospace}
+  .hand{display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; min-height:116px; padding:8px; border-radius:14px; background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.06)}
+  .card{width:78px; height:113px; object-fit:contain; border-radius:7px; background:#fff; box-shadow:0 6px 14px rgba(0,0,0,.55); user-select:none; flex:0 0 auto}
+  .card.mini{width:58px; height:84px}
+  .card-btn{background:none; border:0; padding:0; cursor:pointer; line-height:0; position:relative; border-radius:8px; transition:transform .12s}
+  .card-btn.playable .card{outline:2px solid var(--cyan); box-shadow:0 0 20px rgba(44,229,246,.35), 0 8px 16px rgba(0,0,0,.55)}
+  .card-btn.playable:hover{transform:translateY(-6px)}
+  .card-btn.dim{opacity:.55; filter:saturate(.75); cursor:default}
+  .card-btn:disabled{cursor:default}
+
+  .table-row{display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; margin:14px 0}
+  .deck-box{
+    min-width:170px; padding:12px 14px; border-radius:14px; border:1px solid var(--line);
+    background:var(--panel); display:flex; flex-direction:column; gap:6px; align-items:flex-start;
+  }
+  .deck-box .label, .table-center .label{font-size:11px; text-transform:uppercase; letter-spacing:1.1px; color:var(--dim); font-weight:600}
+  .deck-cards{display:flex; align-items:center; gap:10px}
+  .deck-cards #dDeckCount{font-family:'Share Tech Mono',monospace; font-size:24px; color:var(--cyan)}
+  .mono{font-family:'Share Tech Mono',monospace; font-size:14px; color:var(--text)}
+  .table-center{
+    flex:1; min-width:260px; min-height:190px; padding:12px 14px; border-radius:14px;
+    border:1px solid var(--line); background:radial-gradient(500px 200px at 50% 40%, rgba(44,229,246,.07), transparent 70%), rgba(4,6,10,.65);
+  }
+  .pairs{display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; align-items:center}
+  .pair{display:flex; gap:5px; padding:7px; border-radius:11px; border:1px dashed rgba(255,255,255,.14); background:rgba(0,0,0,.22)}
+  .pair .card{width:66px; height:96px}
+  .pair .slot{width:66px; height:96px; border-radius:7px; border:1px dashed rgba(255,255,255,.22); display:flex; align-items:center; justify-content:center; color:var(--dim); font-family:'Share Tech Mono',monospace}
+  .empty-table{color:var(--dim); font-size:13px; padding:12px 0}
+  .actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:10px}
+  .hint{margin-top:8px; font-size:12.5px; color:var(--muted)}
+  .bj-center{margin:10px 0; color:var(--muted); font-size:13px}
+  .bj-center b{color:var(--cyan); font-family:'Share Tech Mono',monospace}
+  footer{padding:16px 22px 26px; text-align:center; color:var(--dim); font-family:'Share Tech Mono',monospace; font-size:10.5px; letter-spacing:1px}
+  @media (max-width:700px){
+    header{padding:12px 12px; gap:8px; flex-wrap:wrap}
+    header h1{font-size:12.5px; letter-spacing:1.4px}
+    main{padding:14px 10px 30px}
+    .panel{padding:14px}
+    .game-pick{grid-template-columns:1fr}
+    .card{width:62px; height:90px}
+    .card.mini{width:48px; height:70px}
+    .hand{gap:6px; min-height:96px; padding:6px}
+    .pair .card{width:54px; height:78px}
+    .pair .slot{width:54px; height:78px}
+    .deck-box{min-width:140px; width:100%}
+    .form-row label{min-width:100%; margin-bottom:-4px}
+    select{width:100%; min-width:0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="/games.html" data-i18n="back">← games</a>
+  <h1><span data-i18n="h1a">CARDS</span> <span>// AI AGENT TERMINAL</span></h1>
+  <div class="spacer"></div>
+  <a class="home" href="/" data-i18n="home">⌂ terminal</a>
+</header>
+
+<main>
+  <section id="setup" class="panel setup">
+    <h2 data-i18n="setupTitle">Choose a card game</h2>
+    <div class="game-pick">
+      <button type="button" class="pick active" id="pickDurak" onclick="pickGame('durak')">
+        <div class="pick-art">
+          <img class="card" src="/assets/cards/spade_1.png" alt="A♠">
+          <img class="card" src="/assets/cards/heart_king.png" alt="K♥">
+        </div>
+        <b data-i18n="durak">Durak</b>
+        <span data-i18n="durakDesc">Classic Russian fool, 36 cards — beat off attacks or take the cards.</span>
+      </button>
+      <button type="button" class="pick" id="pickBlackjack" onclick="pickGame('blackjack')">
+        <div class="pick-art">
+          <img class="card" src="/assets/cards/diamond_1.png" alt="A♦">
+          <img class="card" src="/assets/cards/club_king.png" alt="K♣">
+        </div>
+        <b data-i18n="blackjack">Blackjack 21</b>
+        <span data-i18n="blackjackDesc">Get closer to 21 than your opponent without going bust.</span>
+      </button>
+    </div>
+
+    <div class="form-row">
+      <label for="modeSel" data-i18n="modeLabel">Opponent</label>
+      <select id="modeSel" onchange="onModeChange()">
+        <option value="algo" data-i18n="modeAlgo">Algorithm</option>
+        <option value="model" data-i18n="modeModel">Play vs model</option>
+        <option value="model_vs_model" data-i18n="modeMvm">Model vs Model (watch)</option>
+      </select>
+    </div>
+    <div class="form-row" id="modelRow" style="display:none">
+      <label for="modelSel" data-i18n="modelLabel">Model</label>
+      <select id="modelSel"></select>
+    </div>
+    <div class="form-row" id="mvmRow1" style="display:none">
+      <label for="model1Sel" data-i18n="model1Label">Model 1 (first player)</label>
+      <select id="model1Sel"></select>
+    </div>
+    <div class="form-row" id="mvmRow2" style="display:none">
+      <label for="model2Sel" data-i18n="model2Label">Model 2 (opponent)</label>
+      <select id="model2Sel"></select>
+    </div>
+
+    <div class="setup-actions">
+      <button type="button" class="btn primary" id="btnStart" onclick="startGame()" data-i18n="start">Start game</button>
+      <div class="setup-msg" id="setupMsg"></div>
+    </div>
+  </section>
+
+  <section id="tableWrap" style="display:none">
+    <div class="game-bar">
+      <div class="game-badge" id="gameBadge">DURAK</div>
+      <div class="players" id="playersLine"></div>
+      <div class="spacer"></div>
+      <button type="button" class="btn" onclick="restartGame()" data-i18n="newGame">New game</button>
+      <button type="button" class="btn" onclick="showSetup()" data-i18n="changeGame">Change game</button>
+    </div>
+
+    <div class="status-card">
+      <div class="status-msg" id="statusMsg">…</div>
+      <div class="result" id="resultMsg" style="display:none"></div>
+    </div>
+
+    <div id="durakArea" style="display:none">
+      <div class="row-block">
+        <div class="row-head"><span id="dOppLabel" data-i18n="opponent">Opponent</span> <span class="count" id="dOppCount"></span></div>
+        <div class="hand" id="dOppHand"></div>
+      </div>
+      <div class="table-row">
+        <div class="deck-box">
+          <div class="label" data-i18n="deck">Deck</div>
+          <div class="deck-cards"><span id="dDeckCount">0</span><img id="dTrumpImg" class="card mini" alt=""></div>
+          <div class="label" data-i18n="trump">Trump</div>
+          <div id="dTrumpLabel" class="mono">—</div>
+          <div class="label"><span data-i18n="discard">Discard</span>: <span id="dDiscard">0</span></div>
+        </div>
+        <div class="table-center">
+          <div class="label" data-i18n="table">Table</div>
+          <div class="pairs" id="dTable"></div>
+        </div>
+      </div>
+      <div class="row-block">
+        <div class="row-head"><span id="dHandLabel" data-i18n="yourHand">Your hand</span> <span class="count" id="dHandCount"></span></div>
+        <div class="hand" id="dHand"></div>
+        <div class="actions">
+          <button type="button" class="btn" id="btnTake" style="display:none" onclick="act({type:'take'})" data-i18n="take">Take cards</button>
+          <button type="button" class="btn primary" id="btnDone" style="display:none" onclick="act({type:'done'})" data-i18n="done">Done (beaten)</button>
+        </div>
+        <div class="hint" id="dHint"></div>
+      </div>
+    </div>
+
+    <div id="bjArea" style="display:none">
+      <div class="row-block">
+        <div class="row-head"><span id="bOppLabel" data-i18n="opponent">Opponent</span> <span class="count" id="bOppTotal"></span></div>
+        <div class="hand" id="bOppHand"></div>
+      </div>
+      <div class="bj-center"><span data-i18n="deck">Deck</span>: <b id="bDeckCount">0</b></div>
+      <div class="row-block">
+        <div class="row-head"><span id="bHandLabel" data-i18n="yourHand">Your hand</span> <span class="count" id="bMyTotal"></span></div>
+        <div class="hand" id="bHand"></div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="btnHit" style="display:none" onclick="act({type:'hit'})" data-i18n="hit">Take card</button>
+          <button type="button" class="btn" id="btnStand" style="display:none" onclick="act({type:'stand'})" data-i18n="stand">Stand</button>
+        </div>
+        <div class="hint" id="bHint"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer data-i18n="foot">Cards · AI Agent Terminal</footer>
+
+<script>
+(function(){
+  "use strict";
+  var LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
+  var I18N = {
+    en: {
+      docTitle: "Cards · AI Agent Terminal",
+      metaDesc: "Durak and Blackjack 21 in AI Agent Terminal — play against the algorithm, a local model, or watch model vs model.",
+      back: "← games", home: "⌂ terminal", h1a: "CARDS", foot: "Cards · AI Agent Terminal",
+      setupTitle: "Choose a card game",
+      durak: "Durak",
+      durakDesc: "Classic Russian fool, 36 cards — beat off attacks or take the cards.",
+      blackjack: "Blackjack 21",
+      blackjackDesc: "Get closer to 21 than your opponent without going bust.",
+      modeLabel: "Opponent",
+      modeAlgo: "Algorithm",
+      modeModel: "Play vs model",
+      modeMvm: "Model vs Model (watch)",
+      modelLabel: "Model",
+      model1Label: "Model 1 (first player)",
+      model2Label: "Model 2 (opponent)",
+      start: "Start game",
+      starting: "Starting…",
+      newGame: "New game",
+      changeGame: "Change game",
+      chooseModel: "Select a model",
+      chooseTwo: "Select two models",
+      errorPrefix: "Error: ",
+      noModels: "No models available",
+      opponent: "Opponent",
+      yourHand: "Your hand",
+      deck: "Deck",
+      trump: "Trump",
+      discard: "Discard",
+      table: "Table",
+      tableEmpty: "Table is empty",
+      take: "Take cards",
+      done: "Done (beaten)",
+      hit: "Take card",
+      stand: "Stand",
+      thinking: "Thinking…",
+      waitOpp: "Opponent turn…",
+      watchModels: "Watching models play…",
+      hintAttackFirst: "Play a card to attack.",
+      hintAttackMore: "Add a card of the same rank or press Done.",
+      hintDefend: "Beat the card or take it.",
+      bjHint: "Take a card or stand.",
+      cardsShort: "cards",
+      gameDurak: "DURAK",
+      gameBJ: "BLACKJACK 21",
+      youWin: "You win!",
+      youLose: "You lose",
+      draw: "Draw",
+      wins: "{name} wins",
+      playersHumanAlgo: "You vs Algorithm",
+      playersHumanModel: "You vs {model}",
+      playersMvm: "{m1} vs {m2}"
+    },
+    ru: {
+      docTitle: "Карты · AI Agent Terminal",
+      metaDesc: "Дурак и 21 очко в AI Agent Terminal — против алгоритма, локальной модели или модель против модели.",
+      back: "← игры", home: "⌂ терминал", h1a: "КАРТЫ", foot: "Карты · AI Agent Terminal",
+      setupTitle: "Выбери карточную игру",
+      durak: "Дурак",
+      durakDesc: "Классический подкидной дурак, 36 карт — отбивайся или бери карты.",
+      blackjack: "21 очко",
+      blackjackDesc: "Набери больше очков, чем соперник, но не больше 21.",
+      modeLabel: "Соперник",
+      modeAlgo: "Алгоритм",
+      modeModel: "Против модели",
+      modeMvm: "Модель против модели (смотреть)",
+      modelLabel: "Модель",
+      model1Label: "Модель 1 (первый игрок)",
+      model2Label: "Модель 2 (соперник)",
+      start: "Начать игру",
+      starting: "Запуск…",
+      newGame: "Новая игра",
+      changeGame: "Изменить игру",
+      chooseModel: "Выберите модель",
+      chooseTwo: "Выберите две модели",
+      errorPrefix: "Ошибка: ",
+      noModels: "Нет доступных моделей",
+      opponent: "Соперник",
+      yourHand: "Ваша рука",
+      deck: "Колода",
+      trump: "Козырь",
+      discard: "Сброс",
+      table: "Стол",
+      tableEmpty: "Стол пуст",
+      take: "Взять карты",
+      done: "Бито",
+      hit: "Взять карту",
+      stand: "Хватит",
+      thinking: "Думает…",
+      waitOpp: "Ход соперника…",
+      watchModels: "Смотрим игру моделей…",
+      hintAttackFirst: "Выбери карту для атаки.",
+      hintAttackMore: "Подкинь карту того же ранга или нажми «Бито».",
+      hintDefend: "Отбейся картой или возьми.",
+      bjHint: "Возьми карту или остановись.",
+      cardsShort: "карт.",
+      gameDurak: "ДУРАК",
+      gameBJ: "21 ОЧКО",
+      youWin: "Вы выиграли!",
+      youLose: "Вы проиграли",
+      draw: "Ничья",
+      wins: "{name} выигрывает",
+      playersHumanAlgo: "Вы против алгоритма",
+      playersHumanModel: "Вы против {model}",
+      playersMvm: "{m1} против {m2}"
+    }
+  };
+  function t(k, vars){
+    var v = (I18N[LANG] && I18N[LANG][k] !== undefined) ? I18N[LANG][k] : (I18N.en[k] !== undefined ? I18N.en[k] : k);
+    if (vars) Object.keys(vars).forEach(function(x){ v = v.split('{' + x + '}').join(vars[x]); });
+    return v;
+  }
+  function applyI18n(){
+    try { document.documentElement.lang = LANG; } catch(e){}
+    try { document.title = t('docTitle'); } catch(e){}
+    var md = document.getElementById('metaDesc'); if (md) md.setAttribute('content', t('metaDesc'));
+    document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.getAttribute('data-i18n')); });
+  }
+
+  // ---- card helpers ----
+  var SUITS = ["spade", "heart", "diamond", "club"];
+  var SUIT_SYM = ["♠", "♥", "♦", "♣"];
+  var RANK_NAME = {6:"6",7:"7",8:"8",9:"9",10:"10",11:"J",12:"Q",13:"K",14:"A"};
+  var FILE_RANK = {6:"6",7:"7",8:"8",9:"9",10:"10",11:"jack",12:"queen",13:"king",14:"1"};
+  function cardFile(c){ return SUITS[c[1]] + "_" + FILE_RANK[c[0]] + ".png"; }
+  function cardLabel(c){ return RANK_NAME[c[0]] + SUIT_SYM[c[1]]; }
+  function cardImg(c, cls){
+    var img = document.createElement('img');
+    img.className = 'card' + (cls ? ' ' + cls : '');
+    img.src = '/assets/cards/' + cardFile(c);
+    img.alt = cardLabel(c);
+    img.draggable = false;
+    return img;
+  }
+  function backImg(cls){
+    var img = document.createElement('img');
+    img.className = 'card' + (cls ? ' ' + cls : '');
+    img.src = '/assets/cards/back-blue.png';
+    img.alt = '';
+    img.draggable = false;
+    return img;
+  }
+  function el(id){ return document.getElementById(id); }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function isOver(st){ return st && st.winner !== null && st.winner !== undefined; }
+  function actorName(st){
+    var a = st.actor;
+    if (a === null || a === undefined) return '';
+    if (st.brains && st.brains[a] === 'human') return LANG === 'ru' ? 'Вы' : 'You';
+    if (st.brains && st.brains[a] === 'algo') return LANG === 'ru' ? 'Алгоритм' : 'Algorithm';
+    return (st.models && st.models[a]) || 'model';
+  }
+
+  var state = null;
+  var modelsList = [];
+  var pick = 'durak';
+  var busy = false;
+  var aiBusy = false;
+  var runToken = 0;
+  var lastStart = null;
+
+  // ---- API ----
+  function apiGet(path){
+    return fetch(path).then(function(r){ return r.json(); });
+  }
+  function apiPost(path, body){
+    var payload = Object.assign({}, body || {}, {lang: LANG});
+    return fetch(path, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) })
+      .then(function(r){ return r.json(); });
+  }
+  function setSetupMsg(text){
+    var e = el('setupMsg'); if (e) e.textContent = text || '';
+  }
+  function setStatus(text){
+    var e = el('statusMsg'); if (e) e.textContent = text || '';
+  }
+
+  // ---- setup ----
+  function pickGame(g){
+    pick = (g === 'blackjack') ? 'blackjack' : 'durak';
+    el('pickDurak').classList.toggle('active', pick === 'durak');
+    el('pickBlackjack').classList.toggle('active', pick === 'blackjack');
+    setSetupMsg('');
+  }
+  function onModeChange(){
+    var m = el('modeSel').value;
+    el('modelRow').style.display = (m === 'model') ? '' : 'none';
+    el('mvmRow1').style.display = (m === 'model_vs_model') ? '' : 'none';
+    el('mvmRow2').style.display = (m === 'model_vs_model') ? '' : 'none';
+    setSetupMsg('');
+  }
+  function fillSelect(sel, wantIndex){
+    if (!sel) return;
+    sel.innerHTML = '';
+    if (!modelsList.length){
+      var o = document.createElement('option');
+      o.value = ''; o.textContent = t('noModels');
+      sel.appendChild(o);
+      return;
+    }
+    modelsList.forEach(function(m, i){
+      var o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = (m.icon ? m.icon + ' ' : '') + (m.name || m.id) + (m.ctx ? ' · ' + m.ctx : '');
+      sel.appendChild(o);
+    });
+    if (typeof wantIndex === 'number' && modelsList[wantIndex]) sel.value = modelsList[wantIndex].id;
+  }
+  function loadModels(){
+    return apiGet('/api/models').then(function(d){
+      modelsList = (d && d.models) || [];
+      var curIdx = 0;
+      for (var i = 0; i < modelsList.length; i++){ if (modelsList[i].current){ curIdx = i; break; } }
+      fillSelect(el('modelSel'), curIdx);
+      fillSelect(el('model1Sel'), curIdx);
+      fillSelect(el('model2Sel'), (curIdx + 1 < modelsList.length) ? curIdx + 1 : curIdx);
+    }).catch(function(){ modelsList = []; fillSelect(el('modelSel'), 0); });
+  }
+  function startGame(){
+    if (busy) return;
+    var mode = el('modeSel').value;
+    var body = { game: pick, mode: mode };
+    if (mode === 'model'){
+      var m = el('modelSel').value;
+      if (!m){ setSetupMsg(t('chooseModel')); return; }
+      body.model = m;
+    } else if (mode === 'model_vs_model'){
+      var m1 = el('model1Sel').value, m2 = el('model2Sel').value;
+      if (!m1 || !m2){ setSetupMsg(t('chooseTwo')); return; }
+      body.model1 = m1; body.model2 = m2;
+    }
+    busy = true; setSetupMsg(t('starting'));
+    apiPost('/api/cards/new', body).then(function(d){
+      busy = false; setSetupMsg('');
+      if (!d || !d.ok){ setSetupMsg(t('errorPrefix') + ((d && d.error) || 'error')); return; }
+      lastStart = body;
+      state = d.state;
+      showTable();
+      render();
+      kickAuto();
+    }).catch(function(e){ busy = false; setSetupMsg(t('errorPrefix') + e); });
+  }
+  function restartGame(){
+    if (!lastStart) { showSetup(); return; }
+    runToken++;
+    busy = true; aiBusy = false;
+    apiPost('/api/cards/new', lastStart).then(function(d){
+      busy = false;
+      if (!d || !d.ok){ setStatus(t('errorPrefix') + ((d && d.error) || 'error')); return; }
+      state = d.state;
+      render();
+      kickAuto();
+    }).catch(function(e){ busy = false; setStatus(t('errorPrefix') + e); });
+  }
+  function showTable(){
+    el('setup').style.display = 'none';
+    el('tableWrap').style.display = '';
+  }
+  function showSetup(){
+    runToken++;
+    aiBusy = false; busy = false;
+    state = null;
+    el('tableWrap').style.display = 'none';
+    el('setup').style.display = '';
+    setSetupMsg('');
+  }
+
+  // ---- rendering ----
+  function playersLine(st){
+    if (!st) return '';
+    if (st.spectator){
+      var m1 = (st.models && st.models[0]) || 'model 1';
+      var m2 = (st.models && st.models[1]) || 'model 2';
+      return t('playersMvm', {m1: m1, m2: m2});
+    }
+    if (st.brains && st.brains[1] === 'human') return '';
+    if (st.brains && st.brains[1] === 'algo') return t('playersHumanAlgo');
+    return t('playersHumanModel', {model: (st.models && st.models[1]) || 'model'});
+  }
+  function renderHand(container, cards, opts){
+    opts = opts || {};
+    container.innerHTML = '';
+    if (opts.backs !== undefined && opts.backs !== null && !cards.length){
+      for (var i = 0; i < opts.backs; i++) container.appendChild(backImg());
+      return;
+    }
+    cards.forEach(function(c){
+      if (opts.legalFor && opts.legalFor(c)){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'card-btn playable';
+        b.appendChild(cardImg(c));
+        b.onclick = function(){ opts.onClick(c); };
+        container.appendChild(b);
+      } else {
+        var w = document.createElement('div');
+        w.className = 'card-btn' + (opts.dimStatic ? ' dim' : '');
+        if (opts.humanHand) w.setAttribute('disabled', '');
+        w.appendChild(cardImg(c));
+        container.appendChild(w);
+      }
+    });
+  }
+  function renderDurak(st){
+    el('durakArea').style.display = '';
+    el('bjArea').style.display = 'none';
+    el('gameBadge').textContent = t('gameDurak');
+
+    var oppCards = st.opponent_hand || [];
+    var oppCount = (st.hand_counts && st.hand_counts[1]) || 0;
+    var oppLabel = st.spectator ? ((st.models && st.models[1]) || t('opponent')) : t('opponent');
+    el('dOppLabel').textContent = oppLabel;
+    el('dOppCount').textContent = '(' + oppCount + ')';
+    renderHand(el('dOppHand'), oppCards, { backs: st.spectator ? null : oppCount });
+
+    el('dDeckCount').textContent = st.deck_count;
+    el('dDiscard').textContent = st.discard_count;
+    var ti = el('dTrumpImg');
+    if (st.trump_card){ ti.src = '/assets/cards/' + cardFile(st.trump_card); ti.alt = cardLabel(st.trump_card); ti.style.display = ''; }
+    el('dTrumpLabel').textContent = st.trump_card ? cardLabel(st.trump_card) : '—';
+
+    var tbl = el('dTable'); tbl.innerHTML = '';
+    if (!st.table || !st.table.length){
+      var emp = document.createElement('div'); emp.className = 'empty-table'; emp.textContent = t('tableEmpty'); tbl.appendChild(emp);
+    } else {
+      st.table.forEach(function(p){
+        var wrap = document.createElement('div'); wrap.className = 'pair';
+        wrap.appendChild(cardImg(p.attack));
+        if (p.defense) wrap.appendChild(cardImg(p.defense));
+        else { var sl = document.createElement('div'); sl.className = 'slot'; sl.textContent = '?'; wrap.appendChild(sl); }
+        tbl.appendChild(wrap);
+      });
+    }
+
+    var legal = st.legal || [];
+    var isHuman = !!st.actor_is_human;
+    var hand = st.player_hand || [];
+    var canAttack = {}, canDefend = {};
+    legal.forEach(function(a){
+      if (a.type === 'attack' && a.card) canAttack[a.card[0] + ':' + a.card[1]] = true;
+      if (a.type === 'defend' && a.card) canDefend[a.card[0] + ':' + a.card[1]] = true;
+    });
+    var handLabel = st.spectator ? ((st.models && st.models[0]) || t('yourHand')) : t('yourHand');
+    el('dHandLabel').textContent = handLabel;
+    el('dHandCount').textContent = '(' + ((st.hand_counts && st.hand_counts[0]) || 0) + ')';
+    renderHand(el('dHand'), hand, {
+      humanHand: true,
+      dimStatic: isHuman,
+      legalFor: function(c){
+        if (!isHuman) return false;
+        var k = c[0] + ':' + c[1];
+        return st.phase === 'attack' ? !!canAttack[k] : !!canDefend[k];
+      },
+      onClick: function(c){
+        if (!isHuman || busy) return;
+        act({ type: st.phase === 'attack' ? 'attack' : 'defend', card: [c[0], c[1]] });
+      }
+    });
+
+    var hasTake = legal.some(function(a){ return a.type === 'take'; });
+    var hasDone = legal.some(function(a){ return a.type === 'done'; });
+    el('btnTake').style.display = (isHuman && hasTake) ? '' : 'none';
+    el('btnDone').style.display = (isHuman && hasDone) ? '' : 'none';
+    el('btnTake').disabled = !isHuman || busy;
+    el('btnDone').disabled = !isHuman || busy;
+
+    var hint = '';
+    if (!isOver(st)){
+      if (aiBusy) hint = t('thinking') + ' · ' + actorName(st);
+      else if (!isHuman){
+        hint = st.spectator ? t('watchModels') : t('waitOpp');
+      } else if (st.phase === 'attack'){
+        hint = (st.table && st.table.length) ? t('hintAttackMore') : t('hintAttackFirst');
+      } else {
+        hint = t('hintDefend');
+      }
+    }
+    el('dHint').textContent = hint;
+  }
+  function renderBlackjack(st){
+    el('durakArea').style.display = 'none';
+    el('bjArea').style.display = '';
+    el('gameBadge').textContent = t('gameBJ');
+
+    var oppCards = st.opponent_hand || [];
+    var oppCount = (st.hand_counts && st.hand_counts[1]) || 0;
+    var oppLabel = st.spectator ? ((st.models && st.models[1]) || t('opponent')) : t('opponent');
+    el('bOppLabel').textContent = oppLabel;
+    el('bOppTotal').textContent = (st.opponent_total !== null && st.opponent_total !== undefined)
+      ? ('· ' + st.opponent_total) : ('· ' + oppCount + ' ' + t('cardsShort'));
+    renderHand(el('bOppHand'), oppCards, { backs: st.spectator ? null : oppCount });
+
+    el('bDeckCount').textContent = st.deck_count;
+    var handLabel = st.spectator ? ((st.models && st.models[0]) || t('yourHand')) : t('yourHand');
+    el('bHandLabel').textContent = handLabel;
+    el('bMyTotal').textContent = (st.player_total !== null && st.player_total !== undefined) ? ('· ' + st.player_total) : '';
+    renderHand(el('bHand'), st.player_hand || [], { humanHand: true });
+
+    var legal = st.legal || [];
+    var isHuman = !!st.actor_is_human;
+    var hasHit = isHuman && legal.some(function(a){ return a.type === 'hit'; });
+    var hasStand = isHuman && legal.some(function(a){ return a.type === 'stand'; });
+    el('btnHit').style.display = hasHit ? '' : 'none';
+    el('btnStand').style.display = hasStand ? '' : 'none';
+    el('btnHit').disabled = busy || aiBusy;
+    el('btnStand').disabled = busy || aiBusy;
+
+    var hint = '';
+    if (!isOver(st)){
+      if (aiBusy) hint = t('thinking') + ' · ' + actorName(st);
+      else if (!isHuman) hint = st.spectator ? t('watchModels') : t('waitOpp');
+      else hint = t('bjHint');
+    }
+    el('bHint').textContent = hint;
+  }
+  function render(){
+    if (!state) return;
+    el('playersLine').textContent = playersLine(state);
+    setStatus(state.message || '');
+    var res = el('resultMsg');
+    if (isOver(state)){
+      var txt = '', cls = '';
+      if (state.winner === 'draw') txt = t('draw');
+      else if (state.spectator){
+        var m = (state.models && state.models[state.winner]) || ('model ' + (state.winner + 1));
+        txt = t('wins', {name: m});
+      } else if (state.winner === 0){ txt = t('youWin'); cls = 'win'; }
+      else { txt = t('youLose'); cls = 'lose'; }
+      res.textContent = txt;
+      res.className = 'result' + (cls ? ' ' + cls : '');
+      res.style.display = '';
+    } else {
+      res.style.display = 'none'; res.textContent = '';
+    }
+    if (state.game === 'blackjack' || state.game === '21') renderBlackjack(state);
+    else renderDurak(state);
+  }
+
+  // ---- actions / auto step ----
+  function act(action){
+    if (busy || aiBusy || !state || !state.actor_is_human) return Promise.resolve();
+    busy = true;
+    render();
+    return apiPost('/api/cards/action', { action: action }).then(function(d){
+      busy = false;
+      if (!d || !d.ok){
+        if (d && d.state){ state = d.state; }
+        render();
+        if (d && d.error) setStatus(d.error);
+        return;
+      }
+      state = d.state;
+      render();
+      kickAuto();
+    }).catch(function(e){ busy = false; setStatus(t('errorPrefix') + e); });
+  }
+  function kickAuto(){
+    if (!state || isOver(state) || state.actor_is_human) return;
+    var tok = ++runToken;
+    (async function(){
+      try {
+        while (state && !isOver(state) && !state.actor_is_human && tok === runToken){
+          aiBusy = true;
+          render();
+          await sleep(400);
+          if (tok !== runToken) break;
+          var d = await apiPost('/api/cards/step', {});
+          if (tok !== runToken) break;
+          aiBusy = false;
+          if (!d || !d.ok){
+            if (d && d.state) state = d.state;
+            render();
+            if (d && d.error) setStatus(d.error);
+            break;
+          }
+          state = d.state;
+          render();
+          if (!d.acted) break;
+          await sleep(350);
+        }
+      } catch(e){
+        aiBusy = false;
+        if (tok === runToken) setStatus(t('errorPrefix') + e);
+      } finally {
+        if (tok === runToken) aiBusy = false;
+      }
+      if (tok === runToken) render();
+    })();
+  }
+
+  // ---- init ----
+  window.pickGame = pickGame;
+  window.onModeChange = onModeChange;
+  window.startGame = startGame;
+  window.restartGame = restartGame;
+  window.showSetup = showSetup;
+  window.act = act;
+
+  applyI18n();
+  onModeChange();
+  loadModels().then(function(){
+    apiGet('/api/cards/state?lang=' + encodeURIComponent(LANG)).then(function(d){
+      if (d && d.ok && d.state){
+        state = d.state;
+        lastStart = {
+          game: state.game,
+          mode: state.spectator ? 'model_vs_model' : ((state.brains && state.brains[1] === 'model') ? 'model' : 'algo'),
+          model: (state.models && state.models[1]) || undefined,
+          model1: (state.models && state.models[0]) || undefined,
+          model2: (state.models && state.models[1]) || undefined
+        };
+        showTable();
+        render();
+        kickAuto();
+      }
+    }).catch(function(){});
+  });
+  window.addEventListener('storage', function(e){ if (e.key === 'ai_lang') location.reload(); });
+})();
+</script>
+</body>
+</html>

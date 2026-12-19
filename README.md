@@ -50,7 +50,7 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 ### Chat & UI
 - Real SSE streaming: token stream, tool chips, stop button; the answer starts at the top of the chat for easy reading
 - Message actions: bot messages can be copied or deleted; a user message can also be edited **✎** (the message and the reply after it are removed and the new text is resent as a fresh turn; send with the bottom send button, a second click on ✎ or Esc cancels) or returned to the input **↩** (deletes the message and everything after it and puts its text back into the composer)
-- Top bar: **+** (new chat), ⚙ Settings, **EN | RU** language switch, 📁 Files; sidebar bottom: Domino (a small dice game), Memory, Purge, Settings (Restart server lives in Settings → General → Server)
+- Top bar: **+** (new chat), ⚙ Settings, **EN | RU** language switch, 📁 Files; sidebar bottom: Games (Domino, Durak, Blackjack 21 — vs algorithm, model, or model vs model), Memory, Purge, Settings (Restart server lives in Settings → General → Server)
 - Attachments: images for vision models, text files injected into the message, binary files referenced by path
 - Workspace file manager in Memory and the right-hand Files panel: upload, delete, attach; a single click opens any file in the built-in viewer — syntax highlighting and line numbers for text/code (~60 extensions, horizontal and vertical scroll, window height follows the file size), image lightbox, built-in PDF frame, audio/video player, binary card with Download; large text files over 300 KB are truncated
 - **Built-in mini terminal** at the bottom of the right-hand Files panel: a real shell inside the container as the `sandbox` user (working folder = workspace) with a green prompt like `sandbox@open-terminal:~/x402-site$`, `cd` / `cd ..` / `cd folder && command`, pipes, redirects and ↑/↓ history; output is streamed live (SSE) — e.g. `python3 -m http.server 8099 --bind 127.0.0.1` shows server start and request logs immediately; long commands show `… running…` with a red **■** Stop button that kills the process and its children (timeout 30 min); collapsible (▾); dangerous commands are blocked while Approvals is ON; no TTY/stdin (interactive editors/pagers and password prompts do not work, apt-get is unavailable, but `pip3 install --user`, a venv in workspace and local `npm install`/`npx` work)
@@ -292,7 +292,11 @@ auth.py         OTP + PIN login, sessions, rate limits
 chats.py        SQLite chat history with FTS search
 files.py        workspace file manager helpers
 planner.py      offline planner fallback
-domino.py       built-in domino game endpoint
+domino.py       built-in domino game engine
+cards.py        card games engine: Durak (36 cards) and Blackjack 21
+games.html      games hub (Domino / Cards)
+domino.html     Domino table (light tiles, dark theme)
+cards.html      card table: Durak and Blackjack 21
 cli.py          terminal CLI
 index.html      UI (chat, settings, cron, MCP, files)
 login.html      login screen
