@@ -1951,69 +1951,50 @@ pre.code-live {
 }
 
 
-/* === ATTACHMENTS: "+" button ? embossed dark round button (window tone, a bit lighter; 36px like mic/send) === */
+/* === ATTACHMENTS: "+" button ? recessed (pressed-in) round button, window tone a bit lighter; 36px like mic/send === */
 .attach-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; flex: 0 0 36px; padding: 0; margin: 0;
   position: relative;
   border-radius: 50%; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.18);
-  color: #eaf0f5;
+  border: 1px solid rgba(255,255,255,.09);
+  color: #dfe6ec;
   font-size: 0; line-height: 1;
   background:
-    radial-gradient(125% 125% at 32% 20%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(180deg, #333840 0%, #232730 46%, #13151a 100%);
+    radial-gradient(120% 95% at 50% 0%, rgba(0,0,0,.58) 0%, rgba(0,0,0,0) 62%),
+    linear-gradient(180deg, #17191d 0%, #1d2025 48%, #2a2e35 100%);
   box-shadow:
-    inset 0 1px 1px rgba(255,255,255,.34),
-    inset 0 -3px 5px rgba(0,0,0,.66),
-    0 5px 10px rgba(0,0,0,.6),
-    0 0 0 1px rgba(0,0,0,.5),
-    0 0 14px rgba(0,0,0,.35);
+    inset 0 2px 5px rgba(0,0,0,.88),
+    inset 0 -1px 2px rgba(255,255,255,.10),
+    0 1px 0 rgba(255,255,255,.05),
+    0 3px 6px rgba(0,0,0,.45);
   transition: transform .12s ease, box-shadow .18s ease, filter .18s ease, border-color .18s ease;
   -webkit-tap-highlight-color: transparent;
   opacity: 1;
 }
 .attach-btn:hover {
-  filter: brightness(1.16);
-  border-color: rgba(255,255,255,.30);
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 1px rgba(255,255,255,.42),
-    inset 0 -3px 5px rgba(0,0,0,.62),
-    0 7px 13px rgba(0,0,0,.6),
-    0 0 0 1px rgba(0,0,0,.5),
-    0 0 16px rgba(0,0,0,.4);
+  filter: brightness(1.2);
+  border-color: rgba(255,255,255,.16);
 }
-.attach-btn:active {
-  transform: translateY(1px) scale(.96);
-  filter: brightness(.95);
+.attach-btn:active, .attach-btn.open {
+  filter: brightness(1.05);
+  border-color: rgba(255,255,255,.12);
   box-shadow:
-    inset 0 3px 7px rgba(0,0,0,.78),
-    inset 0 -1px 2px rgba(255,255,255,.12),
-    0 1px 3px rgba(0,0,0,.55),
-    0 0 0 1px rgba(0,0,0,.5);
-}
-.attach-btn.open {
-  filter: brightness(.92);
-  transform: translateY(1px);
-  border-color: rgba(34,211,238,.5);
-  box-shadow:
-    inset 0 3px 7px rgba(0,0,0,.8),
-    inset 0 -1px 2px rgba(255,255,255,.1),
-    0 1px 3px rgba(0,0,0,.55),
-    0 0 16px rgba(34,211,238,.28);
+    inset 0 3px 7px rgba(0,0,0,.95),
+    inset 0 -1px 2px rgba(255,255,255,.08),
+    0 0 0 rgba(0,0,0,0);
 }
 .attach-btn::before, .attach-btn::after {
   content: ""; position: absolute; left: 50%; top: 50%;
-  width: 14px; height: 2.8px; border-radius: 3px;
-  background: linear-gradient(180deg, #ffffff 0%, #dbe4ea 100%);
-  box-shadow: 0 1px 1.5px rgba(0,0,0,.65), inset 0 -1px 0 rgba(0,0,0,.18);
+  width: 13px; height: 2.6px; border-radius: 3px;
+  background: linear-gradient(180deg, #ffffff 0%, #cdd7df 100%);
+  box-shadow: 0 1px 1.5px rgba(0,0,0,.7);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 .attach-btn::after { transform: translate(-50%, -50%) rotate(90deg); }
 .attach-btn:focus { outline: none; }
-.attach-btn:focus-visible { outline: 2px solid rgba(255,255,255,.55); outline-offset: 2px; }
+.attach-btn:focus-visible { outline: 2px solid rgba(255,255,255,.45); outline-offset: 2px; }
 .box-foot .model-pick { margin-left: 0; margin-right: auto; }
 
 .attach-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 4px; }
