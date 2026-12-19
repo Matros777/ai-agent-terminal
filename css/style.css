@@ -737,7 +737,7 @@ body::before {
 }
 
 /* Composer */
-.composer { position: relative; padding: 42px 22px calc(20px + env(safe-area-inset-bottom)); }
+.composer { position: relative; padding: 76px 22px calc(20px + env(safe-area-inset-bottom)); }
 
 .box {
   background: var(--bg-card);
@@ -1455,7 +1455,7 @@ pre.code-live {
   .chat { padding: 14px 12px 8px; }
   .msg { max-width: 94%; }
   .msg .bubble { font-size: 13.5px; padding: 10px 12px; }
-  .composer { padding: 40px 10px 12px; }
+  .composer { padding: 75px 10px 12px; }
   .composer .box { padding: 8px; }
   .scroll-down { top: 3px; }
   .scroll-down svg { width: 15px; height: 15px; }
