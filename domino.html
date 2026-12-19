@@ -290,6 +290,7 @@
   </div>
 </div>
 
+<script src="/assets/fireworks.js"></script>
 <script>
 /* ---------------- language (shared with main page via localStorage ai_lang) ---------------- */
 const LANG = (function(){ try { return localStorage.getItem('ai_lang') === 'ru' ? 'ru' : 'en'; } catch(e) { return 'en'; } })();
@@ -454,6 +455,7 @@ let revealed = false;
 let selectedTile = null;
 let autoToken = 0, autoRunning = false, aiThinking = false;
 let userMoved = false;
+let fireworksDone = false;
 
 /* ---------------- 2D board ---------------- */
 const U = 46;
@@ -785,6 +787,7 @@ async function newGame(){
   if (busy) return;
   stopDominoAuto();
   userMoved = false;
+  fireworksDone = false;
   busy = true;
   hideOverlay();
   selectedTile = null;
@@ -805,6 +808,10 @@ function showOverlay(){
                               S.winner === 'agent' ? t('agentWins') : t('draw');
   $('ovText').textContent = S.message + ' · ' + t('score') + ' ' + S.player_score + ' : ' + S.agent_score;
   ov.classList.add('show');
+  if (!fireworksDone && S.winner === 'player') {
+    fireworksDone = true;
+    try { if (window.launchFireworks) window.launchFireworks(); } catch(e){}
+  }
 }
 function hideOverlay(){ $('overlay').classList.remove('show'); }
 
