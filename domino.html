@@ -198,7 +198,7 @@
   .boneyard-line{font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--muted)}
   .boneyard-line b{color:var(--text); font-size:15px}
   .board-view{
-    position:relative; flex:1; min-height:clamp(280px,44vh,440px); border:1px solid var(--line); border-radius:16px;
+    position:relative; flex:1; height:clamp(300px,46vh,520px); min-height:280px; border:1px solid var(--line); border-radius:16px;
     overflow:hidden; touch-action:none; cursor:grab; user-select:none;
     background:
       radial-gradient(circle at 50% 45%, rgba(44,229,246,.05), transparent 65%),
@@ -217,13 +217,14 @@
   .board-world .tile{position:absolute; margin:0; cursor:default; box-shadow:0 5px 14px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.55)}
   .board-world .tile.vert{flex-direction:column}
   .board-world .tile.vert .div{width:auto; height:1px}
-  .board-world .tile .half i{width:8px; height:8px}
+  .board-world .tile .half{padding:3px; gap:0}
+  .board-world .tile .half i{width:5px; height:5px}
   .board-world .tile.ghost{opacity:.82; border:2px dashed var(--cyan); background:linear-gradient(160deg,#e9fdff,#b8f2fa); box-shadow:0 0 22px rgba(44,229,246,.40); pointer-events:none}
   .board-world .tile.ghost .half i{opacity:.35}
   .ghost-marker{
-    position:absolute; transform:translate(-50%,-50%); width:34px; height:34px; border-radius:50%;
+    position:absolute; transform:translate(-50%,-50%); width:28px; height:28px; border-radius:50%;
     background:var(--cyan); color:#031016; border:2px solid #fff; box-shadow:0 0 18px rgba(44,229,246,.65);
-    font-size:22px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center;
+    font-size:18px; font-weight:800; line-height:1; display:flex; align-items:center; justify-content:center;
     cursor:pointer; z-index:50; padding:0; margin:0;
   }
   .ghost-marker:hover{background:#8ff4ff}
@@ -458,7 +459,7 @@ let userMoved = false;
 let fireworksDone = false;
 
 /* ---------------- 2D board ---------------- */
-const U = 46;
+const U = 30;
 let view = { scale: 1, tx: 0, ty: 0 };
 
 function applyTransform(){
@@ -537,7 +538,7 @@ function fitBoard(){
   const bw = (maxX - minX + 1) * U, bh = (maxY - minY + 1) * U;
   const pad = 28;
   let sc = Math.min((vw - pad * 2) / bw, (vh - pad * 2) / bh);
-  sc = Math.max(0.32, Math.min(1.25, sc));
+  sc = Math.max(0.28, Math.min(0.92, sc));
   view.scale = sc;
   view.tx = (vw - bw * sc) / 2 - minX * U * sc;
   view.ty = (vh - bh * sc) / 2 - minY * U * sc;
@@ -548,7 +549,7 @@ function zoomBy(f){
   if (!bv) return;
   userMoved = true;
   const cx = bv.clientWidth / 2, cy = bv.clientHeight / 2;
-  const ns = Math.max(0.32, Math.min(2.5, view.scale * f));
+  const ns = Math.max(0.28, Math.min(2.5, view.scale * f));
   view.tx = cx - (cx - view.tx) * (ns / view.scale);
   view.ty = cy - (cy - view.ty) * (ns / view.scale);
   view.scale = ns;
@@ -584,7 +585,7 @@ function zoomBy(f){
     const mx = e.clientX - rect.left, my = e.clientY - rect.top;
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
     userMoved = true;
-    const ns = Math.max(0.32, Math.min(2.5, view.scale * factor));
+    const ns = Math.max(0.28, Math.min(2.5, view.scale * factor));
     view.tx = mx - (mx - view.tx) * (ns / view.scale);
     view.ty = my - (my - view.ty) * (ns / view.scale);
     view.scale = ns;

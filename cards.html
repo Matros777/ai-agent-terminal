@@ -265,6 +265,7 @@
 
 <footer data-i18n="foot">Cards · AI Agent Terminal</footer>
 
+<script src="/assets/fireworks.js"></script>
 <script>
 (function(){
   "use strict";
@@ -441,6 +442,7 @@
   var runToken = 0;
   var lastStart = null;
   var abortCtrl = null;
+  var fireworksShown = false;
 
   // ---- API ----
   function apiGet(path){
@@ -529,6 +531,7 @@
       if (!d || !d.ok){ setSetupMsg(t('errorPrefix') + ((d && d.error) || 'error')); return; }
       lastStart = body;
       state = d.state;
+      fireworksShown = false;
       showTable();
       render();
       kickAuto();
@@ -543,6 +546,7 @@
       busy = false;
       if (!d || !d.ok){ setStatus(t('errorPrefix') + ((d && d.error) || 'error')); return; }
       state = d.state;
+      fireworksShown = false;
       render();
       kickAuto();
     }).catch(function(e){ busy = false; setStatus(t('errorPrefix') + e); });
@@ -728,6 +732,10 @@
       res.textContent = txt;
       res.className = 'result' + (cls ? ' ' + cls : '');
       res.style.display = '';
+      if (!fireworksShown && !state.spectator && state.winner === 0) {
+        fireworksShown = true;
+        try { if (window.launchFireworks) window.launchFireworks(); } catch(e){}
+      }
     } else {
       res.style.display = 'none'; res.textContent = '';
     }
