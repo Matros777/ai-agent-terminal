@@ -2,6 +2,8 @@
 
 **Self-hosted AI agent in one Docker container — 35 built-in tools, MCP servers, headless browser, cron reports to Telegram and reusable skills. Bring your own key, keep your data.**
 
+🌐 **Website:** [aiagentterminal.space](https://aiagentterminal.space/) — guides (EN / RU), screenshots and downloads · [Русская версия](https://aiagentterminal.space/ru/)
+
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/Matros777/ai-agent-terminal)](https://github.com/Matros777/ai-agent-terminal/releases)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)

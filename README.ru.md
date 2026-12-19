@@ -2,6 +2,8 @@
 
 **Локальный ИИ-агент в одном Docker-контейнере — 35 встроенных инструментов, MCP-серверы, браузер без экрана, задачи по расписанию с отчётами в Telegram и переиспользуемые скиллы. Свой ключ — свои данные.**
 
+🌐 **Сайт:** [aiagentterminal.space/ru](https://aiagentterminal.space/ru/) — гайды (RU / EN), скриншоты и загрузка · [English](https://aiagentterminal.space/)
+
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/Matros777/ai-agent-terminal)](https://github.com/Matros777/ai-agent-terminal/releases)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
