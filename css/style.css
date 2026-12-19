@@ -406,7 +406,7 @@ body::before {
 .chat {
   flex: 1;
   overflow-y: auto;
-  padding: 26px 22px 10px;
+  padding: 26px 22px 0;
   scroll-behavior: smooth;
   position: relative;
   z-index: 2;
@@ -737,7 +737,7 @@ body::before {
 }
 
 /* Composer */
-.composer { position: relative; padding: 14px 64px calc(20px + env(safe-area-inset-bottom)) 22px; }
+.composer { position: relative; padding: 0 64px calc(20px + env(safe-area-inset-bottom)) 22px; }
 
 .box {
   background: var(--bg-card);
@@ -1452,10 +1452,10 @@ pre.code-live {
   .topbar .path { font-size: 11px; }
   .topbar .right { display: none; }
 
-  .chat { padding: 14px 12px 8px; }
+  .chat { padding: 14px 12px 0; }
   .msg { max-width: 94%; }
   .msg .bubble { font-size: 13.5px; padding: 10px 12px; }
-  .composer { padding: 8px 46px 12px 10px; }
+  .composer { padding: 0 46px 12px 10px; }
   .composer .box { padding: 8px; }
   .scroll-down svg { width: 15px; height: 15px; }
   #input { font-size: 14px; }
