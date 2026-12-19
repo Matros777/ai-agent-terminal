@@ -36,7 +36,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261218z57">
+<link rel="stylesheet" href="css/style.css?v=20261219a">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1723,7 +1723,7 @@ async function submit(){
  msgCount++;typing(true);setBusy(true);
  currentController = new AbortController();
  const ctrl = currentController;
- let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false;
+ let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false, rafId=0;
  answerFollow = true;
 
  function alignAnswerTop(){
@@ -1746,8 +1746,8 @@ async function submit(){
    rafText = text || '';
    if(rafOn) return;
    rafOn = true;
-   requestAnimationFrame(function(){
-     rafOn = false;
+   rafId = requestAnimationFrame(function(){
+     rafId = 0; rafOn = false;
      if(!answerEl || paintDone) return;
      answerEl.innerHTML = renderMarkdown(rafText) + '<span class="stream-caret"></span>';
      if(answerFollow) alignAnswerTop();
@@ -1759,6 +1759,29 @@ async function submit(){
    answerEl.innerHTML = renderMarkdown(text || '');
    try { answerEl.querySelectorAll('pre code').forEach(function(block){ hljs.highlightElement(block); }); } catch(e){}
    try { addCopyButtons(answerEl); } catch(e){}
+ }
+ // Follow-up во время ответа: текущий пузырь остаётся на месте (сверху), а под новым
+ // сообщением снова появляется «Работает…» и начинается новый пузырь ответа — как перед первым сообщением.
+ function freezeForSteer(){
+   try { if (rafId) cancelAnimationFrame(rafId); } catch(e){}
+   rafId = 0; rafOn = false;
+   if (botMsg){
+     const hasText = !!(rafText && rafText.trim()) || !!(answerEl && answerEl.innerText && answerEl.innerText.trim());
+     const hasFlow = !!(flowEl && flowEl.children.length);
+     if (hasText || hasFlow || gotFinal){
+       finalRender(rafText || (answerEl ? answerEl.innerText : ''));
+       try { const c = botMsg.querySelector('.stream-caret'); if (c) c.remove(); } catch(e){}
+       msgCount++;
+     } else {
+       try { botMsg.remove(); } catch(e){}
+     }
+   }
+   botMsg = null; flowEl = null; answerEl = null;
+   rafText = ''; finalText = ''; gotFinal = false; paintDone = false; rafOn = false;
+   activeBotMsg = null;
+   typing(false); typing(true);
+   try { chat.scrollTop = chat.scrollHeight; } catch(e){}
+   stats();
  }
 
  try{
@@ -1806,6 +1829,8 @@ async function submit(){
         ensureBot();
         finalText = '⚠ SYSTEM ERROR: ' + (ev.message || '');
         gotFinal = true;
+      } else if(ev.type === 'steer'){
+        freezeForSteer();
       } else if(ev.type === 'done'){
         if(ev.chat_id) currentChatId = ev.chat_id;
         if(ev.assistant_mid && botMsg) botMsg.dataset.mid = ev.assistant_mid;
@@ -1848,7 +1873,9 @@ async function submitFollowUp(){
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
  um.dataset.raw=text;
  if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
- try{ if(activeBotMsg && activeBotMsg.parentNode===chat){ chat.appendChild(activeBotMsg); } }catch(e){}
+ // follow-up остаётся внизу ленты (не переставляем стримящийся ответ выше него);
+ // индикатор «Работает…», если он ещё показан, уходит под новое сообщение
+ try{ const ty=document.getElementById('typing'); if(ty && ty.parentNode===chat && ty!==chat.lastElementChild) chat.appendChild(ty); }catch(e){}
  msgCount++; stats();
  try{ chat.scrollTop=chat.scrollHeight; }catch(e){}
  try{
