@@ -304,7 +304,8 @@ const I18N = {
     boneyard: "boneyard:",
     boardEmpty: "BOARD EMPTY — FIRST MOVE",
     dealing: "Dealing…",
-    thinking: "Opponent is thinking…",
+    algoMoving: "Algorithm is moving…",
+    modelThinking: "Model is thinking…",
     opponent: "Opponent",
     newGame: "NEW GAME",
     drawTile: "DRAW TILE",
@@ -347,7 +348,8 @@ const I18N = {
     boneyard: "базар:",
     boardEmpty: "ПОЛЕ ПУСТО — ПЕРВЫЙ ХОД",
     dealing: "Раздача…",
-    thinking: "Соперник думает…",
+    algoMoving: "Алгоритм ходит…",
+    modelThinking: "Модель думает…",
     opponent: "Соперник",
     newGame: "НОВАЯ ИГРА",
     drawTile: "ВЗЯТЬ ИЗ БАЗАРА",
@@ -606,6 +608,11 @@ function setStatus(html){ $('statusMsg').innerHTML = html; }
 function escapeHtml(s){
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
+function aiBusyText(){
+  if (!S) return '';
+  if (!S.brain || S.brain === 'algo' || !S.model) return t('algoMoving');
+  return t('modelThinking') + ' ' + S.model;
+}
 function render(){
   if (!S) return;
   if (selectedTile) {
@@ -667,7 +674,7 @@ function render(){
     setStatus('…');
   } else if (S.turn === 'player') {
     if (aiThinking) {
-      setStatus('<span class="turn-ai">' + t('thinking') + '</span>');
+      setStatus('<span class="turn-ai">' + aiBusyText() + '</span>');
     } else if (selectedTile) {
       setStatus('<span class="turn-me">' + t('yourTurn') + '</span> · ' + escapeHtml(t('slotHint')));
     } else {
@@ -676,7 +683,7 @@ function render(){
         ' · ' + t('playable') + ': ' + canCount);
     }
   } else {
-    setStatus('<span class="turn-ai">' + (aiThinking ? t('thinking') : t('agentThinking')) + '</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
+    setStatus('<span class="turn-ai">' + (aiThinking ? aiBusyText() : t('agentThinking')) + '</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
   }
   applyTransform();
 }

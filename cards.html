@@ -305,7 +305,8 @@
       done: "Done (beaten)",
       hit: "Take card",
       stand: "Stand",
-      thinking: "Thinking…",
+      algoMoving: "Algorithm is moving…",
+      modelThinking: "Model is thinking…",
       waitOpp: "Opponent turn…",
       watchModels: "Watching models play…",
       hintAttackFirst: "Play a card to attack.",
@@ -358,7 +359,8 @@
       done: "Бито",
       hit: "Взять карту",
       stand: "Хватит",
-      thinking: "Думает…",
+      algoMoving: "Алгоритм ходит…",
+      modelThinking: "Модель думает…",
       waitOpp: "Ход соперника…",
       watchModels: "Смотрим игру моделей…",
       hintAttackFirst: "Выбери карту для атаки.",
@@ -421,6 +423,14 @@
     if (st.brains && st.brains[a] === 'human') return LANG === 'ru' ? 'Вы' : 'You';
     if (st.brains && st.brains[a] === 'algo') return LANG === 'ru' ? 'Алгоритм' : 'Algorithm';
     return (st.models && st.models[a]) || 'model';
+  }
+  function busyText(st){
+    if (!st) return '';
+    var a = st.actor;
+    var b = (st.brains && a !== null && a !== undefined) ? st.brains[a] : 'algo';
+    if (b === 'algo') return t('algoMoving');
+    var name = (st.models && a !== null && a !== undefined && st.models[a]) || '';
+    return t('modelThinking') + (name ? ' ' + name : '');
   }
 
   var state = null;
@@ -651,7 +661,7 @@
 
     var hint = '';
     if (!isOver(st)){
-      if (aiBusy) hint = t('thinking') + ' · ' + actorName(st);
+      if (aiBusy) hint = busyText(st);
       else if (!isHuman){
         hint = st.spectator ? t('watchModels') : t('waitOpp');
       } else if (st.phase === 'attack'){
@@ -692,7 +702,7 @@
 
     var hint = '';
     if (!isOver(st)){
-      if (aiBusy) hint = t('thinking') + ' · ' + actorName(st);
+      if (aiBusy) hint = busyText(st);
       else if (!isHuman) hint = st.spectator ? t('watchModels') : t('waitOpp');
       else hint = t('bjHint');
     }
@@ -702,7 +712,7 @@
     if (!state) return;
     el('playersLine').textContent = playersLine(state);
     if (aiBusy && !isOver(state)) {
-      setStatus((state.message ? state.message + ' · ' : '') + t('thinking') + (actorName(state) ? ' ' + actorName(state) : ''));
+      setStatus((state.message ? state.message + ' · ' : '') + busyText(state));
     } else {
       setStatus(state.message || '');
     }
