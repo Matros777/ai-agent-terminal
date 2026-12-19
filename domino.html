@@ -319,7 +319,6 @@ const I18N = {
     playAgain: "PLAY AGAIN",
     algorithm: "Algorithm",
     yourTurn: "YOUR TURN",
-    agentThinking: "AGENT THINKING…",
     playable: "playable",
     fit: "Fit field",
     dragHint: "Drag the field to pan · wheel or +/− to zoom",
@@ -363,7 +362,6 @@ const I18N = {
     playAgain: "ИГРАТЬ ЕЩЁ",
     algorithm: "Алгоритм",
     yourTurn: "ВАШ ХОД",
-    agentThinking: "АГЕНТ ДУМАЕТ…",
     playable: "доступно",
     fit: "Показать всё поле",
     dragHint: "Тяни поле, чтобы двигать · колесо или +/− для масштаба",
@@ -686,7 +684,7 @@ function render(){
         ' · ' + t('playable') + ': ' + canCount);
     }
   } else {
-    setStatus('<span class="turn-ai">' + (aiThinking ? aiBusyText() : t('agentThinking')) + '</span> (' + escapeHtml(who) + ') · ' + escapeHtml(S.message));
+    setStatus('<span class="turn-ai">' + aiBusyText() + '</span> · ' + escapeHtml(S.message));
   }
   applyTransform();
 }
