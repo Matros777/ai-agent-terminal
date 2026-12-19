@@ -94,6 +94,7 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 - The agent can manage tasks itself via the `cronjob_manage` tool — just ask in chat: «every day at 9:00 send me a short BTC report to Telegram» (jobs are stored in `data/cron.json`, chmod 600)
 
 ### Telegram bot
+- Full guide: [aiagentterminal.space/telegram](https://aiagentterminal.space/telegram/) — @BotFather setup in 2 minutes, text, photos and voice tasks, live pages and cron reports
 - Settings → General → Telegram bot (the same token and chat ID are also in Settings → Tasks): paste the token from @BotFather and your owner chat ID from @userinfobot, press Save — the bot starts automatically (no restart), sets its own name, description, commands and avatar, and only that chat ID is allowed to use it
 - Write any task to the bot: it runs the same agent with all tools; tools are shown as a compact **🛠 Tools** summary (no raw args/results), the answer comes with Markdown formatting, and images (image generation, Playwright screenshots, local files) are sent as photos
 - It understands photos (attached for vision models) and voice messages (speech recognition via pydub + SpeechRecognition, up to 3 minutes); bot status messages are in English, the agent answers in the language of your message
