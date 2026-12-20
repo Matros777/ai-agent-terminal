@@ -340,7 +340,7 @@ const I18N = {
     "voice.mic": "Voice input",
     "voice.listening": "Listening…",
     "voice.stop": "Stop",
-    "voice.denied": "Microphone access denied — allow it for this site in Chrome settings",
+    "voice.denied": "Microphone access denied",
     "voice.noMic": "Microphone not found",
     "voice.nosupport": "Voice input is not supported in this browser",
     "voice.https": "Voice input requires HTTPS",
@@ -716,7 +716,7 @@ const I18N = {
     "voice.mic": "Голосовой ввод",
     "voice.listening": "Говорите…",
     "voice.stop": "Остановить",
-    "voice.denied": "Нет доступа к микрофону — разрешите его для сайта в настройках Chrome",
+    "voice.denied": "Нет доступа к микрофону",
     "voice.noMic": "Микрофон не найден",
     "voice.nosupport": "Голосовой ввод не поддерживается в этом браузере",
     "voice.https": "Голосовой ввод работает только по HTTPS",
@@ -4036,7 +4036,12 @@ function stopVoice(){
   setMicState(false);
   showVoicePanel(false);
 }
-function _startVoiceRec(SR){
+function startVoice(force){
+  if(voiceOn && force !== true){ stopVoice(); return; }
+  if(!voiceLang) voiceLang = defaultVoiceLang();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ setAttachStatus(t('voice.nosupport'), true); return; }
+  if(window.isSecureContext === false){ setAttachStatus(t('voice.https'), true); return; }
   let rec = null;
   try{ rec = new SR(); }catch(e){ setAttachStatus(t('voice.nosupport'), true); return; }
   voiceRecog = rec;
@@ -4078,30 +4083,6 @@ function _startVoiceRec(SR){
   rec.onend = function(){ stopVoice(); };
   try{ rec.start(); }
   catch(e){ setAttachStatus(t('voice.error') + e, true); stopVoice(); }
-}
-function startVoice(force){
-  if(voiceOn && force !== true){ stopVoice(); return; }
-  if(!voiceLang) voiceLang = defaultVoiceLang();
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ setAttachStatus(t('voice.nosupport'), true); return; }
-  if(window.isSecureContext === false){ setAttachStatus(t('voice.https'), true); return; }
-  /* Chrome Android never shows a microphone prompt for SpeechRecognition — it fails instantly with
-     error 'not-allowed' ("Microphone access denied"). Asking through getUserMedia first opens the
-     normal Chrome/OS permission dialog; once allowed, SpeechRecognition starts with the permission. */
-  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-    navigator.mediaDevices.getUserMedia({audio: true}).then(function(stream){
-      try{ stream.getTracks().forEach(function(tr){ tr.stop(); }); }catch(e){}
-      if(voiceOn) return;
-      _startVoiceRec(SR);
-    }).catch(function(err){
-      const nm = (err && err.name) || String(err || 'error');
-      if(nm === 'NotAllowedError' || nm === 'PermissionDeniedError' || nm === 'SecurityError') setAttachStatus(t('voice.denied'), true);
-      else if(nm === 'NotFoundError' || nm === 'DevicesNotFoundError') setAttachStatus(t('voice.noMic'), true);
-      else setAttachStatus(t('voice.error') + nm, true);
-    });
-    return;
-  }
-  _startVoiceRec(SR);
 }
 
 /* === QUICK DIALOG CONTEXT SWITCHER (ctx button) === */
