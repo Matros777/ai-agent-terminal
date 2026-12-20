@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#05070c">
+<meta name="theme-color" content="#050505">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -15,17 +15,19 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=5">
 <link rel="manifest" href="/manifest.webmanifest?v=11">
 <title>AI Agent Terminal — sign in</title>
-<style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"><style>
   :root{
-    --bg:#05070c; --card:#0b111c; --border:#1b2637;
-    --cyan:#22d3ee; --pink:#ec4899; --violet:#8b5cf6; --amber:#ffb347;
-    --text:#e8fbff; --dim:#7d8da4; --err:#ff5d73; --ok:#38e8a6;
+    --bg:#050505; --card:#0a0a0a; --border:rgba(255,255,255,.08);
+    --cyan:#cdbba4; --pink:#b2a693; --violet:#8d8579; --amber:#c9b08c;
+    --text:#e6e6e6; --dim:#7c828a; --err:#c48f96; --ok:#8fae9c;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
   body{
     margin:0; background:var(--bg); color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
     display:flex; align-items:center; justify-content:center;
     padding:24px 16px calc(24px + env(safe-area-inset-bottom));
     overflow-x:hidden;
@@ -35,15 +37,15 @@
   body::before{
     content:""; position:fixed; inset:-20%; z-index:0; pointer-events:none;
     background:
-      radial-gradient(60% 45% at 18% 12%, rgba(34,211,238,.16), transparent 70%),
-      radial-gradient(55% 45% at 84% 78%, rgba(236,72,153,.14), transparent 72%),
-      radial-gradient(50% 40% at 70% 8%, rgba(139,92,246,.14), transparent 70%);
+      radial-gradient(60% 45% at 18% 12%, rgba(205,187,164,.16), transparent 70%),
+      radial-gradient(55% 45% at 84% 78%, rgba(178,166,147,.14), transparent 72%),
+      radial-gradient(50% 40% at 70% 8%, rgba(141,133,121,.14), transparent 70%);
     filter:blur(8px);
   }
   body::after{
     content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.16;
-    background-image:linear-gradient(rgba(34,211,238,.16) 1px, transparent 1px),
-                     linear-gradient(90deg, rgba(34,211,238,.16) 1px, transparent 1px);
+    background-image:linear-gradient(rgba(205,187,164,.16) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(205,187,164,.16) 1px, transparent 1px);
     background-size:44px 44px;
     mask-image:radial-gradient(ellipse at 50% 40%, #000 20%, transparent 75%);
     -webkit-mask-image:radial-gradient(ellipse at 50% 40%, #000 20%, transparent 75%);
@@ -51,11 +53,11 @@
 
   .card{
     position:relative; z-index:1; width:100%; max-width:400px;
-    background:linear-gradient(180deg, rgba(15,22,36,.94), rgba(8,12,20,.97));
+    background:linear-gradient(180deg, rgba(16,16,16,.96), rgba(8,8,8,.97));
     border:1px solid var(--border); border-radius:18px;
     padding:26px 22px 22px;
-    box-shadow:0 24px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(34,211,238,.05) inset,
-               0 0 60px rgba(34,211,238,.07);
+    box-shadow:0 24px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(205,187,164,.05) inset,
+               0 0 60px rgba(205,187,164,.07);
   }
   .card::before, .card::after{
     content:""; position:absolute; width:14px; height:14px; border:2px solid var(--cyan); opacity:.65;
@@ -65,10 +67,10 @@
 
   .brand{
     display:flex; align-items:center; gap:10px; margin-bottom:18px;
-    font-family:Consolas,"Courier New",monospace; font-size:11px; letter-spacing:2.5px;
+    font-family:'JetBrains Mono',Consolas,'Courier New',monospace; font-size:11px; letter-spacing:2.5px;
     color:var(--cyan); text-transform:uppercase;
   }
-  .brand-logo{width:22px;height:22px;border-radius:5px;border:1px solid rgba(34,211,238,.35);box-shadow:0 0 8px rgba(34,211,238,.25);flex:0 0 22px}
+  .brand-logo{width:22px;height:22px;border-radius:5px;border:1px solid rgba(205,187,164,.35);box-shadow:0 0 8px rgba(205,187,164,.25);flex:0 0 22px}
   .dot{
     width:8px; height:8px; border-radius:50%; background:var(--ok);
     box-shadow:0 0 10px var(--ok); flex:0 0 8px;
@@ -85,23 +87,23 @@
 
   input{
     width:100%; padding:13px 14px;
-    background:#05070c; border:1px solid var(--border); border-radius:11px;
+    background:#050505; border:1px solid var(--border); border-radius:11px;
     color:var(--text); font-size:16px; outline:none;
     transition:border-color .15s, box-shadow .15s;
   }
-  input:focus{ border-color:rgba(34,211,238,.75); box-shadow:0 0 0 3px rgba(34,211,238,.12) }
-  input::placeholder{ color:#3f4c60 }
-  input.code{ font-family:Consolas,monospace; font-size:24px; letter-spacing:12px; text-align:center; padding:12px 8px }
-  input.pin{ font-family:Consolas,monospace; font-size:22px; letter-spacing:10px; text-align:center }
+  input:focus{ border-color:rgba(205,187,164,.75); box-shadow:0 0 0 3px rgba(205,187,164,.12) }
+  input::placeholder{ color:#7c828a }
+  input.code{ font-family:'JetBrains Mono',Consolas,monospace; font-size:24px; letter-spacing:12px; text-align:center; padding:12px 8px }
+  input.pin{ font-family:'JetBrains Mono',Consolas,monospace; font-size:22px; letter-spacing:10px; text-align:center }
 
   button{
     width:100%; margin-top:14px; padding:13px 16px;
-    background:linear-gradient(135deg, rgba(34,211,238,.16), rgba(139,92,246,.16));
-    border:1px solid rgba(34,211,238,.5); border-radius:11px;
-    color:#eafdff; font-size:14px; font-weight:600; letter-spacing:.6px;
+    background:linear-gradient(135deg, rgba(205,187,164,.16), rgba(141,133,121,.16));
+    border:1px solid rgba(205,187,164,.5); border-radius:11px;
+    color:#f2e9db; font-size:14px; font-weight:600; letter-spacing:.6px;
     cursor:pointer; transition:transform .12s, box-shadow .18s, background .18s;
   }
-  button:hover{ background:linear-gradient(135deg, rgba(34,211,238,.26), rgba(139,92,246,.26)); box-shadow:0 0 22px rgba(34,211,238,.25) }
+  button:hover{ background:linear-gradient(135deg, rgba(205,187,164,.26), rgba(141,133,121,.26)); box-shadow:0 0 22px rgba(205,187,164,.25) }
   button:active{ transform:scale(.985) }
   button:disabled{ opacity:.5; cursor:default; box-shadow:none }
 
@@ -115,12 +117,12 @@
   .msg{ margin-top:13px; font-size:12.5px; line-height:1.5; min-height:18px }
   .msg.err{ color:var(--err) }
   .msg.ok{ color:var(--ok) }
-  .hint{ margin-top:12px; font-size:11.5px; color:#5b6a80; line-height:1.6 }
+  .hint{ margin-top:12px; font-size:11.5px; color:#7c828a; line-height:1.6 }
   .step{ display:none }
   .step.on{ display:block }
   .foot{
     position:relative; z-index:1; margin-top:16px; text-align:center;
-    font-family:Consolas,monospace; font-size:10px; letter-spacing:1.6px; color:#33404f;
+    font-family:'JetBrains Mono',Consolas,monospace; font-size:10px; letter-spacing:1.6px; color:#6a6f76;
   }
   .wrap{ position:relative; z-index:1; width:100%; max-width:400px }
   .back{ margin-top:10px; font-size:12px; color:var(--dim); background:none; border:0; cursor:pointer; padding:4px }
@@ -129,7 +131,27 @@
     .card{ padding:22px 16px 18px; border-radius:15px }
     h1{ font-size:17px }
   }
-</style>
+
+  /* === unified premium design (2026-12-20): warm matte palette, Inter + JetBrains Mono, a11y === */
+  .card{ border-radius:16px; box-shadow:0 24px 70px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.04); }
+  .card::before,.card::after{ border-color:rgba(205,187,164,.45); opacity:.8; }
+  .brand{ letter-spacing:.14em; }
+  .brand-logo{ border-radius:8px; border:1px solid rgba(255,255,255,.08); box-shadow:none; }
+  .dot{ box-shadow:none; }
+  h1{ font-weight:700; letter-spacing:-.01em; font-size:20px; text-wrap:balance; }
+  .sub{ color:var(--dim); }
+  label{ color:var(--dim); letter-spacing:.14em; }
+  input{ border-radius:12px; background:#050505; border-color:rgba(255,255,255,.08); }
+  input:focus{ border-color:rgba(205,187,164,.55); box-shadow:0 0 0 3px rgba(205,187,164,.12); }
+  input.code, input.pin{ border-radius:12px; }
+  button{ background:linear-gradient(180deg,#d9c8af,#c4b197); border:1px solid transparent; border-radius:12px; color:#14110d; font-weight:700; letter-spacing:.02em; box-shadow:none; }
+  button:hover{ background:linear-gradient(180deg,#e6d6be,#cfbda4); box-shadow:none; }
+  button:focus-visible, a:focus-visible{ outline:2px solid rgba(205,187,164,.55); outline-offset:2px; }
+  .link{ color:var(--dim); }
+  .link:hover{ color:var(--cyan); }
+  .hint{ color:var(--dim); }
+  .foot{ color:#5b5f66; letter-spacing:.12em; }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{ animation-duration:.001ms !important; transition-duration:.001ms !important; animation-iteration-count:1 !important; } }</style>
 </head>
 <body>
 <div class="wrap">
