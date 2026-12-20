@@ -3706,3 +3706,34 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
   #lightbox .lb-bar { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
   #lightbox .lb-act { padding: 10px 16px; font-size: 12.5px; min-height: 38px; }
 }
+
+/* =========================================================================
+   D-D9: CHAT IMAGES ARE COMPACT THUMBNAILS (2026-12-20, OpenCode-style)
+   images sent to / shown in chat stay small; click opens the lightbox
+   ========================================================================= */
+.msg .bubble .gen-image {
+  display: block;
+  width: auto; height: auto;
+  max-width: min(100%, 320px);
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line-1);
+  box-shadow: none;
+  margin: 8px 0;
+  background: #0b0b0b;
+  cursor: zoom-in;
+  transition: border-color var(--dur-1) var(--ease), filter var(--dur-1) var(--ease);
+}
+.msg .bubble .gen-image:hover {
+  border-color: rgba(205, 187, 164, .5);
+  box-shadow: none;
+  transform: none;
+  filter: brightness(1.04);
+}
+/* user attachments (pasted/uploaded images) keep the same compact size */
+.msg.user .bubble .gen-image { max-width: min(100%, 280px); max-height: 210px; }
+@media (max-width: 860px) {
+  .msg .bubble .gen-image { max-width: min(72vw, 240px); max-height: 180px; margin: 6px 0; border-radius: var(--r-s); }
+  .msg.user .bubble .gen-image { max-width: min(68vw, 220px); max-height: 170px; }
+}
