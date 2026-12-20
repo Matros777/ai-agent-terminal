@@ -3399,3 +3399,21 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
   .msg .bubble h2 { font-size: 16px; }
   .md-table th, .md-table td { padding: 7px 10px; }
 }
+/* =========================================================================
+   D-D4: composer chips, buttons and dropdown menus (2026-12-20)
+   ========================================================================= */
+.attach-btn { background: var(--surface-2); border: 1px solid var(--line-1); box-shadow: var(--inset-hi); color: var(--fg-2); }
+.attach-btn:hover { border-color: var(--line-2); color: var(--fg-1); }
+.mic-btn, .send { border-color: var(--line-2); }
+.mic-btn:hover, .send:hover { border-color: rgba(205, 187, 164, .45); }
+.scroll-down { background: var(--surface-2); border: 1px solid var(--line-1); box-shadow: var(--sh-1), var(--inset-hi); color: var(--fg-2); }
+.scroll-down:hover { border-color: var(--line-2); color: var(--accent); }
+.ctx-pick .cp-k { color: var(--fg-3); }
+.mm-item { transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+.mm-ctx, .mm-item .mm-ctx { color: var(--fg-3); }
+.am-head button { background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--r-s); color: var(--fg-2); }
+.am-head button:hover { border-color: var(--line-2); color: var(--accent); }
+.am-item { border-radius: var(--r-s); }
+.am-item:hover { background: var(--surface-3); }
+.ctx-opt { border-radius: var(--r-s); }
+.ctx-opt:hover, .ctx-opt.active { background: var(--surface-3); color: var(--fg-1); }
