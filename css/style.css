@@ -1228,7 +1228,7 @@ pre.code-live {
   opacity: 0; transition: .15s;
 }
 .chat-item:hover .ci-del { opacity: 1; }
-.ci-del:hover { color: #ff8aa6; border-color: rgba(236, 72, 153, 0.5); background: rgba(236, 72, 153, 0.12); }
+.ci-del:hover { color: #ff8aa6; border-color: rgba(196, 107, 113, 0.5); background: rgba(196, 107, 113, 0.12); }
 .chat-empty { font-size: 11px; color: #7c828a; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; padding: 4px 2px; }
 .chat-results { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
 .chat-res {
@@ -1246,11 +1246,11 @@ pre.code-live {
 .msg-actions button {
   width: 20px; height: 20px; border-radius: 5px; cursor: pointer;
   background: rgba(205, 187, 164, 0.08); border: 1px solid rgba(205, 187, 164, 0.25);
-  color: #9fd8e8; font-size: 10px; line-height: 1; padding: 0;
+  color: #efe8dc; font-size: 10px; line-height: 1; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .msg-actions button:hover { background: rgba(205, 187, 164, 0.2); color: #ededed; }
-.msg-actions button.del-btn:hover { background: rgba(236, 72, 153, 0.18); border-color: rgba(236, 72, 153, 0.5); color: #ffc2d4; }
+.msg-actions button.del-btn:hover { background: rgba(196, 107, 113, 0.18); border-color: rgba(196, 107, 113, 0.5); color: #e3c2c6; }
 
 /* === BOTTOM COPY BUTTON + TOKEN USAGE === */
 .msg-foot { display: flex; align-items: center; gap: 7px; margin: 5px 4px 0; min-height: 18px; }
@@ -1340,7 +1340,7 @@ pre.code-live {
   font-size: 7.5px;
   font-weight: 500;
   letter-spacing: .2px;
-  color: #8fb0c6;
+  color: #a8aeb5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1357,9 +1357,9 @@ pre.code-live {
   font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 1.5px;
   color: #868b93; text-transform: uppercase; cursor: pointer; transition: .15s;
 }
-.sec.acc:hover { color: #9fd8e8; background: rgba(205, 187, 164, 0.06); border-color: rgba(205, 187, 164, 0.2); }
+.sec.acc:hover { color: #efe8dc; background: rgba(205, 187, 164, 0.06); border-color: rgba(205, 187, 164, 0.2); }
 .sec.acc .chev { font-size: 10px; transition: transform .18s ease; opacity: .7; }
-.sec.acc.open { color: #bfe6f2; }
+.sec.acc.open { color: #e6e6e6; }
 .sec.acc.open .chev { transform: rotate(180deg); }
 
 .sidebar > .tools { display: none; }
@@ -1537,7 +1537,7 @@ pre.code-live {
   transition: background 0.15s, box-shadow 0.15s;
 }
 .mem-act:hover { background: rgba(205, 187, 164, 0.22); box-shadow: 0 0 14px rgba(205, 187, 164, 0.35); }
-.mem-act.del { border-color: rgba(255, 93, 115, 0.5); color: #ffd7de; }
+.mem-act.del { border-color: rgba(255, 93, 115, 0.5); color: #e3c2c6; }
 .mem-act.del:hover { background: rgba(255, 93, 115, 0.22); box-shadow: 0 0 14px rgba(255, 93, 115, 0.35); }
 
 .lb-bar {
@@ -1552,7 +1552,7 @@ pre.code-live {
   backdrop-filter: blur(4px);
 }
 .lb-act:hover { background: rgba(205, 187, 164, 0.2); }
-.lb-act.danger { border-color: rgba(255, 93, 115, 0.5); color: #ffd7de; }
+.lb-act.danger { border-color: rgba(255, 93, 115, 0.5); color: #e3c2c6; }
 .lb-act.danger:hover { background: rgba(255, 93, 115, 0.22); }
 
 @media (max-width: 860px) {
@@ -1664,7 +1664,7 @@ pre.code-live {
     color: rgba(205, 187, 164, 0.38);
     white-space: nowrap;
   }
-  .decor-r .decor-text { color: rgba(236, 72, 153, 0.38); }
+  .decor-r .decor-text { color: rgba(196, 107, 113, 0.38); }
 }
 
 /* === SIDE DECOR: neural graph + embedding numbers === */
@@ -1692,7 +1692,7 @@ pre.code-live {
     color: rgba(205, 187, 164, 0.22);
     white-space: nowrap;
   }
-  .decor-r .decor-nums { color: rgba(236, 72, 153, 0.22); }
+  .decor-r .decor-nums { color: rgba(196, 107, 113, 0.22); }
 }
 
 /* === SIDE DECOR: ports / interfaces labels === */
@@ -1706,7 +1706,7 @@ pre.code-live {
     color: rgba(205, 187, 164, 0.20);
     white-space: nowrap;
   }
-  .decor-r .decor-ports { color: rgba(236, 72, 153, 0.20); }
+  .decor-r .decor-ports { color: rgba(196, 107, 113, 0.20); }
 }
 
 /* === SETTINGS: gear + modal === */
@@ -1741,11 +1741,11 @@ pre.code-live {
 }
 .set-btn:hover { background: rgba(205, 187, 164, 0.18); }
 .set-btn.primary { color: #05070c; background: linear-gradient(135deg, #cdbba4, #9d8e7b); border-color: transparent; font-weight: 600; }
-.set-btn.danger { border-color: rgba(255, 93, 115, 0.45); color: #ffd7de; }
+.set-btn.danger { border-color: rgba(255, 93, 115, 0.45); color: #e3c2c6; }
 .set-btn.danger:hover { background: rgba(255, 93, 115, 0.18); }
 .set-status { font-size: 12px; color: #868b93; min-height: 16px; }
 .set-status.ok { color: #38e8a6; }
-.set-status.err { color: #ff5d73; }
+.set-status.err { color: #c46b71; }
 .set-list { display: flex; flex-direction: column; gap: 8px; }
 .set-item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -1921,7 +1921,7 @@ pre.code-live {
   max-width: 62%; height: 30px; padding: 0 6px; margin-left: -2px;
   border: 0; border-radius: 7px; cursor: pointer;
   background: transparent; box-shadow: none;
-  color: #9fb0c4; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px;
+  color: #8e949c; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px;
   transition: background .15s, color .15s;
 }
 .model-pick:hover { background: rgba(255, 255, 255, 0.06); color: #cdbba4; border-color: transparent; box-shadow: none; }
@@ -2072,7 +2072,7 @@ pre.code-live {
 .am-head button:hover, .fm-toolbar button:hover { background: rgba(205, 187, 164, 0.16); border-color: rgba(205, 187, 164, 0.5); }
 .am-path { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; color: #9d8e7b; padding: 0 2px; }
 .am-crumb { color: #bdb2a0; cursor: pointer; }
-.am-crumb:hover { color: #d8fbff; text-decoration: underline; }
+.am-crumb:hover { color: #efe8dc; text-decoration: underline; }
 .am-sep { opacity: .5; }
 .am-list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 40px; max-height: 40vh; scrollbar-width: thin; scrollbar-color: rgba(205,187,164,.35) transparent; }
 .am-item {
@@ -2192,7 +2192,7 @@ pre.code-live {
   margin: 0 auto 26px;
   border-radius: 20px;
   border: 1px solid rgba(205, 187, 164, 0.28);
-  box-shadow: 0 0 44px rgba(205, 187, 164, 0.22), 0 0 90px rgba(236, 72, 153, 0.12);
+  box-shadow: 0 0 44px rgba(205, 187, 164, 0.22), 0 0 90px rgba(196, 107, 113, 0.12);
   animation: loaderLogoIn .7s ease both;
 }
 @keyframes loaderLogoIn {
@@ -2965,7 +2965,7 @@ body.files-open .files-panel { margin-right: 0; }
   display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto;
   height: 30px; padding: 0 6px; margin-left: -2px; margin-right: auto;
   border: 0; border-radius: 7px; cursor: pointer;
-  background: transparent; color: #9fb0c4;
+  background: transparent; color: #8e949c;
   font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; line-height: 1;
   transition: background .15s, color .15s;
 }
@@ -2989,7 +2989,7 @@ body.files-open .files-panel { margin-right: 0; }
 .ctx-menu[hidden] { display: none; }
 .ctx-opt {
   display: block; width: 100%; padding: 5px 0; border: 0; border-radius: 6px;
-  background: transparent; color: #9fb0c4; cursor: pointer; text-align: center;
+  background: transparent; color: #8e949c; cursor: pointer; text-align: center;
   font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.25;
   transition: background .12s, color .12s;
 }
@@ -3559,3 +3559,15 @@ button, a, [role="button"] {
 .decor-r .decor-nums { color: rgba(205, 187, 164, .22); }
 .decor-r .decor-ports { color: rgba(205, 187, 164, .20); }
 .decor-r .decor-net { filter: none; }
+/* =========================================================================
+   D-F3: Tool Arsenal + small blue/pink leftovers (2026-12-20)
+   ========================================================================= */
+.tools .tool { background: var(--surface-2); }
+.tools .tool:hover { background: var(--surface-3); border-color: rgba(205, 187, 164, .35); }
+.tools .tool b { color: var(--fg-2); }
+.tools .tool:hover b { color: var(--accent); }
+.sec.acc:hover, .sec.acc.open { color: var(--fg-1); }
+.msg-actions button { color: var(--fg-2); }
+.msg-actions button.del-btn:hover { background: rgba(196, 107, 113, .16); border-color: rgba(196, 107, 113, .5); color: #e3c2c6; }
+.am-crumb:hover { color: var(--accent); }
+.ctx-pick { color: var(--fg-3); }
