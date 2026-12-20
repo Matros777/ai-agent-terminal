@@ -3482,3 +3482,16 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
   filter: none; background: linear-gradient(180deg, #d4838a, #bd6a71);
 }
 #confirmModal .modal-head > span { color: var(--fg-1); letter-spacing: .1em; }
+/* =========================================================================
+   D-D7: settings polish (2026-12-20)
+   ========================================================================= */
+.set-sub { color: var(--fg-3); letter-spacing: .12em; }
+.set-hint { color: var(--fg-3); line-height: 1.55; }
+.set-status { color: var(--fg-3); }
+.set-status.ok { color: var(--c-ok); }
+.set-status.err { color: var(--c-err); }
+.set-row input, .set-row select, .set-row textarea { color: var(--fg-1); }
+.set-row input::placeholder, .set-row textarea::placeholder { color: var(--fg-3); opacity: 1; }
+.set-row select option { background: var(--surface-2); color: var(--fg-1); }
+.set-btn.danger { color: var(--c-err); border-color: rgba(196, 143, 150, .4); background: transparent; }
+.set-btn.danger:hover { background: rgba(196, 143, 150, .12); border-color: rgba(196, 143, 150, .6); color: #e3b1b6; }
