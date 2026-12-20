@@ -313,6 +313,7 @@ const I18N = {
     "attach.uploadFail": "Upload failed:",
     "attach.uploading": "Uploading",
     "attach.tooBig": "File is too large (max 30 MB):",
+    "attach.pasted": "Pasted text",
     "msg.withAttach": "Analyze the attachment",
     "voice.mic": "Voice input",
     "voice.listening": "Listening…",
@@ -681,6 +682,7 @@ const I18N = {
     "attach.uploadFail": "Ошибка загрузки:",
     "attach.uploading": "Загрузка",
     "attach.tooBig": "Файл слишком большой (макс. 30 МБ):",
+    "attach.pasted": "Вставленный текст",
     "msg.withAttach": "Проанализируй вложение",
     "voice.mic": "Голосовой ввод",
     "voice.listening": "Говорите…",
@@ -2010,6 +2012,24 @@ function attachMarkdown(items){
   }).join('\n\n');
 }
 
+function linesLabel(n){
+  n = Math.max(1, Number(n) || 1);
+  const ru = (typeof LANG !== 'undefined' && LANG === 'ru');
+  if(!ru) return n + (n === 1 ? ' line' : ' lines');
+  const m10 = n % 10, m100 = n % 100;
+  if(m10 === 1 && m100 !== 11) return n + ' строка';
+  if(m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) return n + ' строки';
+  return n + ' строк';
+}
+/* Big pasted text becomes a file chip instead of flooding the input field / chat */
+function isLongPaste(s){
+  s = String(s || '');
+  if(!s) return false;
+  const lines = s.replace(/\r\n?/g, '\n').split('\n').length;
+  if(lines >= 8) return true;
+  if(s.length >= 1200) return true;
+  return false;
+}
 function renderAttachChips(){
   const box = document.getElementById('attachChips');
   if(!box) return;
@@ -2019,8 +2039,9 @@ function renderAttachChips(){
     const thumb = a.kind === 'image'
       ? '<img src="' + escapeHtml(a.url || ('/api/files/raw?path=' + encodeURIComponent(a.path))) + '" alt="">'
       : '<span class="ac-ic">' + (ATT_ICONS[a.kind] || '📎') + '</span>';
-    return '<span class="attach-chip">' + thumb +
-      '<span class="ac-name">' + escapeHtml(a.name) + '</span>' +
+    const chipLabel = a._pastedLines ? (t('attach.pasted') + ' · ' + linesLabel(a._pastedLines)) : a.name;
+    return '<span class="attach-chip" title="' + escapeHtml(a.name) + '">' + thumb +
+      '<span class="ac-name">' + escapeHtml(chipLabel) + '</span>' +
       '<button type="button" title="' + escapeHtml(t('attach.remove')) + '" onclick="removeAttachment(' + i + ')">✕</button></span>';
   }).join('');
   try { refreshSendButton(); } catch(e){}
@@ -2089,6 +2110,7 @@ async function uploadFiles(fileList, attachToChat){
       const d = await r.json();
       if(!d.ok){ setAttachStatus(t('attach.uploadFail') + ' ' + (d.error || ''), true); continue; }
       lastFile = d.file;
+      if(f._pastedLines && d.file){ try { d.file._pastedLines = f._pastedLines; } catch(e){} }
       if(attachToChat !== false) addAttachment(d.file);
     }catch(e){ setAttachStatus(t('attach.uploadFail') + ' ' + e, true); }
   }
@@ -2970,7 +2992,18 @@ function memFilesPreview(path){
           if(it.kind === 'file'){ const f = it.getAsFile(); if(f) files.push(f); }
         }
       }
-      if(files.length){ e.preventDefault(); uploadFiles(files, true); }
+      if(files.length){ e.preventDefault(); uploadFiles(files, true); return; }
+      const txt = (cd.getData ? (cd.getData('text/plain') || '') : '');
+      if(txt && isLongPaste(txt)){
+        e.preventDefault();
+        const nLines = txt.replace(/\r\n?/g, '\n').split('\n').length;
+        const d = new Date();
+        const p2 = function(v){ return String(v).padStart(2, '0'); };
+        const stamp = '' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+        const f = new File([txt], 'pasted_' + stamp + '.txt', { type: 'text/plain' });
+        try { f._pastedLines = nLines; } catch(err){}
+        uploadFiles([f], true);
+      }
     });
   }
   const box = document.getElementById('composerBox');
