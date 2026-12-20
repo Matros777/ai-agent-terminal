@@ -3541,8 +3541,10 @@ button, a, [role="button"] {
 
 /* E4: calm entrance for blocks that appear after streaming */
 .msg { animation: pop .18s cubic-bezier(.4, 0, .2, 1); }
-@keyframes uiFadeIn { from { opacity: 0; } to { opacity: 1; } }
-.msg .bubble pre, .msg .bubble .table-wrap, .msg .bubble blockquote { animation: uiFadeIn .16s ease both; }
+/* NOTE: no per-block fade-in on pre/table/blockquote — during SSE streaming
+   paint() re-renders the bubble innerHTML on every chunk, so a CSS animation
+   would restart continuously and make code/table blocks flicker dim until the
+   final render. Entrance animation stays only on .msg (pop). */
 /* =========================================================================
    D-F1: contrast polish (2026-12-20)
    --fg-muted 4.3:1 -> same neutral as --fg-3 (5.1:1+ on all surfaces)
