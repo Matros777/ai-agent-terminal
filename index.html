@@ -314,6 +314,7 @@ const I18N = {
     "memory.files": "Files",
     "files.title": "Files",
     "files.hint": "Click — preview · 📎 attach to message · 🗑 delete",
+    "files.deleteTitle": "Delete file",
     "term.title": "Terminal",
     "term.running": "running…",
     "term.err": "Error: ",
@@ -689,6 +690,7 @@ const I18N = {
     "memory.files": "Файлы",
     "files.title": "Файлы",
     "files.hint": "Клик — просмотр · 📎 прикрепить к сообщению · 🗑 удалить",
+    "files.deleteTitle": "Удалить файл",
     "term.title": "Терминал",
     "term.running": "выполняется…",
     "term.err": "Ошибка: ",
@@ -2371,6 +2373,14 @@ function attachToChatFromMenu(){
 }
 
 async function fileDelete(path){
+  const fname = String(path || '').split('/').pop() || String(path || '');
+  const ok = await askConfirm({
+    title: t('files.deleteTitle'),
+    text: t('attach.confirmDel', {name: fname}),
+    ok: t('common.delete'),
+    cancel: t('common.cancel')
+  });
+  if(!ok) return;
   try{
     const r = await fetch('/api/files/delete', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
