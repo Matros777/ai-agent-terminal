@@ -3469,6 +3469,13 @@ async function openChat(id){
 
 async function deleteChat(ev, id){
   if(ev) ev.stopPropagation();
+  const ok = await askConfirm({
+    title: t('chats.deleteTitle'),
+    text: t('confirm.delChat'),
+    ok: t('common.delete'),
+    cancel: t('common.cancel')
+  });
+  if(!ok) return;
   await fetch('/api/chats/delete', {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({chat_id: id})});
   if(currentChatId === id){ currentChatId = null; chat.innerHTML = ''; }
