@@ -2041,7 +2041,7 @@ let memElements = [];
 let memFilesDir = '';
 let uploadAttachNext = true;
 
-const ATT_ICONS = { dir: '📁', image: '🖼', text: '📄', file: '📦' };
+const ATT_ICONS = { dir: '📁', image: '🖼', text: '🗎', file: '📦' };
 const FOLDER_ICON = '<svg class="folder-svg" viewBox="0 0 24 24" aria-hidden="true">' + '<path d="M3 7a2 2 0 0 1 2-2h4.2c.5 0 1 .2 1.4.6l1.3 1.4H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="currentColor"/>' + '<path d="M3 9.6h18V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6z" fill="#000" opacity=".26"/>' + '<path d="M5 5.7h4.2c.4 0 .8.15 1.1.45l1 1.05" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/>' + '</svg>';
 
 function jsStr(v){ return String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
@@ -2097,7 +2097,7 @@ function decoratePastedDocs(root){
     const meta = pastedCache[path] || null;
     const peekOf = function(txt){ return String(txt || '').replace(/\r\n?/g, '\n').split('\n').slice(0, 3).join('\n'); };
     const mkInner = function(label, peekText, bodyText){
-      let head = '<span class="pd-ic">📄</span><span class="pd-label">' + escapeHtml(label) + '</span><span class="pd-chev">▾</span>';
+      let head = '<span class="pd-ic">🗎</span><span class="pd-label">' + escapeHtml(label) + '</span><span class="pd-chev">▾</span>';
       if(peekText) head += '<span class="pd-peek">' + escapeHtml(peekText) + '</span>';
       return '<summary>' + head + '</summary><div class="pasted-body"><div class="pd-text">' + escapeHtml(bodyText) + '</div></div>';
     };
