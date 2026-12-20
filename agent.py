@@ -916,6 +916,16 @@ def _parse_json(raw: str) -> dict:
     if m:
         raw = m.group(1)
     else:
+        # модели иногда шлют НЕСКОЛЬКО JSON-объектов подряд (и текст перед ними) —
+        # берём ПЕРВЫЙ объект, начинающийся с {; решением считаем только объект с tool/final
+        _a = raw.find("{")
+        if _a != -1:
+            try:
+                _obj, _end = json.JSONDecoder(strict=False).raw_decode(raw[_a:])
+            except Exception:
+                _obj = None
+            if _is_decision(_obj):
+                return _obj
         a, b = raw.find("{"), raw.rfind("}")
         if a != -1 and b > a:
             raw = raw[a:b + 1]
