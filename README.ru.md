@@ -140,6 +140,8 @@ MCP-серверы добавляют инструменты сверху (од�
 `browser_snapshot`, `browser_take_screenshot`, `browser_evaluate`, `browser_console_messages`,
 `browser_network_requests`, `browser_tabs` и другие).
 
+![AI Agent Terminal — локальный ИИ-агент в одном Docker-контейнере](assets/og.png)
+
 ## Быстрый старт (Docker)
 
 Самый простой путь — одна команда, всё включено (Python 3.12, Node.js 22, Chromium, SVG-рендерер, ImageMagick):

@@ -139,6 +139,8 @@ MCP servers add more tools on top (Playwright MCP alone brings 25: `browser_navi
 `browser_snapshot`, `browser_take_screenshot`, `browser_evaluate`, `browser_console_messages`,
 `browser_network_requests`, `browser_tabs` and more).
 
+![AI Agent Terminal — local AI agent in one Docker container](assets/og.png)
+
 ## Quick start (Docker)
 
 The easiest way — one command, everything included (Python 3.12, Node.js 22, Chromium, SVG renderer, ImageMagick):
