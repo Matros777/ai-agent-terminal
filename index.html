@@ -36,7 +36,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;700&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261220q">
+<link rel="stylesheet" href="css/style.css?v=20261220r">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1786,7 +1786,7 @@ async function submit(){
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
  um.dataset.raw = text;
- if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
+ if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts)); try { decoratePastedDocs(um); } catch(e){}
  msgCount++;typing(true);setBusy(true);
  currentController = new AbortController();
  const ctrl = currentController;
@@ -1939,7 +1939,7 @@ async function submitFollowUp(){
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();refreshSendButton();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
  um.dataset.raw=text;
- if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts));
+ if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts)); try { decoratePastedDocs(um); } catch(e){}
  // follow-up остаётся внизу ленты (не переставляем стримящийся ответ выше него);
  // индикатор «Работает…», если он ещё показан, уходит под новое сообщение
  try{ const ty=document.getElementById('typing'); if(ty && ty.parentNode===chat && ty!==chat.lastElementChild) chat.appendChild(ty); }catch(e){}
@@ -1980,6 +1980,7 @@ try{ growInput(); }catch(e){}
 
 /* === ВЛОЖЕНИЯ: "+" в поле ввода, загрузка файлов/скриншотов, рабочая папка workspace === */
 let pendingAttachments = [];   // [{name, path, kind, url, size}]
+const pastedCache = {};   // path -> {lines, text} for pasted-text attachments
 let attachDir = '';
 let attachData = null;
 let attachEntries = [];
@@ -2029,6 +2030,46 @@ function isLongPaste(s){
   if(lines >= 8) return true;
   if(s.length >= 1200) return true;
   return false;
+}
+function pdSummaryLabel(lines){ return t('attach.pasted') + ' · ' + linesLabel(lines || 1); }
+function decoratePastedDocs(root){
+  if(!root) return;
+  const links = root.querySelectorAll('a[href^="/api/files/raw?path="]');
+  if(!links.length) return;
+  links.forEach(function(a){
+    let path = '';
+    try { path = decodeURIComponent((a.getAttribute('href').split('path=')[1] || '').split('&')[0]); } catch(e){ return; }
+    const base = String(path).split('/').pop() || '';
+    if(!/^pasted_[\w\-]+\.txt$/i.test(base)) return;
+    const meta = pastedCache[path] || null;
+    const peekOf = function(txt){ return String(txt || '').replace(/\r\n?/g, '\n').split('\n').slice(0, 3).join('\n'); };
+    const mkInner = function(label, peekText, bodyText){
+      let head = '<span class="pd-ic">📄</span><span class="pd-label">' + escapeHtml(label) + '</span><span class="pd-chev">▾</span>';
+      if(peekText) head += '<span class="pd-peek">' + escapeHtml(peekText) + '</span>';
+      return '<summary>' + head + '</summary><div class="pasted-body"><div class="pd-text">' + escapeHtml(bodyText) + '</div></div>';
+    };
+    const det = document.createElement('details');
+    det.className = 'pasted-doc';
+    det.setAttribute('data-path', path);
+    if(meta && meta.lines){ det.innerHTML = mkInner(pdSummaryLabel(meta.lines), peekOf(meta.text), String(meta.text || '')); }
+    else { det.innerHTML = mkInner(t('attach.pasted'), '', '…'); }
+    const prev = a.previousSibling;
+    if(prev && prev.nodeType === 3){
+      prev.nodeValue = prev.nodeValue.replace(/[^\p{L}\p{N}]+$/u, '');
+      if(!prev.nodeValue){ try { prev.remove(); } catch(e){} }
+    }
+    a.parentNode.replaceChild(det, a);
+    if(!meta){
+      fetch('/api/files/raw?path=' + encodeURIComponent(path), { cache: 'no-store' }).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function(txt){
+        const n = String(txt || '').replace(/\r\n?/g, '\n').split('\n').length;
+        pastedCache[path] = { lines: n, text: txt };
+        const lab = det.querySelector('.pd-label'); if(lab) lab.textContent = pdSummaryLabel(n);
+        const body = det.querySelector('.pd-text'); if(body) body.textContent = txt;
+        const sum = det.querySelector('summary');
+        if(sum && !sum.querySelector('.pd-peek')){ const pk = document.createElement('span'); pk.className = 'pd-peek'; pk.textContent = peekOf(txt); sum.appendChild(pk); }
+      }).catch(function(){ const body = det.querySelector('.pd-text'); if(body) body.textContent = '—'; });
+    }
+  });
 }
 function renderAttachChips(){
   const box = document.getElementById('attachChips');
@@ -2111,6 +2152,8 @@ async function uploadFiles(fileList, attachToChat){
       if(!d.ok){ setAttachStatus(t('attach.uploadFail') + ' ' + (d.error || ''), true); continue; }
       lastFile = d.file;
       if(f._pastedLines && d.file){ try { d.file._pastedLines = f._pastedLines; } catch(e){} }
+      if(f._pastedText != null && d.file){ try { d.file._pastedText = f._pastedText; } catch(e){} }
+      if(d.file && d.file._pastedLines){ try { pastedCache[d.file.path] = { lines: d.file._pastedLines, text: d.file._pastedText || '' }; } catch(e){} }
       if(attachToChat !== false) addAttachment(d.file);
     }catch(e){ setAttachStatus(t('attach.uploadFail') + ' ' + e, true); }
   }
@@ -3001,7 +3044,7 @@ function memFilesPreview(path){
         const p2 = function(v){ return String(v).padStart(2, '0'); };
         const stamp = '' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
         const f = new File([txt], 'pasted_' + stamp + '.txt', { type: 'text/plain' });
-        try { f._pastedLines = nLines; } catch(err){}
+        try { f._pastedLines = nLines; f._pastedText = txt; } catch(err){}
         uploadFiles([f], true);
       }
     });
@@ -3411,6 +3454,7 @@ async function openChat(id){
       }
       el.querySelectorAll('pre code').forEach(function(b){ try{ hljs.highlightElement(b); }catch(e){} });
       try { addCopyButtons(bub); } catch(e){}
+          try { decoratePastedDocs(bub); } catch(e){}
       if (!isUser) { try { renderMsgTokens(el, m.tokens); } catch(e){} }
     }
     chat.scrollTop = chat.scrollHeight;

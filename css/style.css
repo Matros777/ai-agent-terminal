@@ -3571,3 +3571,21 @@ button, a, [role="button"] {
 .msg-actions button.del-btn:hover { background: rgba(196, 107, 113, .16); border-color: rgba(196, 107, 113, .5); color: #e3c2c6; }
 .am-crumb:hover { color: var(--accent); }
 .ctx-pick { color: var(--fg-3); }
+/* =========================================================================
+   D-F4: pasted-text document inside user messages (2026-12-20)
+   - collapsible card: "Pasted text · N lines" + 3-line dimmed peek
+   - click expands to full readable text (Inter 13.5, wraps, scroll max 55vh)
+   ========================================================================= */
+.pasted-doc { margin: 8px 0 2px; border: 1px solid var(--line-1); border-radius: var(--r-m); background: var(--surface-2); overflow: hidden; max-width: 100%; }
+.pasted-doc > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-weight: 700; font-size: 11.5px; letter-spacing: .02em; color: var(--fg-2); user-select: none; -webkit-tap-highlight-color: transparent; }
+.pasted-doc > summary::-webkit-details-marker { display: none; }
+.pasted-doc > summary:hover { color: var(--fg-1); }
+.pd-ic { flex: 0 0 auto; font-size: 13px; opacity: .9; }
+.pd-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-chev { flex: 0 0 auto; font-size: 10px; color: var(--fg-3); transition: transform var(--dur-1) var(--ease); }
+.pasted-doc[open] .pd-chev { transform: rotate(180deg); }
+.pd-peek { flex: 1 0 100%; display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line-1); font-family: 'Inter', system-ui, -apple-system, sans-serif; font-weight: 400; font-size: 12.5px; letter-spacing: 0; line-height: 1.5; color: var(--fg-3); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.6em; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%); }
+.pasted-doc[open] .pd-peek { display: none; }
+.pasted-body { border-top: 1px solid var(--line-1); }
+.pd-text { padding: 10px 12px; font-family: 'Inter', system-ui, -apple-system, sans-serif; font-size: 13.5px; line-height: 1.55; color: var(--fg-1); white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; max-height: 55vh; overflow-y: auto; user-select: text; }
+@media (max-width: 860px) { .pd-text { max-height: 50vh; padding: 9px 10px; } }
