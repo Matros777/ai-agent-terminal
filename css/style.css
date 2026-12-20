@@ -3131,3 +3131,43 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
 .guide-h, .sp-default { color: #b2a693; }
 .fv-media-name { color: #b4b9bf; }
 .fv-bin-meta, .fv-edit-msg, .fv-loading, .fv-lines { color: #7c828a; }
+
+/* =========================================================================
+   D-B3: typography scale (2026-12-20)
+   - desktop reading column 1040 -> 900px (shorter text lines, calmer look)
+   - welcome headline: fluid clamp + balanced wrapping + tighter tracking
+   - bubbles: calmer line-height, pretty wrapping, breakable long tokens
+   - tabular figures for counters / tokens / steps
+   ========================================================================= */
+@media (min-width: 861px) {
+  .chat, .composer { max-width: 900px; }
+}
+
+.welcome h2 {
+  font-size: clamp(26px, 4.3vw, 44px);
+  line-height: 1.06;
+  letter-spacing: 2px;
+  text-wrap: balance;
+  margin-bottom: 12px;
+}
+.welcome p {
+  font-size: clamp(12.5px, 1.1vw, 14px);
+  line-height: 1.55;
+  letter-spacing: .2px;
+  text-wrap: pretty;
+}
+@media (max-width: 860px) {
+  .welcome h2 { font-size: clamp(24px, 7.2vw, 34px); letter-spacing: 1.2px; }
+}
+
+.msg .bubble {
+  font-size: 15px;
+  line-height: 1.62;
+  letter-spacing: .1px;
+}
+.msg .bubble p, .msg .bubble li { text-wrap: pretty; overflow-wrap: anywhere; }
+.msg .bubble p + p { margin-top: 10px; }
+
+.msg-tokens, .msg-model, .msg-meta, .step, .ci-body span, .topbar .right,
+.ctx-pick .cp-name, .loader-status, #stTools, #stMsgs, #stSteps, #stFacts,
+.set-dim { font-variant-numeric: tabular-nums; }
