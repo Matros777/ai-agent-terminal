@@ -36,7 +36,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;700&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261220u">
+<link rel="stylesheet" href="css/style.css?v=20261220v">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1277,7 +1277,57 @@ function mdSplitRow(r){
   if (s.charAt(s.length - 1) === '|') s = s.slice(0, -1);
   return s.split('|').map(function(c){ return c.trim(); });
 }
-function renderBlocks(t){
+/* nested ul/ol lists for renderBlocks: bullets "- * +" and ordered "1. 1)" with indentation nesting */
+function mdListBlock(lines, start){
+  const parseIt = function(l){
+    const m = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.+?)\s*$/.exec(l);
+    if(!m) return null;
+    const ind = m[1].replace(/\t/g, '    ').length;
+    const ordered = /\d/.test(m[2]);
+    const num = ordered ? parseInt(m[2], 10) : 1;
+    return { ind: ind, ordered: ordered, num: num, content: m[3] };
+  };
+  const first = parseIt(lines[start]);
+  if(!first) return null;
+  const root = { ind: first.ind, ordered: first.ordered, num: first.num, items: [] };
+  const stack = [root];
+  let j = start;
+  const n = lines.length;
+  while (j < n) {
+    let it = parseIt(lines[j]);
+    if (!it) {
+      if (!lines[j].trim()) {
+        let k = j + 1;
+        while (k < n && !lines[k].trim()) k++;
+        const nxt = k < n ? parseIt(lines[k]) : null;
+        if (nxt && nxt.ind >= root.ind && nxt.ordered === root.ordered) { j = k; continue; }
+      }
+      break;
+    }
+    while (stack.length > 1 && it.ind < stack[stack.length - 1].ind) stack.pop();
+    let cur = stack[stack.length - 1];
+    if (it.ind === cur.ind && it.ordered !== cur.ordered) break;
+    if (it.ind > cur.ind) {
+      if (!cur.items.length) cur.items.push({ text: '', sub: [] });
+      const nl = { ind: it.ind, ordered: it.ordered, num: it.num, items: [] };
+      cur.items[cur.items.length - 1].sub.push(nl);
+      stack.push(nl);
+      cur = nl;
+    }
+    cur.items.push({ text: it.content, sub: [] });
+    j++;
+  }
+  const html = function(node){
+    const tag = node.ordered ? 'ol' : 'ul';
+    let st = (node.ordered && node.num && node.num !== 1) ? (' start="' + node.num + '"') : '';
+    let h = '<' + tag + st + '>';
+    node.items.forEach(function(it){
+      h += '<li>' + renderInline(it.text) + (it.sub && it.sub.length ? it.sub.map(html).join('') : '') + '</li>';
+    });
+    return h + '</' + tag + '>';
+  };
+  return { html: html(root), next: j };
+}function renderBlocks(t){
   if(!t) return '';
   const lines = String(t).replace(/\r\n?/g, '\n').split('\n');
   const n = lines.length;
@@ -1321,6 +1371,11 @@ function renderBlocks(t){
       h += '</tbody></table></div>';
       out += h;
       continue;
+    }
+    // lists: "- * +" bullets and "1. 1)" ordered, nesting by indent
+    if (/^\s{0,3}([-*+]|\d{1,3}[.)])\s+\S/.test(line)) {
+      const lb = mdListBlock(lines, i);
+      if (lb) { flush(); out += lb.html; i = lb.next; continue; }
     }
     buf.push(line); i++;
   }

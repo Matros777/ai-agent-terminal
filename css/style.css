@@ -3636,3 +3636,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 /* Files panel header: SVG folder icon (same as list folders everywhere), no yellow emoji */
 .fp-title { display: inline-flex; align-items: center; gap: 7px; }
 .fp-title .folder-svg { width: 14px; height: 14px; flex: 0 0 14px; color: #a8aeb5; filter: none; }
+/* Markdown lists in answers: warm muted markers, tidy nesting */
+.msg .bubble ul, .msg .bubble ol { margin: 8px 0 12px; padding-left: 22px; }
+.msg .bubble li { margin: 3px 0; }
+.msg .bubble li::marker { color: var(--fg-3); }
+.msg .bubble li > ul, .msg .bubble li > ol { margin: 4px 0 4px; padding-left: 18px; }
+.msg .bubble li > p { margin: 0; }
