@@ -3799,3 +3799,13 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
   outline: none; transition: border-color var(--dur-1) var(--ease);
 }
 .prompt-input:focus { border-color: rgba(205, 187, 164, .5); }
+
+/* =========================================================================
+   D-D13: memory modal keeps a constant size (2026-12-20)
+   no shrink when a folder has few files or is empty — the body fills the rest
+   ========================================================================= */
+#memModal .modal-box { height: 84vh; max-height: 84vh; }
+#memModal .modal-body { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 860px) {
+  #memModal .modal-box { height: 90dvh; max-height: 90dvh; }
+}
