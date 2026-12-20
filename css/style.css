@@ -3304,3 +3304,57 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
 /* D-D1 fix 3: correct selector for the expanded tool grid + matte footer */
 .sidebar > .tools.open { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 6px 10px 10px; }
 .side-foot { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surface-1); }
+/* =========================================================================
+   D-D3: messages, tool steps, code blocks (2026-12-20)
+   - code blocks: full column width, left aligned, matte surface, hairline
+   - inline code: quiet chip; user bubble: warm tint, no glow
+   - tool step rows: hairline chips, hover, readable args
+   ========================================================================= */
+.msg .bubble p { margin: 0 0 10px; }
+.msg .bubble p:last-child { margin-bottom: 0; }
+.msg .bubble ul, .msg .bubble ol { margin: 8px 0 12px; padding-left: 22px; }
+.msg .bubble li { margin: 3px 0; }
+.msg .bubble strong { color: var(--fg-1); }
+
+.user .bubble { background: rgba(205, 187, 164, .08); border: 1px solid rgba(205, 187, 164, .22); box-shadow: none; }
+
+.msg .bubble pre {
+  width: 100%; max-width: 100%;
+  margin: 12px 0;
+  background: #0b0d10;
+  border: 1px solid var(--line-1);
+  border-left: 2px solid rgba(205, 187, 164, .38);
+  border-radius: var(--r-m);
+  padding: 12px 14px;
+}
+.msg .bubble pre code { font-size: 12.5px; line-height: 1.6; color: #e3e3e3; }
+.msg .bubble code {
+  font-size: 12.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-1);
+  border-radius: 6px;
+  padding: 1px 5px;
+  color: var(--fg-1);
+}
+
+.tool-step { padding-left: 24px; }
+.ts-row { border-radius: var(--r-s); border-color: var(--line-1); background: transparent; padding: 4px 10px; }
+.ts-row:hover { background: var(--surface-2); border-color: var(--line-2); }
+.ts-call { color: var(--accent); }
+.ts-arg { color: #bdb2a0; }
+.ts-paren { color: var(--fg-3); }
+.ts-code { background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--r-s); }
+.ts-node { background: var(--surface-2); border: 1px solid var(--line-1); color: var(--fg-2); }
+
+.msg-copy-btn { border-radius: 6px; border-color: var(--line-1); background: transparent; color: var(--fg-3); opacity: .75; }
+.msg-copy-btn:hover { opacity: 1; color: var(--fg-1); border-color: var(--line-2); background: var(--surface-2); }
+.msg-actions button { border-radius: 6px; }
+.msg-actions button:hover { background: var(--surface-3); color: var(--fg-1); }
+
+@media (max-width: 860px) {
+  .msg .bubble pre { margin: 10px 0; padding: 10px 12px; }
+  .tool-step { padding-left: 18px; }
+}
+/* D-D3 fix: code wrapper was centered with auto margins -> full column width, left aligned */
+.msg .bubble .code-wrap { width: 100%; max-width: 100%; margin: 12px 0; }
+@media (max-width: 860px) { .msg .bubble .code-wrap { margin: 10px 0; } }
