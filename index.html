@@ -34,7 +34,7 @@
 <meta name="twitter:image:alt" content="AI Agent Terminal — self-hosted AI agent in one Docker container">
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261220z">
+<link rel="stylesheet" href="css/style.css?v=20261220z1">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -212,6 +212,29 @@
     </div>
   </div>
 
+  <!-- Тематическое окно ввода (переименование чата и т.п.) -->
+  <div class="modal" id="promptModal" onclick="if(event.target===this)closePrompt(null)">
+    <div class="modal-box confirm-box">
+      <div class="modal-head">
+        <span id="promptTitle">Rename</span>
+        <button type="button" onclick="closePrompt(null)">✕</button>
+      </div>
+      <div class="confirm-body">
+        <input type="text" id="promptInput" class="prompt-input" autocomplete="off" spellcheck="false" maxlength="80">
+      </div>
+      <div class="confirm-actions">
+        <button type="button" class="set-btn" id="promptCancel" onclick="closePrompt(null)">Cancel</button>
+        <button type="button" class="set-btn primary" id="promptOk" onclick="submitPrompt()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Маленькое меню чата (⋮): переименовать / удалить -->
+  <div class="chat-menu" id="chatMenu" hidden>
+    <button type="button" class="cm-item" id="cmRename" onclick="chatMenuRename()">Rename</button>
+    <button type="button" class="cm-item danger" id="cmDelete" onclick="chatMenuDelete()">Delete</button>
+  </div>
+
   <input type="file" id="fileInput" multiple hidden>
   <input type="file" id="imageInput" multiple hidden>
 
@@ -359,6 +382,12 @@ const I18N = {
     "chats.newTitle": "New chat",
     "chats.deleteTitle": "Delete chat",
     "chats.delete": "Delete",
+    "chats.actions": "Chat actions",
+    "chats.rename": "Rename",
+    "chats.renameTitle": "Rename chat",
+    "chats.renamePh": "Chat title",
+    "chats.save": "Save",
+    "chats.renameFail": "Could not rename: ",
     "chats.error": "Error: ",
     "chats.searchFallback": "chat",
     "chats.nothingFound": "Nothing found",
@@ -728,6 +757,12 @@ const I18N = {
     "chats.newTitle": "Новый чат",
     "chats.deleteTitle": "Удалить чат",
     "chats.delete": "Удалить",
+    "chats.actions": "Действия с чатом",
+    "chats.rename": "Переименовать",
+    "chats.renameTitle": "Переименовать чат",
+    "chats.renamePh": "Название чата",
+    "chats.save": "Сохранить",
+    "chats.renameFail": "Не удалось переименовать: ",
     "chats.error": "Ошибка: ",
     "chats.searchFallback": "чат",
     "chats.nothingFound": "Ничего не найдено",
@@ -3500,7 +3535,7 @@ async function loadChats(){
       '<div class="chat-item' + (c.id === currentChatId ? ' active' : '') + '" onclick="openChat(\'' + c.id + '\')">' +
         '<div class="ci-body"><div class="ci-top">' + (c.source === 'telegram' ? '<span class="ci-badge">Telegram</span>' : '') + '<b>' + escapeHtml(c.title || t('chats.newTitle')) + '</b></div>' +
         '<span>' + fmtChatDate(c.updated_at) + ' · ' + (c.cnt || 0) + '</span></div>' +
-        '<button class="ci-del" title="' + escapeHtml(t('chats.deleteTitle')) + '" onclick="deleteChat(event,\'' + c.id + '\')">🗑</button>' +
+        '<button class="ci-more" type="button" title="' + escapeHtml(t('chats.actions')) + '" aria-label="' + escapeHtml(t('chats.actions')) + '" onclick="chatMenu(event,\'' + c.id + '\',this)">⋮</button>' +
       '</div>').join('');
   }catch(e){ list.innerHTML = '<div class="chat-empty">' + t('chats.error') + e + '</div>'; }
 }
@@ -3564,6 +3599,117 @@ async function deleteChat(ev, id){
   if(currentChatId === id){ currentChatId = null; chat.innerHTML = ''; }
   loadChats();
 }
+
+/* --- ⋮ меню чата: переименовать / удалить --- */
+let chatMenuId = null;
+let chatMenuTitle = '';
+function chatMenu(ev, id, btn){
+  if(ev) ev.stopPropagation();
+  const m = document.getElementById('chatMenu');
+  if(!m) return;
+  if(!m.hidden && chatMenuId === id){ closeChatMenu(); return; }
+  chatMenuId = id;
+  try{
+    const item = btn && btn.closest ? btn.closest('.chat-item') : null;
+    const bEl = item ? item.querySelector('.ci-body b') : null;
+    chatMenuTitle = bEl ? (bEl.textContent || '') : '';
+  }catch(e){ chatMenuTitle = ''; }
+  const rn = document.getElementById('cmRename'), dl = document.getElementById('cmDelete');
+  if(rn) rn.textContent = t('chats.rename');
+  if(dl) dl.textContent = t('chats.delete');
+  m.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const mw = m.offsetWidth || 176, mh = m.offsetHeight || 78;
+  let left = r.right - mw;
+  if(left < 8) left = 8;
+  if(left + mw > innerWidth - 8) left = innerWidth - mw - 8;
+  let top = r.bottom + 6;
+  if(top + mh > innerHeight - 8) top = r.top - mh - 6;
+  if(top < 8) top = 8;
+  m.style.left = Math.round(left) + 'px';
+  m.style.top = Math.round(top) + 'px';
+}
+function closeChatMenu(){
+  const m = document.getElementById('chatMenu');
+  if(m) m.hidden = true;
+  const b = document.querySelector('.ci-more.is-open');
+  if(b) b.classList.remove('is-open');
+  chatMenuId = null;
+  chatMenuTitle = '';
+}
+document.addEventListener('click', function(e){
+  const m = document.getElementById('chatMenu');
+  if(m && !m.hidden && !m.contains(e.target)) closeChatMenu();
+});
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeChatMenu(); });
+window.addEventListener('resize', closeChatMenu);
+
+async function chatMenuRename(){
+  const id = chatMenuId, cur = chatMenuTitle;
+  closeChatMenu();
+  if(!id) return;
+  const val = await askPrompt({
+    title: t('chats.renameTitle'),
+    value: cur,
+    placeholder: t('chats.renamePh'),
+    ok: t('chats.save'),
+    cancel: t('common.cancel')
+  });
+  if(val === null) return;
+  const title = String(val).trim();
+  if(!title) return;
+  try{
+    const r = await fetch('/api/chats/rename', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: id, title: title})});
+    const d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || d.ok === false){ alert(t('chats.renameFail') + (d.error || ('HTTP ' + r.status))); return; }
+  }catch(e){ alert(t('chats.renameFail') + e); return; }
+  loadChats();
+}
+
+function chatMenuDelete(){
+  const id = chatMenuId;
+  closeChatMenu();
+  if(!id) return;
+  deleteChat(null, id);
+}
+
+/* --- тематическое окно ввода (askPrompt) --- */
+let promptResolve = null;
+function askPrompt(opts){
+  return new Promise(function(resolve){
+    const m = document.getElementById('promptModal');
+    if(!m){ resolve(null); return; }
+    promptResolve = resolve;
+    const tt = document.getElementById('promptTitle'); if(tt) tt.textContent = (opts && opts.title) || '';
+    const ci = document.getElementById('promptCancel'); if(ci) ci.textContent = (opts && opts.cancel) || t('common.cancel');
+    const co = document.getElementById('promptOk'); if(co) co.textContent = (opts && opts.ok) || t('common.ok');
+    const inp = document.getElementById('promptInput');
+    if(inp){
+      inp.value = (opts && opts.value) || '';
+      inp.placeholder = (opts && opts.placeholder) || '';
+      inp.maxLength = (opts && opts.maxLength) || 80;
+    }
+    m.classList.add('show');
+    setTimeout(function(){ try{ if(inp){ inp.focus(); inp.select(); } }catch(e){} }, 30);
+  });
+}
+function closePrompt(v){
+  const m = document.getElementById('promptModal');
+  if(m) m.classList.remove('show');
+  const r = promptResolve; promptResolve = null;
+  if(r) r((v === undefined || v === null) ? null : v);
+}
+function submitPrompt(){
+  const inp = document.getElementById('promptInput');
+  const v = inp ? String(inp.value || '') : '';
+  closePrompt(v);
+}
+document.addEventListener('keydown', function(e){
+  const m = document.getElementById('promptModal');
+  if(!m || !m.classList.contains('show')) return;
+  if(e.key === 'Enter' && e.target && e.target.id === 'promptInput'){ e.preventDefault(); submitPrompt(); }
+});
 
 async function searchChats(q){
   const box = document.getElementById('chatResults');

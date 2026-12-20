@@ -3757,3 +3757,45 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
   .pd-ic .ic-msg, .ac-ic .ic-msg, .am-ic .ic-msg { display: inline; }
   .ac-ic .ic-msg, .am-ic .ic-msg { font-size: 15px; }
 }
+
+/* =========================================================================
+   D-D12: chat list — ⋮ actions menu (rename / delete) + rename prompt (2026-12-20)
+   ========================================================================= */
+.ci-more {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 1px solid transparent; color: var(--fg-3);
+  font-size: 15px; line-height: 1; padding: 0;
+  opacity: 0;
+  transition: opacity .15s var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.chat-item:hover .ci-more,
+.chat-item:focus-within .ci-more,
+.ci-more.is-open { opacity: 1; }
+.ci-more:hover { color: var(--fg-1); border-color: var(--line-2); background: var(--surface-3); }
+@media (hover: none) { .ci-more { opacity: 1; } }
+
+.chat-menu {
+  position: fixed; z-index: 10040; min-width: 176px; padding: 4px;
+  background: var(--surface-1); border: 1px solid var(--line-1);
+  border-radius: var(--r-m); box-shadow: var(--sh-2), var(--inset-hi);
+}
+.chat-menu[hidden] { display: none; }
+.cm-item {
+  display: block; width: 100%; padding: 8px 10px; text-align: left;
+  border: 0; border-radius: var(--r-s); background: transparent; cursor: pointer;
+  color: var(--fg-2); font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+  font-size: 11px; line-height: 1.2; letter-spacing: .02em;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.cm-item:hover { background: var(--surface-3); color: var(--fg-1); }
+.cm-item.danger { color: #d9b4b8; }
+.cm-item.danger:hover { background: rgba(255, 93, 115, .16); color: #ffd9e0; }
+
+.prompt-input {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: var(--r-s);
+  border: 1px solid var(--line-2); background: var(--surface-0); color: var(--fg-1);
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.4;
+  outline: none; transition: border-color var(--dur-1) var(--ease);
+}
+.prompt-input:focus { border-color: rgba(205, 187, 164, .5); }
