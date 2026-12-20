@@ -10,6 +10,7 @@ server.py — веб-сервер агента на порту 8020.
 """
 
 import base64
+import gzip
 import getpass
 import hashlib
 import hmac
@@ -666,6 +667,40 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache, no-store")
         super().end_headers()
 
+    # ---------------- gzip helpers ----------------
+    def _want_gzip(self, ctype):
+        try:
+            ct = (ctype or "").lower()
+            if not any(t in ct for t in ("text/", "javascript", "json", "svg+xml", "manifest")):
+                return False
+            if "event-stream" in ct:
+                return False
+            ae = (self.headers.get("Accept-Encoding") or "").lower()
+            if "gzip" not in ae or "no-gzip" in ae:
+                return False
+            return True
+        except Exception:
+            return False
+
+    def _serve_static_gz(self, path):
+        import mimetypes
+        rel = urllib.parse.unquote((path or "").split("?", 1)[0]).strip("/")
+        if not rel or ".." in rel.split("/"):
+            return self._json({"error": "not found"}, 404)
+        base = BASE_DIR.resolve()
+        try:
+            rp = (BASE_DIR / rel).resolve()
+            rp.relative_to(base)
+        except Exception:
+            return self._json({"error": "not found"}, 404)
+        if not rp.exists() or rp.is_dir():
+            return self._json({"error": "not found"}, 404)
+        ext = rp.suffix.lower()
+        ctype = self.extensions_map.get(ext) or mimetypes.guess_type(str(rp))[0] or "application/octet-stream"
+        if ext in (".html", ".css", ".js", ".webmanifest", ".json", ".svg") and "charset" not in ctype:
+            ctype += "; charset=utf-8"
+        return self._serve_file_bytes(rp, ctype, None, cache="no-store")
+
     def log_message(self, fmt, *args):
         print(f"[{datetime.now().strftime('%H:%M:%S')}] {fmt % args}", file=sys.stderr)
 
@@ -851,6 +886,25 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 status = 206
         length = (end - start + 1) if size > 0 else 0
+        if status == 200 and size > 1024 and not rng and self._want_gzip(ctype):
+            try:
+                data = p.read_bytes()
+                gz = gzip.compress(data, compresslevel=6, mtime=0)
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+                if cache:
+                    self.send_header("Cache-Control", cache)
+                if disposition:
+                    self.send_header("Content-Disposition", disposition)
+                self.send_header("Content-Length", str(len(gz)))
+                self.end_headers()
+                self.wfile.write(gz)
+                return
+            except Exception:
+                pass
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -883,19 +937,41 @@ class Handler(SimpleHTTPRequestHandler):
         if not p.exists():
             return self._json({"error": f"{name} missing"}, 500)
         body = p.read_text(encoding="utf-8").replace("{{BASE_URL}}", self._base_url()).encode("utf-8")
+        ctype = "text/html; charset=utf-8"
+        gz = None
+        if len(body) > 1024 and self._want_gzip(ctype):
+            try:
+                gz = gzip.compress(body, compresslevel=6, mtime=0)
+            except Exception:
+                gz = None
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
+        self.send_header("Vary", "Accept-Encoding")
+        if gz is not None:
+            self.send_header("Content-Encoding", "gzip")
+            body = gz
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
     def _json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        ctype = "application/json; charset=utf-8"
+        gz = None
+        if len(body) > 1024 and self._want_gzip(ctype):
+            try:
+                gz = gzip.compress(body, compresslevel=6, mtime=0)
+            except Exception:
+                gz = None
         self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", ctype)
+        self.send_header("Vary", "Accept-Encoding")
+        if gz is not None:
+            self.send_header("Content-Encoding", "gzip")
+            body = gz
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -1724,7 +1800,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"error": "not found"}, 404)
             if _path.startswith("/generated/") and not re.search(r"\.(png|svg)$", _path, re.IGNORECASE):
                 return self._json({"error": "not found"}, 404)
-            return super().do_GET()
+            return self._serve_static_gz(_path)
         return self._json({"error": "not found"}, 404)
 
 
