@@ -1671,7 +1671,7 @@ pre.code-live {
 @media (min-width: 861px) {
   .decor-net {
     position: absolute; inset: -80px 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='360'%3E%3Cg stroke='%2322d3ee' stroke-opacity='0.20' fill='none' stroke-width='1'%3E%3Crect x='45' y='34' width='60' height='52' rx='3'/%3E%3Crect x='57' y='46' width='36' height='28' rx='2'/%3E%3Cpath d='M52 34 V24 M64 34 V24 M76 34 V24 M88 34 V24 M100 34 V24'/%3E%3Cpath d='M52 86 V96 M64 86 V96 M76 86 V96 M88 86 V96 M100 86 V96'/%3E%3Cpath d='M45 44 H35 M45 54 H35 M45 64 H35 M45 74 H35'/%3E%3Cpath d='M105 44 H115 M105 54 H115 M105 64 H115 M105 74 H115'/%3E%3Cpath d='M35 44 H20 V20 H8'/%3E%3Cpath d='M35 64 H24 V120 H12'/%3E%3Cpath d='M115 54 H132 V90 H144'/%3E%3Cpath d='M115 74 H126 V140 H140'/%3E%3Cpath d='M76 96 V128 H60 V170'/%3E%3Crect x='30' y='214' width='90' height='24' rx='3'/%3E%3Cpath d='M38 224 H112' stroke-opacity='0.12'/%3E%3Cpath d='M44 214 V238 M56 214 V238 M68 214 V238 M80 214 V238 M92 214 V238 M104 214 V238' stroke-opacity='0.14'/%3E%3Crect x='52' y='276' width='46' height='16' rx='8'/%3E%3Cpath d='M60 284 H90' stroke-opacity='0.14'/%3E%3Ccircle cx='20' cy='120' r='2'/%3E%3Ccircle cx='132' cy='90' r='2'/%3E%3C/g%3E%3Cg fill='%2322d3ee' fill-opacity='0.30'%3E%3Ccircle cx='52' cy='24' r='1.4'/%3E%3Ccircle cx='76' cy='24' r='1.4'/%3E%3Ccircle cx='100' cy='24' r='1.4'/%3E%3Ccircle cx='52' cy='96' r='1.4'/%3E%3Ccircle cx='76' cy='96' r='1.4'/%3E%3Ccircle cx='100' cy='96' r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='360'%3E%3Cg stroke='%23cdbba4' stroke-opacity='0.20' fill='none' stroke-width='1'%3E%3Crect x='45' y='34' width='60' height='52' rx='3'/%3E%3Crect x='57' y='46' width='36' height='28' rx='2'/%3E%3Cpath d='M52 34 V24 M64 34 V24 M76 34 V24 M88 34 V24 M100 34 V24'/%3E%3Cpath d='M52 86 V96 M64 86 V96 M76 86 V96 M88 86 V96 M100 86 V96'/%3E%3Cpath d='M45 44 H35 M45 54 H35 M45 64 H35 M45 74 H35'/%3E%3Cpath d='M105 44 H115 M105 54 H115 M105 64 H115 M105 74 H115'/%3E%3Cpath d='M35 44 H20 V20 H8'/%3E%3Cpath d='M35 64 H24 V120 H12'/%3E%3Cpath d='M115 54 H132 V90 H144'/%3E%3Cpath d='M115 74 H126 V140 H140'/%3E%3Cpath d='M76 96 V128 H60 V170'/%3E%3Crect x='30' y='214' width='90' height='24' rx='3'/%3E%3Cpath d='M38 224 H112' stroke-opacity='0.12'/%3E%3Cpath d='M44 214 V238 M56 214 V238 M68 214 V238 M80 214 V238 M92 214 V238 M104 214 V238' stroke-opacity='0.14'/%3E%3Crect x='52' y='276' width='46' height='16' rx='8'/%3E%3Cpath d='M60 284 H90' stroke-opacity='0.14'/%3E%3Ccircle cx='20' cy='120' r='2'/%3E%3Ccircle cx='132' cy='90' r='2'/%3E%3C/g%3E%3Cg fill='%23cdbba4' fill-opacity='0.30'%3E%3Ccircle cx='52' cy='24' r='1.4'/%3E%3Ccircle cx='76' cy='24' r='1.4'/%3E%3Ccircle cx='100' cy='24' r='1.4'/%3E%3Ccircle cx='52' cy='96' r='1.4'/%3E%3Ccircle cx='76' cy='96' r='1.4'/%3E%3Ccircle cx='100' cy='96' r='1.4'/%3E%3C/g%3E%3C/svg%3E");
     background-repeat: repeat-y;
     background-position: center top;
     background-size: 150px 360px;
@@ -3549,3 +3549,11 @@ button, a, [role="button"] {
    ========================================================================= */
 :root { --fg-muted: #7c828a; }
 .hint { color: var(--fg-3); }
+/* =========================================================================
+   D-F2: side decor when the sidebar is collapsed — right panel = left panel
+   (warm accent everywhere, no pink tint, no hue-rotate on the neural net)
+   ========================================================================= */
+.decor-r .decor-text { color: rgba(205, 187, 164, .38); }
+.decor-r .decor-nums { color: rgba(205, 187, 164, .22); }
+.decor-r .decor-ports { color: rgba(205, 187, 164, .20); }
+.decor-r .decor-net { filter: none; }
