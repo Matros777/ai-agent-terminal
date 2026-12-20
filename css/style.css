@@ -546,7 +546,7 @@ body::before {
   border: 1px dashed var(--neon-blue);
   border-radius: 8px;
   color: var(--neon-blue);
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 13px;
   margin: 8px 0;
   text-decoration: none;
@@ -586,7 +586,7 @@ body::before {
   border: 1px solid rgba(34, 211, 238, 0.3);
   border-radius: 8px;
   color: var(--neon-blue);
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 12px;
   padding: 10px 12px;
   cursor: pointer;
@@ -606,12 +606,12 @@ body::before {
 .model-select select option {
   background: #0d1117;
   color: var(--text-primary);
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
 }
 
 .model-info {
   margin-top: 6px;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 10px;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -638,7 +638,7 @@ body::before {
 
 .msg .bubble pre code {
   display: block;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 13px;
   line-height: 1.6;
   color: #e2e2e2;
@@ -649,7 +649,7 @@ body::before {
 }
 
 .msg .bubble code {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 13px;
   background: rgba(34, 211, 238, 0.1);
   color: var(--neon-blue);
@@ -918,18 +918,18 @@ textarea::placeholder { color: var(--text-muted); }
   padding: 7px 16px; border-radius: 8px; cursor: pointer;
   background: rgba(34, 211, 238, 0.06);
   border: 1px solid rgba(34, 211, 238, 0.25);
-  color: #9fb3c8; font-family: 'Share Tech Mono', monospace; font-size: 12px;
+  color: #9fb3c8; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px;
 }
 .modal-tabs .mt.active { background: rgba(34, 211, 238, 0.16); color: var(--neon-blue); border-color: var(--neon-blue); }
 .modal-body { padding: 16px 18px 20px; overflow-y: auto; }
-.mem-empty { color: #7b8fa3; font-family: 'Share Tech Mono', monospace; font-size: 13px; padding: 12px 0; }
+.mem-empty { color: #7b8fa3; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 13px; padding: 12px 0; }
 .mem-facts { display: flex; flex-direction: column; gap: 8px; }
 .mem-fact {
   display: flex; gap: 10px; padding: 9px 12px;
   background: rgba(34, 211, 238, 0.05);
   border-left: 2px solid var(--neon-blue);
   border-radius: 6px;
-  font-family: 'Share Tech Mono', monospace; font-size: 12.5px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px;
 }
 .mem-time { color: #6b8299; white-space: nowrap; }
 .mem-text { color: #e2e2e2; word-break: break-word; }
@@ -940,7 +940,7 @@ textarea::placeholder { color: var(--text-muted); }
 .mem-cap {
   position: absolute; left: 0; right: 0; bottom: 0;
   padding: 4px 6px; font-size: 10.5px;
-  font-family: 'Share Tech Mono', monospace; color: #e2e2e2;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; color: #e2e2e2;
   background: rgba(2, 6, 14, 0.75);
 }
 
@@ -986,7 +986,7 @@ textarea::placeholder { color: var(--text-muted); }
   padding: 8px 16px; border-radius: 8px;
   background: rgba(2, 6, 14, 0.85);
   border: 1px solid rgba(34, 211, 238, 0.3);
-  color: #e2e2e2; font-family: 'Share Tech Mono', monospace; font-size: 12.5px;
+  color: #e2e2e2; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px;
   white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
 }
 .mem-img { cursor: zoom-in; }
@@ -1056,7 +1056,7 @@ pre.code-live {
 .ts-row:focus-visible { outline: 1px solid rgba(34,211,238,0.30); outline-offset: 2px; }
 .ts-cmd {
   flex: 1 1 auto; min-width: 0;
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; line-height: 1.5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; line-height: 1.5;
   color: #86a6bb; word-break: break-word; overflow-wrap: anywhere;
 }
 .ts-call { color: #8fd9ea; }
@@ -1075,20 +1075,20 @@ pre.code-live {
 .ts-kv { margin: 0 0 6px; }
 .ts-kv:last-child { margin-bottom: 0; }
 .ts-k, .ts-khead .ts-k {
-  display: block; margin-bottom: 2px; font-family: 'Share Tech Mono', monospace;
+  display: block; margin-bottom: 2px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 9px; letter-spacing: 0.6px; text-transform: uppercase; color: #5c6b7a;
 }
 .ts-khead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
 .ts-khead .ts-k { margin-bottom: 0; }
 .ts-code {
   display: block; margin: 0; padding: 0;
-  font-family: 'Share Tech Mono', monospace; font-size: 10.5px; line-height: 1.5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; line-height: 1.5;
   color: #9aabba; background: transparent; border: 0; border-radius: 0;
   white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto;
 }
 .msg .bubble .ts-code {
   display: block; margin: 0; padding: 0;
-  font-family: 'Share Tech Mono', monospace; font-size: 10.5px; line-height: 1.5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; line-height: 1.5;
   color: #9aabba; background: transparent; border: 0; border-radius: 0;
   white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto;
 }
@@ -1102,12 +1102,12 @@ pre.code-live {
   margin-left: 28px; padding-top: 6px; width: fit-content; max-width: 100%;
 }
 .ts-sum-label {
-  font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: 0.4px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: 0.4px;
   color: #5c6b7a; text-transform: uppercase;
 }
 .ts-sum-btn {
   background: none; border: 0; padding: 0; color: #6f879a;
-  font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: 0.3px; cursor: pointer;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: 0.3px; cursor: pointer;
 }
 .ts-sum-btn:hover { color: #8fd9ea; }
 @keyframes chipIn { from { opacity: 0; } to { opacity: 1; } }
@@ -1174,7 +1174,7 @@ pre.code-live {
 .new-chat {
   position: relative;
   width: 100%; padding: 10px 14px; border-radius: 10px; cursor: pointer;
-  font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: 0.3px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: 0.3px;
   color: #cfe9f5;
   background: linear-gradient(180deg, rgba(3, 9, 15, 0.92), rgba(8, 16, 26, 0.92));
   border: 1.5px solid rgba(34, 211, 238, 0.30);
@@ -1205,7 +1205,7 @@ pre.code-live {
 .chat-search {
   width: 100%; padding: 7px 10px; border-radius: 8px;
   background: rgba(2, 6, 14, 0.7); border: 1px solid rgba(34, 211, 238, 0.22);
-  color: #e2e2e2; font-family: 'Share Tech Mono', monospace; font-size: 11.5px;
+  color: #e2e2e2; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px;
   outline: none;
 }
 .chat-search:focus { border-color: rgba(34, 211, 238, 0.6); box-shadow: 0 0 12px rgba(34, 211, 238, 0.2); }
@@ -1221,7 +1221,7 @@ pre.code-live {
 .chat-item.active { background: rgba(34, 211, 238, 0.14); border-color: var(--neon-blue); box-shadow: 0 0 14px rgba(34, 211, 238, 0.25); }
 .ci-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .ci-body b { font-size: 12px; color: var(--text-primary); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ci-body span { font-size: 10px; color: #6f8ba0; font-family: 'Share Tech Mono', monospace; }
+.ci-body span { font-size: 10px; color: #6f8ba0; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; }
 .ci-del {
   flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; cursor: pointer;
   background: transparent; border: 1px solid transparent; color: #7c93a6; font-size: 11px;
@@ -1229,7 +1229,7 @@ pre.code-live {
 }
 .chat-item:hover .ci-del { opacity: 1; }
 .ci-del:hover { color: #ff8aa6; border-color: rgba(236, 72, 153, 0.5); background: rgba(236, 72, 153, 0.12); }
-.chat-empty { font-size: 11px; color: #62798c; font-family: 'Share Tech Mono', monospace; padding: 4px 2px; }
+.chat-empty { font-size: 11px; color: #62798c; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; padding: 4px 2px; }
 .chat-results { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
 .chat-res {
   padding: 6px 9px; border-radius: 7px; cursor: pointer;
@@ -1237,7 +1237,7 @@ pre.code-live {
 }
 .chat-res:hover { background: rgba(139, 92, 246, 0.16); }
 .chat-res b { display: block; font-size: 11.5px; color: var(--text-primary); }
-.chat-res span { font-size: 10.5px; color: #8fa4b8; font-family: 'Share Tech Mono', monospace; }
+.chat-res span { font-size: 10.5px; color: #8fa4b8; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; }
 
 /* === ДЕЙСТВИЯ У СООБЩЕНИЙ === */
 .msg .who { display: flex; align-items: center; gap: 8px; }
@@ -1262,10 +1262,10 @@ pre.code-live {
 }
 .msg-copy-btn:hover { opacity: 1; color: #ededed; border-color: rgba(34, 211, 238, 0.45); background: rgba(34, 211, 238, 0.12); }
 .msg-copy-btn.done { color: #4ade80; border-color: rgba(74, 222, 128, 0.45); opacity: 1; }
-.msg-tokens { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .2px; color: #70767f; white-space: nowrap; }
+.msg-tokens { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .2px; color: #70767f; white-space: nowrap; }
 .msg-meta { display: inline-flex; align-items: center; gap: 6px; opacity: 0; transition: opacity .15s; }
 .msg:hover .msg-meta, .msg:focus-within .msg-meta { opacity: 1; }
-.msg-model { font-family: 'Share Tech Mono', monospace; font-size: 10px; line-height: 1.4; color: #8fa6b8; padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 4px; white-space: nowrap; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.msg-model { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10px; line-height: 1.4; color: #8fa6b8; padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 4px; white-space: nowrap; max-width: 56vw; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 @media (max-width: 700px) {
   .msg-foot { flex-wrap: wrap; row-gap: 3px; }
   .msg-meta { flex-wrap: wrap; gap: 4px; max-width: calc(100vw - 64px); }
@@ -1354,7 +1354,7 @@ pre.code-live {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   width: 100%; padding: 7px 10px; margin: 2px 0 0;
   background: transparent; border: 1px solid transparent; border-radius: 8px;
-  font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 1.5px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 1.5px;
   color: #6f8ba0; text-transform: uppercase; cursor: pointer; transition: .15s;
 }
 .sec.acc:hover { color: #9fd8e8; background: rgba(34, 211, 238, 0.06); border-color: rgba(34, 211, 238, 0.2); }
@@ -1392,7 +1392,7 @@ pre.code-live {
   width: 100%;
   padding: 9px 4px;
   border-radius: 9px;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 10px;
   letter-spacing: .3px;
   color: #a9c6d6;
@@ -1546,7 +1546,7 @@ pre.code-live {
 }
 .lb-act {
   padding: 8px 16px; border-radius: 9px; cursor: pointer;
-  font-family: 'Share Tech Mono', monospace; font-size: 12.5px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px;
   color: #dff7ff; background: rgba(7, 12, 20, 0.86);
   border: 1px solid rgba(34, 211, 238, 0.45);
   backdrop-filter: blur(4px);
@@ -1617,7 +1617,7 @@ pre.code-live {
 .lang button {
   padding: 4px 9px; border: 0; border-radius: 6px; cursor: pointer;
   background: none; color: #7d8da4;
-  font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 1.2px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 1.2px;
   transition: color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 .lang button:hover { color: #d9f6ff; }
@@ -1659,7 +1659,7 @@ pre.code-live {
     position: absolute; top: 50%; left: 50%;
     transform: translate(-50%, -50%);
     writing-mode: vertical-rl;
-    font-family: 'Share Tech Mono', monospace;
+    font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
     font-size: 10px; letter-spacing: 6px;
     color: rgba(34, 211, 238, 0.38);
     white-space: nowrap;
@@ -1687,7 +1687,7 @@ pre.code-live {
     position: absolute; bottom: 34px; left: 50%;
     transform: translateX(-50%);
     writing-mode: vertical-rl;
-    font-family: 'Share Tech Mono', monospace;
+    font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
     font-size: 9px; letter-spacing: 1.5px;
     color: rgba(34, 211, 238, 0.22);
     white-space: nowrap;
@@ -1701,7 +1701,7 @@ pre.code-live {
     position: absolute; top: 26px; left: 50%;
     transform: translateX(-50%);
     writing-mode: vertical-rl;
-    font-family: 'Share Tech Mono', monospace;
+    font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
     font-size: 8.5px; letter-spacing: 3px;
     color: rgba(34, 211, 238, 0.20);
     white-space: nowrap;
@@ -1728,7 +1728,7 @@ pre.code-live {
   padding: 9px 11px; border-radius: 8px; outline: none;
   background: rgba(2, 6, 14, 0.7); color: #d9f6ff;
   border: 1px solid rgba(34, 211, 238, 0.22);
-  font-family: 'Share Tech Mono', monospace; font-size: 12.5px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px;
 }
 .set-row input:focus, .set-row select:focus { border-color: rgba(34,211,238,.6); box-shadow: 0 0 12px rgba(34,211,238,.15); }
 .set-actions { display: flex; gap: 8px; }
@@ -1736,7 +1736,7 @@ pre.code-live {
   padding: 7px 12px; border-radius: 8px; cursor: pointer;
   background: rgba(34, 211, 238, 0.08); color: #cfe9f5;
   border: 1px solid rgba(34, 211, 238, 0.28);
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px;
   transition: .15s;
 }
 .set-btn:hover { background: rgba(34, 211, 238, 0.18); }
@@ -1754,15 +1754,15 @@ pre.code-live {
 }
 .set-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .set-item-main b { font-size: 13px; color: #e2e2e2; }
-.set-dim { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #5b6a80; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-dim { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #5b6a80; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-item-acts { display: flex; gap: 6px; flex: 0 0 auto; }
-.set-sub { margin: 12px 0 6px; font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #22d3ee; }
+.set-sub { margin: 12px 0 6px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #22d3ee; }
 .set-models { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
 .set-model {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,.02);
   border: 1px solid rgba(34,211,238,.10);
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #cfe9f5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; color: #cfe9f5;
 }
 .set-model-acts { display: flex; gap: 6px; }
 .set-model > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1779,7 +1779,7 @@ pre.code-live {
   padding: 9px 11px; border-radius: 8px; outline: none; resize: vertical;
   background: rgba(2, 6, 14, 0.7); color: #efdfc6;
   border: 1px solid rgba(34, 211, 238, 0.22);
-  font-family: 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.5;
 }
 .set-row textarea:focus { border-color: rgba(34,211,238,.6); box-shadow: 0 0 12px rgba(34,211,238,.15); }
 .set-hint { font-size: 12px; color: #9d8e7b; margin-bottom: 10px; }
@@ -1787,7 +1787,7 @@ pre.code-live {
   display: flex; align-items: center; gap: 8px;
   padding: 7px 10px; border-radius: 8px; cursor: pointer;
   background: rgba(255,255,255,.02); border: 1px solid rgba(34,211,238,.10);
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #efdfc6;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; color: #efdfc6;
 }
 .set-tool input { accent-color: #22d3ee; width: 14px; height: 14px; flex: 0 0 14px; }
 .set-tool-name { color: #ecdbc3; flex: 0 0 auto; }
@@ -1799,7 +1799,7 @@ pre.code-live {
 /* === SETTINGS: guide tab === */
 .guide { display: flex; flex-direction: column; gap: 12px; }
 .guide-item { padding: 12px 14px; border-radius: 10px; background: rgba(34, 211, 238, 0.04); border: 1px solid rgba(34, 211, 238, 0.14); }
-.guide-h { font-family: 'Share Tech Mono', monospace; font-size: 12.5px; color: #ecdbc3; margin-bottom: 6px; }
+.guide-h { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px; color: #ecdbc3; margin-bottom: 6px; }
 .guide-b { font-size: 13.5px; line-height: 1.55; color: #cdbba4; }
 .guide-b a { color: #22d3ee; text-decoration: underline; text-underline-offset: 2px; }
 .guide-b a:hover { color: #7ff0ff; }
@@ -1828,7 +1828,7 @@ pre.code-live {
   margin-top: 12px; padding: 12px 14px; max-height: 260px; overflow: auto;
   background: rgba(2, 6, 14, 0.7); border: 1px solid rgba(34, 211, 238, 0.18);
   border-radius: 8px; color: #cdbba4;
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5;
   white-space: pre-wrap;
 }
 #spPrompt { min-height: 180px; }
@@ -1851,7 +1851,7 @@ pre.code-live {
   border-radius: var(--radius-sm); cursor: pointer;
   background: rgba(34, 211, 238, 0.07);
   border: 1px solid rgba(34, 211, 238, 0.28);
-  color: #cdbba4; font-family: 'Share Tech Mono', monospace; font-size: 11.5px;
+  color: #cdbba4; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px;
   transition: background .15s, border-color .15s, box-shadow .15s;
 }
 .model-pick:hover { background: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.5); }
@@ -1874,12 +1874,12 @@ pre.code-live {
   display: flex; align-items: center; gap: 8px; width: 100%;
   padding: 8px 10px; background: none; border: 0; border-radius: 8px;
   cursor: pointer; color: #cdbba4; text-align: left;
-  font-family: 'Share Tech Mono', monospace; font-size: 12px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px;
 }
 .mm-item:hover { background: rgba(34, 211, 238, 0.12); }
 .mm-item.active { background: rgba(34, 211, 238, 0.16); color: #ededed; }
 .mm-group + .mm-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(34, 211, 238, 0.12); }
-.mm-group-title { font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; color: #7f8b9c; padding: 4px 10px 3px; user-select: none; }
+.mm-group-title { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; color: #7f8b9c; padding: 4px 10px 3px; user-select: none; }
 .mm-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-ctx { font-size: 10px; color: #7d8da4; flex: 0 0 auto; }
 
@@ -1921,7 +1921,7 @@ pre.code-live {
   max-width: 62%; height: 30px; padding: 0 6px; margin-left: -2px;
   border: 0; border-radius: 7px; cursor: pointer;
   background: transparent; box-shadow: none;
-  color: #9fb0c4; font-family: 'Share Tech Mono', monospace; font-size: 12px;
+  color: #9fb0c4; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px;
   transition: background .15s, color .15s;
 }
 .model-pick:hover { background: rgba(255, 255, 255, 0.06); color: #cdbba4; border-color: transparent; box-shadow: none; }
@@ -2044,7 +2044,7 @@ pre.code-live {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
   padding: 3px 5px 3px 3px; border-radius: 7px;
   background: rgba(255,255,255,.04); border: 1px solid rgba(186,190,200,.18);
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #cdbba4;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; color: #cdbba4;
 }
 .attach-chip img { width: 26px; height: 26px; object-fit: cover; border-radius: 4px; display: block; }
 .attach-chip .ac-ic { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
@@ -2067,10 +2067,10 @@ pre.code-live {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 5px 8px; border-radius: 7px; cursor: pointer;
   background: rgba(34, 211, 238, 0.07); border: 1px solid rgba(34, 211, 238, 0.26);
-  color: #cde7f2; font-family: 'Share Tech Mono', monospace; font-size: 11px;
+  color: #cde7f2; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px;
 }
 .am-head button:hover, .fm-toolbar button:hover { background: rgba(34, 211, 238, 0.16); border-color: rgba(34, 211, 238, 0.5); }
-.am-path { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #9d8e7b; padding: 0 2px; }
+.am-path { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; color: #9d8e7b; padding: 0 2px; }
 .am-crumb { color: #8fd9ea; cursor: pointer; }
 .am-crumb:hover { color: #d8fbff; text-decoration: underline; }
 .am-sep { opacity: .5; }
@@ -2078,7 +2078,7 @@ pre.code-live {
 .am-item {
   display: flex; align-items: center; gap: 8px; padding: 6px 7px;
   border-radius: 7px; cursor: pointer; color: #cdbba4;
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px;
 }
 .am-item:hover { background: rgba(34, 211, 238, 0.10); }
 .am-item.active { background: rgba(34, 211, 238, 0.14); color: #ededed; }
@@ -2093,8 +2093,8 @@ pre.code-live {
 .am-act:hover { background: rgba(34,211,238,.15); color: #ededed; }
 .am-act.on { color: #22d3ee; }
 .am-del:hover { background: rgba(255, 80, 80, 0.15); color: #ff8b8b; }
-.am-empty { padding: 12px 8px; color: #7d8da4; font-family: 'Share Tech Mono', monospace; font-size: 11.5px; text-align: center; }
-.am-hint { font-size: 10px; color: #6d7c90; text-align: center; font-family: 'Share Tech Mono', monospace; padding-top: 2px; }
+.am-empty { padding: 12px 8px; color: #7d8da4; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; text-align: center; }
+.am-hint { font-size: 10px; color: #6d7c90; text-align: center; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; padding-top: 2px; }
 
 .fm-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .fm-list { max-height: 52vh; }
@@ -2111,7 +2111,7 @@ pre.code-live {
 
 /* === FILES IN MEMORY: dblclick open, selection, text file viewer === */
 #memBody .am-item.sel { background: rgba(34, 211, 238, 0.10); }
-.am-dblhint { font-size: 10px; color: #6d7c90; text-align: center; font-family: 'Share Tech Mono', monospace; padding-top: 6px; }
+.am-dblhint { font-size: 10px; color: #6d7c90; text-align: center; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; padding-top: 6px; }
 
 .file-view {
   position: fixed; inset: 0; z-index: 300;
@@ -2130,19 +2130,19 @@ pre.code-live {
 .fv-head {
   display: flex; align-items: center; gap: 8px;
   padding: 10px 12px; border-bottom: 1px solid rgba(34, 211, 238, 0.16);
-  font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #cfe9f5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; color: #cfe9f5;
 }
 .fv-head span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fv-btn {
   background: rgba(34, 211, 238, 0.07); border: 1px solid rgba(34, 211, 238, 0.26);
   color: #cde7f2; border-radius: 6px; cursor: pointer; font-size: 12px;
-  padding: 3px 8px; font-family: 'Share Tech Mono', monospace;
+  padding: 3px 8px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
 }
 .fv-btn:hover { background: rgba(34, 211, 238, 0.16); }
 .fv-body {
   flex: 1; margin: 0; padding: 12px 14px; overflow: auto;
   background: transparent; color: #cdbba4;
-  font-family: 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.5;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.5;
   white-space: pre-wrap; word-break: break-word;
   scrollbar-width: thin; scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
 }
@@ -2154,7 +2154,7 @@ pre.code-live {
 
 /* === ATTACH: inline status (no alert dialogs), bigger delete target === */
 .attach-status {
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #8fd9ea;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; color: #8fd9ea;
   padding: 0 2px 2px;
 }
 .attach-status[hidden] { display: none; }
@@ -2246,7 +2246,7 @@ pre.code-live {
   border: 1px solid rgba(34, 211, 238, 0.30);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
   z-index: 62; max-width: min(420px, 88vw);
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: var(--text-primary);
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; color: var(--text-primary);
 }
 .voice-panel[hidden] { display: none; }
 .vp-mic { display: inline-flex; color: #22d3ee; animation: vpMicBlink 1s ease-in-out infinite; }
@@ -2281,7 +2281,7 @@ pre.code-live {
   background: rgba(34, 211, 238, 0.08);
   border: 1px solid rgba(34, 211, 238, 0.28);
   color: #8fd9ea; border-radius: 6px; cursor: pointer;
-  font-family: 'Share Tech Mono', monospace; font-size: 10px; line-height: 1;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10px; line-height: 1;
   padding: 4px 5px; min-width: 28px;
 }
 .vp-lang:hover { background: rgba(34, 211, 238, 0.18); color: #ededed; }
@@ -2475,7 +2475,7 @@ pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: paddi
   background: #0f0f0f;
 }
 #confirmModal .modal-head > span {
-  font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: 1px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: 1px;
   color: #ff8b8b; text-transform: uppercase;
 }
 @media (max-width: 860px) {
@@ -2488,7 +2488,7 @@ pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: paddi
 .mcp-tools { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; width: 100%; }
 .mcp-tool {
   display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline;
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #cdbba4;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; color: #cdbba4;
 }
 .mcp-tool code { color: #22d3ee; background: transparent; border: 0; padding: 0; font-size: 11px; }
 .mcp-tool span { color: #9d8e7b; }
@@ -2515,23 +2515,23 @@ pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: paddi
   background: #0d0d0d; font-family: 'Rajdhani', sans-serif;
 }
 .mcp-card-head {
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #8fd9ea;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; color: #8fd9ea;
   letter-spacing: .4px; margin-bottom: 6px; text-transform: uppercase;
 }
 .mcp-card-body { font-size: 13px; color: #cdbba4; line-height: 1.45; display: flex; flex-direction: column; gap: 4px; }
 .mcp-card-body b { color: #efdfc6; font-size: 14px; }
-.mcp-card-tr { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; margin-left: 6px; }
+.mcp-card-tr { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; margin-left: 6px; }
 .mcp-card-body code {
-  display: block; font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #e6d7c0;
+  display: block; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; color: #e6d7c0;
   background: #070707; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px;
   padding: 6px 8px; white-space: pre-wrap; word-break: break-word;
 }
-.mcp-card-keys { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
+.mcp-card-keys { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
 .mcp-card-reason { font-size: 12.5px; color: #b8a78f; font-style: italic; }
 .mcp-card-warn { font-size: 11.5px; color: #ffb38a; }
 .mcp-card-actions { display: flex; gap: 8px; margin-top: 8px; }
 .mcp-card-actions .set-btn { min-width: 110px; text-align: center; }
-.mcp-card-status { margin-top: 6px; font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #8fd9ea; word-break: break-word; }
+.mcp-card-status { margin-top: 6px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; color: #8fd9ea; word-break: break-word; }
 .mcp-card.accepted { border-color: rgba(0, 255, 65, 0.35); }
 .mcp-card.accepted .mcp-card-status { color: #38e8a6; }
 .mcp-card.rejected { opacity: .75; border-color: rgba(255, 255, 255, 0.12); }
@@ -2580,10 +2580,10 @@ body.files-open .files-panel { margin-right: 0; }
   flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   padding: 6px 8px; border-radius: 7px; cursor: pointer;
   background: #141414; border: 1px solid rgba(255, 255, 255, 0.10); color: #d6c4ab;
-  font-family: 'Share Tech Mono', monospace; font-size: 10.5px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px;
 }
 .fp-tools button:hover { background: #1c1c1c; border-color: rgba(34, 211, 238, 0.45); }
-.fp-path { padding: 8px 10px 4px; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
+.fp-path { padding: 8px 10px 4px; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
 .fp-list {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 8px 10px;
   display: flex; flex-direction: column; gap: 2px;
@@ -2591,7 +2591,7 @@ body.files-open .files-panel { margin-right: 0; }
 }
 .fp-hint {
   padding: 8px 10px 10px; border-top: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 10px; color: #6d7c90; font-family: 'Share Tech Mono', monospace; text-align: center;
+  font-size: 10px; color: #6d7c90; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; text-align: center;
 }
 .files-overlay { display: none; }
 @media (max-width: 860px) {
@@ -2607,7 +2607,7 @@ body.files-open .files-panel { margin-right: 0; }
 }
 
 
-/* === CHAT FONT: Inter 15px (markdown code stays Share Tech Mono 13px) === */
+/* === CHAT FONT: Inter 15px (markdown code stays JetBrains Mono 13px) === */
 .msg .bubble {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 15px;
@@ -2621,9 +2621,9 @@ body.files-open .files-panel { margin-right: 0; }
 .cron-card { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12); border-radius: 9px; padding: 10px 12px; }
 .cron-card.off { opacity: .6; }
 .cron-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 4px; }
-.cron-id { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; color: #7d8da4; }
+.cron-id { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #7d8da4; }
 .cron-line { font-size: 12px; color: #b9c7d6; line-height: 1.45; word-break: break-word; }
-.cron-line code { font-family: 'Share Tech Mono', monospace; color: #8fd9ea; }
+.cron-line code { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; color: #8fd9ea; }
 .cron-pr { color: #8fa0b4; font-size: 11.5px; margin-top: 2px; }
 .cron-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cron-actions .set-btn { padding: 5px 10px; font-size: 11.5px; }
@@ -2634,7 +2634,7 @@ body.files-open .files-panel { margin-right: 0; }
 .ci-top b { flex: 1 1 auto; min-width: 0; }
 .ci-badge {
   flex: 0 0 auto; display: inline-block; padding: 1px 5px; border-radius: 4px;
-  font-family: 'Share Tech Mono', monospace; font-size: 8.5px; font-weight: 600;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 8.5px; font-weight: 600;
   letter-spacing: 0.3px; color: #8fd9ea; background: rgba(34,211,238,0.10);
   border: 1px solid rgba(34,211,238,0.25); line-height: 1.35;
 }
@@ -2645,7 +2645,7 @@ body.files-open .files-panel { margin-right: 0; }
 .ts-node svg { width: 12px; height: 12px; display: block; }
 
 /* Header: + new chat button next to settings gear */
-.gear.top-new-chat { font-size: 18px; font-weight: 500; color: #8fd9ea; font-family: 'Share Tech Mono', monospace; padding-bottom: 2px; }
+.gear.top-new-chat { font-size: 18px; font-weight: 500; color: #8fd9ea; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; padding-bottom: 2px; }
 .gear.top-new-chat:hover { color: #d9f6ff; }
 @media (max-width: 860px) { .gear.top-new-chat { font-size: 19px; } }
 
@@ -2663,7 +2663,7 @@ body.files-open .files-panel { margin-right: 0; }
 .edit-actions { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .edit-actions button {
   padding: 6px 12px; border-radius: 8px; cursor: pointer;
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .3px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .3px;
   background: rgba(34, 211, 238, 0.10); color: #cfe9f5;
   border: 1px solid rgba(34, 211, 238, 0.28); transition: .15s;
 }
@@ -2732,11 +2732,11 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-body-wrap::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 5px; border: 2px solid #050505; }
 .fv-body-wrap::-webkit-scrollbar-thumb:hover { background: #4d4d4d; }
 .fv-body-wrap::-webkit-scrollbar-corner { background: #050505; }
-.fv-loading { padding: 18px 16px; font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #9a9a9a; }
+.fv-loading { padding: 18px 16px; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; color: #9a9a9a; }
 .fv-code-grid { display: flex; align-items: stretch; width: max-content; min-width: 100%; }
 .fv-lines {
   flex: 0 0 auto; margin: 0; padding: 12px 10px 14px 14px;
-  font-family: 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.55;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.55;
   color: #606060; text-align: right; white-space: pre; user-select: none;
   position: sticky; left: 0; z-index: 2;
   background: #050505; border-right: 1px solid rgba(255,255,255,0.055);
@@ -2745,7 +2745,7 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-code { margin: 0; padding: 12px 16px 14px 10px; background: transparent; white-space: pre; tab-size: 4; width: max-content; min-width: 100%; box-sizing: border-box; }
 .fv-code code, .fv-code code.hljs {
   display: block; padding: 0; background: transparent !important;
-  font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', ui-monospace, monospace;
   font-size: 12.5px; line-height: 1.55; color: #e6e6e6; white-space: pre;
 }
 .fv-media { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px; }
@@ -2754,14 +2754,14 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-frame { display: block; width: 100%; height: calc(min(88vh, 860px) - 86px); min-height: 320px; border: 0; background: #fff; }
 .fv-media-audio { padding: 22px 18px; }
 .fv-media-ic { font-size: 30px; }
-.fv-media-name { font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #e6e6e6; text-align: center; word-break: break-all; }
+.fv-media-name { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; color: #e6e6e6; text-align: center; word-break: break-all; }
 .fv-audio { width: 100%; max-width: 560px; }
 .fv-media-video { padding: 10px; }
 .fv-video { max-width: 100%; max-height: calc(min(88vh, 860px) - 86px); border-radius: 8px; background: #000; }
 .fv-binary { padding: 26px 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .fv-bin-ic { font-size: 34px; }
-.fv-bin-name { font-family: 'Share Tech Mono', monospace; font-size: 13px; color: #e6e6e6; word-break: break-all; }
-.fv-bin-meta { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #9a9a9a; }
+.fv-bin-name { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 13px; color: #e6e6e6; word-break: break-all; }
+.fv-bin-meta { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; color: #9a9a9a; }
 .fv-bin-hint { font-size: 12px; color: #9a9a9a; max-width: 420px; line-height: 1.5; margin: 2px 0 8px; }
 .fv-bin-dl { padding: 7px 14px; }
 @media (max-width: 860px) {
@@ -2779,7 +2779,7 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-edit-hl {
   position: absolute; inset: 0; margin: 0; padding: 12px 16px; overflow: hidden; pointer-events: none;
   background: #050505; white-space: pre; tab-size: 4;
-  font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', ui-monospace, monospace;
   font-size: 12.5px; line-height: 1.55; color: #e6e6e6;
 }
 .fv-edit-hl code, .fv-edit-hl code.hljs {
@@ -2791,7 +2791,7 @@ body.files-open .files-panel { margin-right: 0; }
   position: relative; flex: 1 1 auto; align-self: stretch; width: 100%; height: 100%; min-height: 0; max-height: none !important; margin: 0; box-sizing: border-box;
   resize: none; border: 0; outline: none; padding: 12px 16px;
   background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: #ffffff;
-  font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', ui-monospace, monospace;
   font-size: 12.5px; line-height: 1.55; white-space: pre; overflow: auto; tab-size: 4;
   scrollbar-width: thin; scrollbar-color: #3a3a3a #050505;
 }
@@ -2803,7 +2803,7 @@ body.files-open .files-panel { margin-right: 0; }
 .fv-edit-ta::-webkit-scrollbar-corner { background: #050505; }
 .fv-edit-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid rgba(255,255,255,0.08); }
 .fv-edit-msg { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: 'Share Tech Mono', monospace; font-size: 11.5px; color: #9a9a9a; }
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; color: #9a9a9a; }
 .fv-edit-msg.err { color: #ff8b8b; }
 .fv-edit-save { background: rgba(255,255,255,0.10) !important; color: #ffffff !important; border-color: rgba(255,255,255,0.28) !important; font-weight: 600; }
 .fv-edit-save:hover { background: rgba(255,255,255,0.18) !important; }
@@ -2867,14 +2867,14 @@ body.files-open .files-panel { margin-right: 0; }
   border-top: 1px solid rgba(255, 255, 255, 0.07); background: #050505;
 }
 .fp-term-head { display: flex; align-items: center; gap: 6px; padding: 7px 10px; cursor: pointer; user-select: none; }
-.fp-term-title { flex: 1; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 0.7px; color: #cdbba4; text-transform: uppercase; }
+.fp-term-title { flex: 1; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: 0.7px; color: #cdbba4; text-transform: uppercase; }
 .fp-term-toggle { width: 22px; height: 22px; font-size: 10px; }
 .fp-term-body { border-top: 1px solid rgba(255, 255, 255, 0.05); min-height: 0; }
 .fp-term.collapsed .fp-term-body { display: none; }
 .fp-term-screen {
   height: 228px; max-height: 35dvh; overflow-y: auto; overscroll-behavior: contain;
   padding: 8px 10px; background: #030303;
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #d6d6d6;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #d6d6d6;
   white-space: normal; word-break: break-word;
   scrollbar-width: thin; scrollbar-color: #333 #030303;
 }
@@ -2891,12 +2891,12 @@ body.files-open .files-panel { margin-right: 0; }
 .fp-term-line { display: flex; align-items: baseline; gap: 0; margin: 0; padding: 0; min-height: 1.5em; }
 .fp-term-prompt {
   flex: 0 1 auto; min-width: 36px;
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #4ade80;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #4ade80;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fp-term-in {
   flex: 1 1 60px; min-width: 60px; margin: 0; padding: 0 0 0 6px; border: 0; outline: none;
-  background: transparent; color: #f0f0f0; font-family: 'Share Tech Mono', monospace;
+  background: transparent; color: #f0f0f0; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-size: 11px; line-height: 1.5; caret-color: #4ade80;
 }
 @media (max-width: 860px) {
@@ -2915,7 +2915,7 @@ body.files-open .files-panel { margin-right: 0; }
 /* === TERMINAL RUNNING STATE (long command) === */
 .fp-term-line.running { justify-content: space-between; }
 .fp-term-running-label {
-  flex: 1 1 auto; font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5;
+  flex: 1 1 auto; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5;
   color: #8a9bb0; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fp-term-stop {
@@ -2966,7 +2966,7 @@ body.files-open .files-panel { margin-right: 0; }
   height: 30px; padding: 0 6px; margin-left: -2px; margin-right: auto;
   border: 0; border-radius: 7px; cursor: pointer;
   background: transparent; color: #9fb0c4;
-  font-family: 'Share Tech Mono', monospace; font-size: 11px; line-height: 1;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; line-height: 1;
   transition: background .15s, color .15s;
 }
 .ctx-pick:hover { background: rgba(255, 255, 255, 0.06); color: #cdbba4; }
@@ -2990,7 +2990,7 @@ body.files-open .files-panel { margin-right: 0; }
 .ctx-opt {
   display: block; width: 100%; padding: 5px 0; border: 0; border-radius: 6px;
   background: transparent; color: #9fb0c4; cursor: pointer; text-align: center;
-  font-family: 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.25;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.25;
   transition: background .12s, color .12s;
 }
 .ctx-opt:hover { background: rgba(34, 211, 238, 0.12); color: #ededed; }
@@ -3043,7 +3043,7 @@ body.topbar-hidden .chat { padding-top: 20px; }
 .mcp-tool, .mcp-card-head, .mcp-card-tr, .mcp-card-keys, .mcp-card-body code, .mcp-card-status,
 .am-head button, .fm-toolbar button, .guide-h, .sp-default,
 .cron-id, .fv-media-name, .fv-bin-meta, .fv-edit-msg, .fv-loading, .fv-lines {
-  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+  font-family: 'JetBrains Mono', 'JetBrains Mono', 'Share Tech Mono', monospace;
   font-weight: 700;
   text-shadow: none;
   letter-spacing: 0;
