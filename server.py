@@ -1115,6 +1115,26 @@ class Handler(SimpleHTTPRequestHandler):
     def do_HEAD(self):
         if not self._guard():
             return
+        _p = urllib.parse.urlparse(self.path).path
+        _dynamic = {
+            "/": "index.html", "/index.html": "index.html",
+            "/login": "login.html", "/login.html": "login.html",
+            "/games.html": "games.html", "/cards.html": "cards.html", "/domino.html": "domino.html",
+        }
+        if _p in _dynamic:
+            fp = BASE_DIR / _dynamic[_p]
+            if not fp.exists():
+                self.send_response(404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(fp.stat().st_size))
+            self.end_headers()
+            return
         return super().do_HEAD()
 
     def do_POST(self):
