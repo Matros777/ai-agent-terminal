@@ -413,6 +413,9 @@ PUBLIC_PATHS = {
     "/assets/ai-agent-16x9.png",
     "/assets/og-cover.jpg",
     "/assets/logo.png",
+    "/assets/logo-128.webp",
+    "/assets/logo-384.webp",
+    "/css/fonts.css",
     "/manifest.webmanifest", "/assets/icon-192.png", "/assets/icon-512.png",
     "/icon.svg", "/icon-192.png",
     "/favicon-16x16.png", "/favicon-32x32.png", "/favicon-48x48.png",
@@ -1072,6 +1075,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path in PUBLIC_PATHS:
             return True
         if path.startswith("/assets/icon-") and path.endswith(".png"):
+            return True
+        if path.startswith("/assets/fonts/") and path.endswith(".woff2"):
             return True
         if self._session():
             return True
