@@ -3745,3 +3745,15 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
    the backdrop, the click fired on #lightbox and closeViewer() closed the viewer.
    ========================================================================= */
 #lightbox .lb-nav:active { transform: translateY(-50%) scale(.97); }
+
+/* =========================================================================
+   D-D11: text-file icon — 🗎 on desktop, ✉ on touch devices (2026-12-20)
+   Android Chrome renders U+1F5CE as a tiny triangle, so phones get the envelope glyph
+   ========================================================================= */
+.ic-doc, .ic-msg { line-height: 1; }
+.pd-ic .ic-msg, .ac-ic .ic-msg, .am-ic .ic-msg { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .pd-ic .ic-doc, .ac-ic .ic-doc, .am-ic .ic-doc { display: none; }
+  .pd-ic .ic-msg, .ac-ic .ic-msg, .am-ic .ic-msg { display: inline; }
+  .ac-ic .ic-msg, .am-ic .ic-msg { font-size: 15px; }
+}
