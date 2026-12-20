@@ -3543,3 +3543,9 @@ button, a, [role="button"] {
 .msg { animation: pop .18s cubic-bezier(.4, 0, .2, 1); }
 @keyframes uiFadeIn { from { opacity: 0; } to { opacity: 1; } }
 .msg .bubble pre, .msg .bubble .table-wrap, .msg .bubble blockquote { animation: uiFadeIn .16s ease both; }
+/* =========================================================================
+   D-F1: contrast polish (2026-12-20)
+   --fg-muted 4.3:1 -> same neutral as --fg-3 (5.1:1+ on all surfaces)
+   ========================================================================= */
+:root { --fg-muted: #7c828a; }
+.hint { color: var(--fg-3); }
