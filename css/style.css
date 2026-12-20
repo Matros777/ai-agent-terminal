@@ -3508,3 +3508,38 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
 .fp-term-title { color: var(--accent); letter-spacing: .08em; }
 .fp-hint { color: var(--fg-3); }
 .cron-card { background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--r-m); }
+/* =========================================================================
+   D-E: motion + accessibility CSS (2026-12-20)
+   ========================================================================= */
+/* E1: respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* E2: visible keyboard focus on controls (inputs keep their own focus styles) */
+:where(button, a, [tabindex], summary, [role="button"]):focus-visible {
+  outline: 2px solid rgba(205, 187, 164, .55);
+  outline-offset: 2px;
+}
+:where(input, select, textarea):focus-visible { outline: none; }
+#input:focus-visible { outline: none; }
+.ts-row:focus-visible { outline: 2px solid rgba(205, 187, 164, .55); outline-offset: 2px; }
+
+/* E3: calm micro-transitions */
+button, a, [role="button"] {
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+@media (hover: hover) {
+  button:not(:disabled):active { transform: scale(.97); }
+}
+
+/* E4: calm entrance for blocks that appear after streaming */
+.msg { animation: pop .18s cubic-bezier(.4, 0, .2, 1); }
+@keyframes uiFadeIn { from { opacity: 0; } to { opacity: 1; } }
+.msg .bubble pre, .msg .bubble .table-wrap, .msg .bubble blockquote { animation: uiFadeIn .16s ease both; }
