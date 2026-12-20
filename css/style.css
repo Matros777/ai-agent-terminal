@@ -3737,3 +3737,11 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
   .msg .bubble .gen-image { max-width: min(72vw, 240px); max-height: 180px; margin: 6px 0; border-radius: var(--r-s); }
   .msg.user .bubble .gen-image { max-width: min(68vw, 220px); max-height: 170px; }
 }
+
+/* =========================================================================
+   D-D10: lightbox arrows must not jump on press (2026-12-20)
+   global `button:not(:disabled):active { transform: scale(.97) }` overrode
+   translateY(-50%): on mousedown the arrow dropped ~32px, mouseup landed on
+   the backdrop, the click fired on #lightbox and closeViewer() closed the viewer.
+   ========================================================================= */
+#lightbox .lb-nav:active { transform: translateY(-50%) scale(.97); }
