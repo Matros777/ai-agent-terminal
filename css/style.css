@@ -3731,11 +3731,14 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
   transform: none;
   filter: brightness(1.04);
 }
-/* user attachments (pasted/uploaded images) keep the same compact size */
-.msg.user .bubble .gen-image { max-width: min(100%, 280px); max-height: 210px; }
+/* user attachments (pasted/uploaded images) keep the same compact size.
+   No min(100%, N) here: inside the shrink-to-fit inline-block user bubble a cyclic
+   percentage in min() inflates the bubble's preferred width (~+100px), leaving an
+   empty strip to the right of a short text + image. Plain px caps hug the content. */
+.msg.user .bubble .gen-image { max-width: 280px; max-height: 210px; }
 @media (max-width: 860px) {
   .msg .bubble .gen-image { max-width: min(72vw, 240px); max-height: 180px; margin: 6px 0; border-radius: var(--r-s); }
-  .msg.user .bubble .gen-image { max-width: min(68vw, 220px); max-height: 170px; }
+  .msg.user .bubble .gen-image { max-width: 220px; max-height: 170px; }
 }
 
 /* =========================================================================
