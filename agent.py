@@ -910,6 +910,41 @@ def _is_decision(obj) -> bool:
     return isinstance(obj, dict) and ("tool" in obj or "final" in obj)
 
 
+def _parse_decisions(raw: str) -> list:
+    """Все JSON-решения из ответа модели по порядку.
+    Модель иногда шлёт несколько JSON-объектов подряд (с текстом перед ними) — берём все,
+    а не только первый, чтобы вызовы инструментов не терялись."""
+    if not raw:
+        return []
+    s = raw.strip()
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.DOTALL)
+    if m:
+        s = m.group(1)
+    out = []
+    dec = json.JSONDecoder(strict=False)
+    i = 0
+    while True:
+        a = s.find("{", i)
+        if a == -1:
+            break
+        try:
+            obj, end = dec.raw_decode(s[a:])
+        except Exception:
+            i = a + 1
+            continue
+        if _is_decision(obj):
+            out.append(obj)
+        i = a + end
+    if not out:
+        try:
+            obj = _parse_json(raw)
+            if _is_decision(obj):
+                out.append(obj)
+        except Exception:
+            pass
+    return out
+
+
 def _parse_json(raw: str) -> dict:
     raw = raw.strip()
     m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw, re.DOTALL)
@@ -1144,83 +1179,92 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     vision_note = None
     seen = {}
     _steps = int(settings.load().get('steps_limit') or 10)
+    decisions_q = []   # очередь вызовов, если модель прислала несколько JSON-решений в одном ответе
     for step_i in range(1, _steps + 1):
         _steer_drain(steer, messages, emit)
-        try:
-            _u = {}
-            if emit is not None:
-                raw = ""
-                for _chunk in _llm_chat_stream(messages, usage_out=_u):
-                    raw += _chunk
-                    _pf = _partial_final(raw)
-                    if _pf is not None:
-                        emit({"type": "text", "text": _pf})
-                used_model, fell_back = get_model(), False
-            else:
-                raw, used_model, fell_back = _llm_chat_safe(messages, log, usage_out=_u)
-            _usage_merge(usage_total, _u)
+        if decisions_q:
+            decision = decisions_q.pop(0)
+            raw = json.dumps(decision, ensure_ascii=False)
+        else:
             try:
-                if used_model and used_model not in models_used:
-                    models_used.append(used_model)
-            except Exception:
-                pass
-            if fell_back and not fallback_note:
-                if _en:
-                    fallback_note = (f"_{_model_name(get_model())} was overloaded — "
-                                     f"answer received from {_model_name(used_model)}._")
+                _u = {}
+                if emit is not None:
+                    raw = ""
+                    for _chunk in _llm_chat_stream(messages, usage_out=_u):
+                        raw += _chunk
+                        _pf = _partial_final(raw)
+                        if _pf is not None:
+                            emit({"type": "text", "text": _pf})
+                    used_model, fell_back = get_model(), False
                 else:
-                    fallback_note = (f"_{_model_name(get_model())} был перегружен — "
-                                     f"ответ получен от {_model_name(used_model)}._")
-        except LLMCallError as e:
-            log(f"  ❌ API {e.code}: {e.body[:200]}")
-            if has_images and not vision_retry and e.code and 400 <= e.code < 500:
-                vision_retry = True
-                has_images = False
-                if _en:
-                    vision_note = (f"⚠ Model {_model_name(get_model())} rejected the image (HTTP {e.code}). "
-                                   "Pick a vision-capable model (e.g. ASI1) and retry.")
+                    raw, used_model, fell_back = _llm_chat_safe(messages, log, usage_out=_u)
+                _usage_merge(usage_total, _u)
+                try:
+                    if used_model and used_model not in models_used:
+                        models_used.append(used_model)
+                except Exception:
+                    pass
+                if fell_back and not fallback_note:
+                    if _en:
+                        fallback_note = (f"_{_model_name(get_model())} was overloaded — "
+                                         f"answer received from {_model_name(used_model)}._")
+                    else:
+                        fallback_note = (f"_{_model_name(get_model())} был перегружен — "
+                                         f"ответ получен от {_model_name(used_model)}._")
+            except LLMCallError as e:
+                log(f"  ❌ API {e.code}: {e.body[:200]}")
+                if has_images and not vision_retry and e.code and 400 <= e.code < 500:
+                    vision_retry = True
+                    has_images = False
+                    if _en:
+                        vision_note = (f"⚠ Model {_model_name(get_model())} rejected the image (HTTP {e.code}). "
+                                       "Pick a vision-capable model (e.g. ASI1) and retry.")
+                    else:
+                        vision_note = (f"⚠ Модель {_model_name(get_model())} не приняла изображение (HTTP {e.code}). "
+                                       "Выбери модель с поддержкой зрения (например ASI1) и повтори.")
+                    for _m in messages:
+                        if _m.get("role") == "user" and isinstance(_m.get("content"), list):
+                            _m["content"] = user_text + "\n\n[Изображение не передано: модель его не приняла.]"
+                    log("  ↺ модель не приняла изображение — повторяю без картинок")
+                    continue
+                if e.retryable:
+                    if _en:
+                        msg = (f"⚠ Provider is overloaded (HTTP {e.code}). "
+                               f"Tried {LLM_MAX_ATTEMPTS} times — still busy. "
+                               "Wait a minute and retry, or pick another model in the selector.")
+                    else:
+                        msg = (f"⚠ Провайдер перегружен (HTTP {e.code}). "
+                               f"Повторил {LLM_MAX_ATTEMPTS} раза — не отпустило. "
+                               "Подожди минуту и повтори или выбери другую модель в селекторе.")
                 else:
-                    vision_note = (f"⚠ Модель {_model_name(get_model())} не приняла изображение (HTTP {e.code}). "
-                                   "Выбери модель с поддержкой зрения (например ASI1) и повтори.")
-                for _m in messages:
-                    if _m.get("role") == "user" and isinstance(_m.get("content"), list):
-                        _m["content"] = user_text + "\n\n[Изображение не передано: модель его не приняла.]"
-                log("  ↺ модель не приняла изображение — повторяю без картинок")
-                continue
-            if e.retryable:
+                    if _en:
+                        msg = (f"⚠ LLM API is unavailable (HTTP {e.code}). "
+                               "Try another model from the selector or retry later.")
+                    else:
+                        msg = (f"⚠ LLM API недоступен (HTTP {e.code}). "
+                               "Попробуй другую модель из селектора или повтори позже.")
+                _fin = msg
+                if emit is not None:
+                    emit({"type": "final", "text": _fin})
+                return {"steps": steps, "final": _fin}
+            except Exception as e:
+                log(f"  ❌ Сеть: {e}")
                 if _en:
-                    msg = (f"⚠ Provider is overloaded (HTTP {e.code}). "
-                           f"Tried {LLM_MAX_ATTEMPTS} times — still busy. "
-                           "Wait a minute and retry, or pick another model in the selector.")
+                    _fin = f"⚠ Could not reach the LLM API ({get_model()}). Retry later."
                 else:
-                    msg = (f"⚠ Провайдер перегружен (HTTP {e.code}). "
-                           f"Повторил {LLM_MAX_ATTEMPTS} раза — не отпустило. "
-                           "Подожди минуту и повтори или выбери другую модель в селекторе.")
-            else:
-                if _en:
-                    msg = (f"⚠ LLM API is unavailable (HTTP {e.code}). "
-                           "Try another model from the selector or retry later.")
-                else:
-                    msg = (f"⚠ LLM API недоступен (HTTP {e.code}). "
-                           "Попробуй другую модель из селектора или повтори позже.")
-            _fin = msg
-            if emit is not None:
-                emit({"type": "final", "text": _fin})
-            return {"steps": steps, "final": _fin}
-        except Exception as e:
-            log(f"  ❌ Сеть: {e}")
-            if _en:
-                _fin = f"⚠ Could not reach the LLM API ({get_model()}). Retry later."
-            else:
-                _fin = f"⚠ Не удалось связаться с LLM API ({get_model()}). Повтори позже."
-            if emit is not None:
-                emit({"type": "final", "text": _fin})
-            return {"steps": steps, "final": _fin}
-        try:
-            decision = _normalize_decision(_parse_json(raw))
-        except json.JSONDecodeError:
-            final = raw.strip()
-            break
+                    _fin = f"⚠ Не удалось связаться с LLM API ({get_model()}). Повтори позже."
+                if emit is not None:
+                    emit({"type": "final", "text": _fin})
+                return {"steps": steps, "final": _fin}
+            try:
+                decision = _normalize_decision(_parse_json(raw))
+            except json.JSONDecodeError:
+                final = raw.strip()
+                break
+            # пачка JSON-решений в одном ответе модели — выполняем по очереди, не теряя остальные
+            _batch = _parse_decisions(raw)
+            if len(_batch) > 1:
+                decisions_q = [_normalize_decision(_d) for _d in _batch[1:]]
         if "final" in decision:
             # модель решила ответить без инструмента, хотя тема требует данных
             if (not steps) and (not nudged) and _needs_tool(user_message):
