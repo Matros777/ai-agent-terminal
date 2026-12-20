@@ -3262,3 +3262,45 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
   background: linear-gradient(90deg, transparent, rgba(205, 187, 164, .55), transparent);
   box-shadow: none;
 }
+/* =========================================================================
+   D-D1: sidebar (2026-12-20) — rhythm, readable footer labels, brand block
+   ========================================================================= */
+.brand { padding: 18px 16px 12px; }
+.brand .logo { width: 40px; height: 40px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line-1); box-shadow: var(--inset-hi); overflow: hidden; }
+.brand .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand h1 { font-size: 16px; letter-spacing: 1.2px; }
+.brand .st { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: .14em; color: var(--fg-3); }
+.sec, .sec.acc { letter-spacing: .12em; }
+.new-chat, .chat-item, .tool, .side-foot button { transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+.ci-badge { background: var(--accent-soft); color: var(--fg-2); }
+.tool b { font-size: 8.5px; letter-spacing: 0; }
+.side-foot { background: var(--surface-1); border-top: 1px solid var(--line-1); gap: 5px; padding: 10px; }
+.side-foot button { padding: 8px 3px; font-size: 9.5px; letter-spacing: 0; display: flex; align-items: center; justify-content: center; gap: 4px; }
+
+/* =========================================================================
+   D-D2: topbar (2026-12-20, desktop only — mobile bar stays untouched)
+   ========================================================================= */
+@media (min-width: 861px) {
+  .topbar { height: 56px; padding: 0 20px; gap: 8px; }
+  .burger { width: 34px; height: 34px; border-radius: var(--r-s); background: var(--surface-2); border: 1px solid var(--line-1); color: var(--fg-2); }
+  .burger:hover { border-color: var(--line-2); color: var(--accent); }
+  .topbar .gear { width: 34px; height: 34px; min-width: 34px; border-radius: var(--r-s); font-size: 16px; }
+  .files-btn { width: 34px; height: 34px; min-width: 34px; border-radius: var(--r-s); }
+  .lang { border-radius: var(--r-s); padding: 3px; gap: 2px; background: var(--surface-2); border: 1px solid var(--line-1); }
+  .lang button { border-radius: 6px; padding: 4px 8px; }
+  .topbar .right { letter-spacing: .08em; }
+}
+/* D-D1 fix: footer labels fit (9px), tool tile labels not truncated */
+.side-foot { gap: 4px; }
+.side-foot button { padding: 8px 2px; font-size: 9px; letter-spacing: 0; gap: 3px; }
+.tools .tool { padding: 7px 0; }
+.tools .tool b { font-size: 7.5px; letter-spacing: 0; max-width: 100%; }
+.tools .tool:hover { box-shadow: var(--inset-hi); transform: none; }
+/* D-D1 fix 2: tool tiles — 5 columns, compact rows, full labels (32 tools fit above the footer) */
+.sidebar > .tools { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.tools .tool { padding: 4px 0; gap: 1px; }
+.tools .tool .ic { font-size: 12px; }
+.tools .tool b { font-size: 7px; }
+/* D-D1 fix 3: correct selector for the expanded tool grid + matte footer */
+.sidebar > .tools.open { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 6px 10px 10px; }
+.side-foot { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surface-1); }
