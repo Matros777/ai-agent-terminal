@@ -3358,3 +3358,44 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
 /* D-D3 fix: code wrapper was centered with auto margins -> full column width, left aligned */
 .msg .bubble .code-wrap { width: 100%; max-width: 100%; margin: 12px 0; }
 @media (max-width: 860px) { .msg .bubble .code-wrap { margin: 10px 0; } }
+/* =========================================================================
+   D-MD1: markdown blocks in bubbles — h1-h3, tables, blockquote, hr
+   (display only, pairs with renderBlocks() in index.html)
+   ========================================================================= */
+.msg .bubble h1, .msg .bubble h2, .msg .bubble h3 {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-weight: 700; color: var(--fg-1); letter-spacing: -0.01em;
+  line-height: 1.25; margin: 16px 0 8px; text-wrap: balance;
+}
+.msg .bubble h1 { font-size: 20px; }
+.msg .bubble h2 { font-size: 17px; }
+.msg .bubble h3 { font-size: 15.5px; letter-spacing: 0; }
+.msg .bubble > h1:first-child, .msg .bubble > h2:first-child, .msg .bubble > h3:first-child,
+.msg .bubble > .answer > h1:first-child, .msg .bubble > .answer > h2:first-child, .msg .bubble > .answer > h3:first-child { margin-top: 0; }
+.msg .bubble hr { border: 0; height: 1px; background: var(--line-1); margin: 14px 0; }
+.msg .bubble blockquote { margin: 10px 0; padding: 2px 0 2px 12px; border-left: 2px solid rgba(205, 187, 164, .35); color: var(--fg-2); }
+
+.table-wrap {
+  max-width: 100%; overflow-x: auto; margin: 12px 0;
+  border: 1px solid var(--line-1); border-radius: var(--r-m);
+  background: var(--surface-1); -webkit-overflow-scrolling: touch;
+}
+.md-table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.45; }
+.md-table th {
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--fg-3); text-align: left; padding: 9px 12px;
+  background: var(--surface-2); border-bottom: 1px solid var(--line-2); white-space: nowrap;
+}
+.md-table td {
+  padding: 8px 12px; color: var(--fg-1); border-bottom: 1px solid var(--line-1);
+  white-space: nowrap; font-variant-numeric: tabular-nums; vertical-align: top;
+}
+.md-table tbody tr:last-child td { border-bottom: 0; }
+.md-table tbody tr:hover td { background: rgba(255, 255, 255, .02); }
+
+@media (max-width: 860px) {
+  .msg .bubble h1 { font-size: 18px; }
+  .msg .bubble h2 { font-size: 16px; }
+  .md-table th, .md-table td { padding: 7px 10px; }
+}
