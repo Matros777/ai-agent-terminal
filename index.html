@@ -36,7 +36,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;700&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261220t">
+<link rel="stylesheet" href="css/style.css?v=20261220u">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -173,7 +173,7 @@
     <div class="files-overlay" id="filesOverlay" onclick="toggleFilesPanel(false)"></div>
     <aside class="files-panel" id="filesPanel" aria-label="Files">
       <div class="fp-head">
-        <span class="fp-title">🗂 <span data-i18n="files.title">Files</span></span>
+        <span class="fp-title"><svg class="folder-svg fp-folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4.2c.5 0 1 .2 1.4.6l1.3 1.4H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="currentColor"/><path d="M3 9.6h18V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6z" fill="#000" opacity=".26"/><path d="M5 5.7h4.2c.4 0 .8.15 1.1.45l1 1.05" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/></svg><span data-i18n="files.title">Files</span></span>
         <button type="button" class="fp-btn" title="Refresh" data-i18n-title="attach.refresh" onclick="loadPanelFiles(panelDir)">⟳</button>
         <button type="button" class="fp-btn" title="Close" onclick="toggleFilesPanel(false)">✕</button>
       </div>
