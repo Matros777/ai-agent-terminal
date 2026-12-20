@@ -3171,3 +3171,63 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
 .msg-tokens, .msg-model, .msg-meta, .step, .ci-body span, .topbar .right,
 .ctx-pick .cp-name, .loader-status, #stTools, #stMsgs, #stSteps, #stFacts,
 .set-dim { font-variant-numeric: tabular-nums; }
+/* =========================================================================
+   D-C1: surfaces & hairlines (2026-12-20)
+   One family of near-black surfaces + hairline borders + top inset highlight.
+   Removes cyan-tinted borders / glows from chrome (sidebar, topbar, composer,
+   menus, modals, settings). Layout & logic untouched.
+   ========================================================================= */
+.sidebar { background: var(--surface-1); border-right: 1px solid var(--line-1); }
+.topbar { background: rgba(5, 5, 5, .82); border-bottom: 1px solid var(--line-1); }
+
+.box { background: var(--surface-1); border: 1px solid var(--line-1); box-shadow: var(--inset-hi); }
+.box:focus-within { border-color: var(--line-2); }
+
+/* sidebar controls */
+.new-chat { background: var(--surface-2); background-image: none; border: 1px solid var(--line-1); box-shadow: var(--inset-hi); color: var(--fg-2); }
+.new-chat:hover { background: var(--surface-3); border-color: var(--line-2); color: var(--fg-1); }
+.chat-item { background: var(--surface-2); border: 1px solid var(--line-1); }
+.chat-item:hover { background: var(--surface-3); border-color: var(--line-2); box-shadow: none; }
+.chat-item.active { background: var(--accent-soft); border-color: rgba(205, 187, 164, .32); box-shadow: none; }
+.chat-item.active .ci-body b { color: var(--fg-1); }
+.tool { background: var(--surface-2); border: 1px solid var(--line-1); }
+.tool:hover { background: var(--surface-3); border-color: var(--line-2); }
+.side-foot button { background: var(--surface-2); border: 1px solid var(--line-1); }
+.side-foot button:hover { background: var(--surface-3); border-color: var(--line-2); color: var(--accent); box-shadow: none; }
+
+/* topbar controls + brand */
+.gear { background: var(--surface-2); border: 1px solid var(--line-1); color: var(--fg-2); }
+.gear:hover { border-color: var(--line-2); color: var(--accent); }
+.lang button { color: var(--fg-3); }
+.lang button:hover { color: var(--fg-1); }
+.lang button.active, .lang button.active:hover { color: var(--accent); background: var(--accent-soft); box-shadow: none; }
+.brand .st { color: var(--fg-3); }
+.brand h1 span { color: var(--accent) !important; text-shadow: none !important; }
+.topbar .right b { color: var(--c-ok); text-shadow: none; }
+
+/* dropdown menus */
+.model-menu, .ctx-menu, .attach-menu { background: var(--surface-1); border: 1px solid var(--line-1); box-shadow: var(--sh-2), var(--inset-hi); }
+.mm-item { background: transparent; color: var(--fg-2); }
+.mm-item:hover, .mm-item.active { background: var(--surface-3); color: var(--fg-1); }
+.mm-group-title { color: var(--fg-3); }
+
+/* modals + settings */
+.modal.show { background: rgba(0, 0, 0, .62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.modal-box, #setModal .modal-box { background: var(--surface-1); border: 1px solid var(--line-1); box-shadow: var(--sh-2); }
+.modal-head { background: var(--surface-2); color: var(--fg-1); border-bottom: 1px solid var(--line-1); text-shadow: none; }
+.modal-tabs { border-bottom: 1px solid var(--line-1); }
+.modal-tabs .mt { background: transparent; border: 1px solid transparent; color: var(--fg-3); }
+.modal-tabs .mt:hover { color: var(--fg-1); background: var(--surface-2); }
+.modal-tabs .mt.active, .modal-tabs .mt.active:hover { color: var(--fg-1); background: var(--surface-2); border-color: var(--line-2); box-shadow: var(--inset-hi); }
+.set-btn { background: var(--surface-2); border: 1px solid var(--line-1); color: var(--fg-2); }
+.set-btn:hover { border-color: var(--line-2); color: var(--fg-1); }
+.set-btn.primary { background: linear-gradient(180deg, #d9c8af, #c4b197); color: #14110d; border-color: transparent; }
+.set-btn.primary:hover { background: linear-gradient(180deg, #e6d6be, #cfbda4); color: #14110d; }
+.set-row input, .set-row select, .set-row textarea { background: var(--surface-0); border: 1px solid var(--line-1); color: var(--fg-1); }
+.set-row input:focus, .set-row select:focus, .set-row textarea:focus { border-color: rgba(205, 187, 164, .45); box-shadow: 0 0 0 2px var(--accent-soft); outline: none; }
+
+/* mobile: no backdrop blur (cheap frame, solid backdrop) */
+@media (max-width: 860px) {
+  .topbar { background: rgba(5, 5, 5, .94); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .modal.show { background: rgba(0, 0, 0, .74); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
