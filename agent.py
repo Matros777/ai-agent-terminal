@@ -905,6 +905,11 @@ def _llm_chat_safe(messages, log=print, timeout: int = 180, usage_out=None):
         return _llm_chat(messages, timeout=timeout, model=fb, usage_out=usage_out), fb, True
 
 
+def _is_decision(obj) -> bool:
+    """Решение агента — объект с ключом tool или final (а не любая JSON-цитата внутри текста)."""
+    return isinstance(obj, dict) and ("tool" in obj or "final" in obj)
+
+
 def _parse_json(raw: str) -> dict:
     raw = raw.strip()
     m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw, re.DOTALL)
@@ -915,12 +920,16 @@ def _parse_json(raw: str) -> dict:
         if a != -1 and b > a:
             raw = raw[a:b + 1]
     try:
-        return json.loads(raw)
+        obj = json.loads(raw)
+        if _is_decision(obj):
+            return obj
     except json.JSONDecodeError:
         pass
     # модели часто вставляют реальные переводы строк внутрь строки — чиним
     try:
-        return json.loads(raw, strict=False)
+        obj = json.loads(raw, strict=False)
+        if _is_decision(obj):
+            return obj
     except json.JSONDecodeError:
         pass
     # последняя попытка: вытащить "final" из почти-JSON
