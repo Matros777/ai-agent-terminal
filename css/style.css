@@ -3495,3 +3495,16 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
 .set-row select option { background: var(--surface-2); color: var(--fg-1); }
 .set-btn.danger { color: var(--c-err); border-color: rgba(196, 143, 150, .4); background: transparent; }
 .set-btn.danger:hover { background: rgba(196, 143, 150, .12); border-color: rgba(196, 143, 150, .6); color: #e3b1b6; }
+/* =========================================================================
+   D-D8: files panel, mini terminal, cron card (2026-12-20)
+   ========================================================================= */
+.files-panel { background: var(--surface-1); border-left: 1px solid var(--line-1); }
+.fp-head { border-bottom: 1px solid var(--line-1); }
+.fp-btn { border-radius: var(--r-s); border: 1px solid var(--line-1); background: var(--surface-2); color: var(--fg-2); }
+.fp-btn:hover { border-color: var(--line-2); color: var(--accent); }
+.fp-tools { border-bottom: 1px solid var(--line-1); }
+.fp-path { color: var(--fg-3); }
+.fp-term { background: var(--surface-0); border-top: 1px solid var(--line-1); }
+.fp-term-title { color: var(--accent); letter-spacing: .08em; }
+.fp-hint { color: var(--fg-3); }
+.cron-card { background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--r-m); }
