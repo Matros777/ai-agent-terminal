@@ -22,6 +22,48 @@
   --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   --radius: 12px;
   --radius-sm: 6px;
+
+  /* === D-A1: design tokens layer (2026-12-20) — additive, no visual change yet === */
+  /* surfaces: 4 quiet steps of near-black */
+  --surface-0: #050505;
+  --surface-1: #0a0a0a;
+  --surface-2: #101010;
+  --surface-3: #141414;
+  /* hairlines */
+  --line-1: rgba(255, 255, 255, .06);
+  --line-2: rgba(255, 255, 255, .10);
+  /* text */
+  --fg-1: #e6e6e6;
+  --fg-2: #a8aeb5;
+  --fg-3: #7c828a;
+  --fg-muted: #6f757d;
+  /* accents: one warm brand accent, one cool indicator (dots/status only) */
+  --accent: #cdbba4;
+  --accent-soft: rgba(205, 187, 164, .14);
+  --accent-2: #22d3ee;
+  /* muted semantic colours */
+  --c-ok: #8fae9c;
+  --c-warn: #c9b08c;
+  --c-err: #c48f96;
+  /* radii */
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 16px;
+  /* elevation: one soft shadow + one top inner highlight */
+  --sh-1: 0 8px 24px rgba(0, 0, 0, .45);
+  --sh-2: 0 16px 48px rgba(0, 0, 0, .55);
+  --inset-hi: inset 0 1px 0 rgba(255, 255, 255, .04);
+  /* motion */
+  --dur-1: 150ms;
+  --dur-2: 220ms;
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  /* 8pt spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
