@@ -3631,3 +3631,5 @@ summary:focus-visible { outline: 2px solid rgba(205, 187, 164, .55); outline-off
 
 /* form accents warm instead of system blue */
 input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: #cdbba4; }
+/* pasted-doc inside a user message: sit right under the typed text (no extra paragraph gap) */
+.msg.user .bubble .pasted-doc { margin-top: 5px; }
