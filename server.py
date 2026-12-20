@@ -1090,8 +1090,19 @@ class Handler(SimpleHTTPRequestHandler):
         if not p.exists():
             return self._json({"error": "login.html missing"}, 500)
         body = p.read_bytes()
+        ctype = "text/html; charset=utf-8"
+        gz = None
+        if len(body) > 1024 and self._want_gzip(ctype):
+            try:
+                gz = gzip.compress(body, compresslevel=6, mtime=0)
+            except Exception:
+                gz = None
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", ctype)
+        self.send_header("Vary", "Accept-Encoding")
+        if gz is not None:
+            self.send_header("Content-Encoding", "gzip")
+            body = gz
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
