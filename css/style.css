@@ -3642,3 +3642,67 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 .msg .bubble li::marker { color: var(--fg-3); }
 .msg .bubble li > ul, .msg .bubble li > ol { margin: 4px 0 4px; padding-left: 18px; }
 .msg .bubble li > p { margin: 0; }
+
+/* =========================================================================
+   D-D8: IMAGE LIGHTBOX (chat + memory gallery) — 2026-12-20
+   caption small and muted above; Download/Delete row at the bottom; matte palette; mobile-safe
+   ========================================================================= */
+#lightbox { background: rgba(0, 0, 0, .86); backdrop-filter: none; }
+#lightbox .lb-img {
+  max-width: min(88vw, 1600px); max-height: 78vh;
+  border-radius: var(--r-l); border: 1px solid var(--line-2);
+  box-shadow: var(--sh-2); background: #0b0b0b;
+}
+#lightbox .lb-close {
+  top: 18px; right: 18px; width: 40px; height: 40px;
+  background: rgba(14, 14, 14, .9); border: 1px solid var(--line-2);
+  color: var(--fg-2); font-size: 16px; box-shadow: none;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+#lightbox .lb-close:hover { background: var(--surface-3); color: var(--fg-1); border-color: rgba(205, 187, 164, .5); box-shadow: none; }
+#lightbox .lb-nav {
+  top: 50%; width: 44px; height: 64px; border-radius: var(--r-m);
+  background: rgba(14, 14, 14, .82); border: 1px solid var(--line-2);
+  color: var(--fg-2); font-size: 26px; line-height: 1; box-shadow: none;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+#lightbox .lb-nav:hover { background: var(--surface-3); color: var(--fg-1); border-color: rgba(205, 187, 164, .5); box-shadow: none; }
+#lightbox .lb-prev { left: 14px; }
+#lightbox .lb-next { right: 14px; }
+/* caption: small, muted, above the action row, one line with ellipsis */
+#lightbox .lb-caption {
+  bottom: 62px; max-width: min(90vw, 680px);
+  padding: 4px 10px; border-radius: var(--r-s);
+  background: rgba(10, 10, 10, .86); border: 1px solid var(--line-1);
+  color: var(--fg-3); font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px; letter-spacing: .02em; line-height: 1.55;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* actions: bottom row, centered, under the caption */
+#lightbox .lb-bar {
+  bottom: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 8px; align-items: center; justify-content: center;
+  max-width: 94vw; z-index: 4;
+}
+#lightbox .lb-act {
+  padding: 8px 14px; border-radius: var(--r-s); min-height: 34px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.2;
+  color: var(--fg-2); background: rgba(14, 14, 14, .92);
+  border: 1px solid var(--line-2); box-shadow: none; white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+#lightbox .lb-act:hover { background: var(--surface-3); color: var(--fg-1); border-color: rgba(205, 187, 164, .5); box-shadow: none; }
+#lightbox .lb-act.danger { border-color: rgba(255, 93, 115, .42); color: #e3c2c6; }
+#lightbox .lb-act.danger:hover { background: rgba(255, 93, 115, .18); color: #ffd9e0; border-color: rgba(255, 93, 115, .6); }
+
+@media (max-width: 860px) {
+  #lightbox .lb-img { max-width: 94vw; max-height: 68vh; border-radius: var(--r-m); }
+  #lightbox .lb-close { top: 12px; right: 12px; width: 38px; height: 38px; }
+  #lightbox .lb-nav { width: 36px; height: 56px; font-size: 22px; }
+  #lightbox .lb-prev { left: 8px; }
+  #lightbox .lb-next { right: 8px; }
+  #lightbox .lb-caption { bottom: 64px; font-size: 10px; padding: 3px 8px; max-width: 94vw; }
+  #lightbox .lb-bar { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
+  #lightbox .lb-act { padding: 10px 16px; font-size: 12.5px; min-height: 38px; }
+}

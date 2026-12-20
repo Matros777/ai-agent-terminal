@@ -34,7 +34,7 @@
 <meta name="twitter:image:alt" content="AI Agent Terminal — self-hosted AI agent in one Docker container">
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261220v">
+<link rel="stylesheet" href="css/style.css?v=20261220w">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -3338,11 +3338,10 @@ function renderLightbox(){
   if(it.size) parts.push(Math.round(it.size/1024) + ' ' + t('common.kb'));
   if(it.mtime) parts.push(it.mtime);
   cap.textContent = parts.filter(Boolean).join(' · ');
-  // кнопки «Скачать/Удалить» — только для файлов из галереи
-  const fromGallery = (it.url || '').indexOf('/generated/') === 0;
-  document.querySelectorAll('.lb-bar .lb-act').forEach(function(b){
-    b.style.display = fromGallery ? '' : 'none';
-  });
+  // кнопки «Скачать/Удалить» — для любых файловых картинок (память, чат, generated, uploads)
+  const canAct = !!(it.name && it.url && !/^data:/.test(it.url) && it.url.indexOf('/api/preview/') !== 0);
+  const bar = document.querySelector('#lightbox .lb-bar');
+  if(bar) bar.style.display = canAct ? '' : 'none';
 }
 
 function prevImage(){
@@ -3365,8 +3364,20 @@ function openChatImage(imgEl){
   const idx = Math.max(0, imgs.indexOf(imgEl));
   memImages = imgs.map(i => {
     const src = i.getAttribute('src') || '';
-    const name = decodeURIComponent((src.split('/').pop() || 'image').split('?')[0]);
-    return { url: src, name: name, size: 0, mtime: '', chat: true };
+    let name = 'image', path = '';
+    const mm = src.match(/\/api\/files\/raw\?([^#]*)$/);
+    if (mm) {
+      try {
+        const pp = new URLSearchParams(mm[1]).get('path') || '';
+        path = pp;
+        if (pp) name = pp.split('/').pop() || 'image';
+      } catch(e) {}
+    }
+    if (!path) {
+      try { name = decodeURIComponent((src.split('/').pop() || 'image').split('?')[0]); }
+      catch(e) { name = (src.split('/').pop() || 'image').split('?')[0]; }
+    }
+    return { url: src, name: name, path: path, size: 0, mtime: '', chat: true };
   });
   openViewer(idx);
 }
@@ -3383,7 +3394,9 @@ function downloadImage(i){
   const it = memImages[i];
   if(!it) return;
   const a = document.createElement('a');
-  a.href = '/api/images/download?name=' + encodeURIComponent(it.name);
+  a.href = it.path
+    ? '/api/files/raw?path=' + encodeURIComponent(it.path) + '&download=1'
+    : '/api/images/download?name=' + encodeURIComponent(it.name);
   a.download = it.name;
   a.rel = 'noopener';
   document.body.appendChild(a);
@@ -3395,15 +3408,27 @@ async function deleteImage(i){
   const it = memImages[i];
   if(!it) return;
   try{
-    const r = await fetch('/api/images/delete', {
+    const r = await fetch(it.path ? '/api/files/delete' : '/api/images/delete', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({name: it.name})
+      body: JSON.stringify(it.path ? {path: it.path} : {name: it.name})
     });
     const d = await r.json();
     if(!d.ok){ alert(t('memory.deleteFail') + trSrv(d.error || t('memory.deleteUnknown'))); return; }
     const lb = document.getElementById('lightbox');
     const wasOpen = !!(lb && lb.classList.contains('show'));
+    if (it.chat) {
+      memImages.splice(i, 1);
+      if(wasOpen){
+        if(memImages.length){
+          lbIndex = Math.min(i, memImages.length - 1);
+          renderLightbox();
+        }else{
+          closeViewer();
+        }
+      }
+      return;
+    }
     await memTab('images');
     if(wasOpen){
       if(memImages.length){
