@@ -37,6 +37,18 @@ jobs:
           Write-Host ("Product: {0} {1}" -f $vi.ProductName, $vi.ProductVersion)
           Write-Host ("Company: {0}" -f $vi.CompanyName)
 
+      - name: Build source archive (for in-app self-update)
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:TAG
+          $src = "AI-Agent-Terminal-$tag.tar.gz"
+          git archive --format=tar.gz --prefix="ai-agent-terminal-$tag/" -o $src HEAD
+          if (-not (Test-Path $src)) { throw "source archive was not created" }
+          Write-Host ("Archive: {0} ({1} bytes)" -f $src, (Get-Item $src).Length)
+
       - name: Compute SHA-256, upload assets, update release notes
         shell: pwsh
         env:
@@ -46,13 +58,16 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:TAG
           $exe = 'AI-Agent-Terminal-Setup.exe'
+          $src = "AI-Agent-Terminal-$tag.tar.gz"
           $sumsFile = 'SHA256SUMS.txt'
-          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          $hashExe = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          $hashSrc = (Get-FileHash $src -Algorithm SHA256).Hash.ToLower()
           $utf8 = New-Object System.Text.UTF8Encoding($false)
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) $sumsFile), "$hash  $exe`n", $utf8)
-          Write-Host "SHA256: $hash"
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) $sumsFile), "$hashExe  $exe`n$hashSrc  $src`n", $utf8)
+          Write-Host "SHA256 exe: $hashExe"
+          Write-Host "SHA256 src: $hashSrc"
 
-          gh release upload $tag $exe $sumsFile --clobber
+          gh release upload $tag $exe $src $sumsFile --clobber
 
           $body = (gh release view $tag --json body --jq .body | Out-String).TrimEnd()
           $marker = '### Verify download (optional)'
@@ -62,13 +77,15 @@ jobs:
           $section = @(
             '### Verify download (optional)',
             '',
-            '`SHA256SUMS.txt` is attached to this release. In PowerShell:',
+            '`SHA256SUMS.txt` is attached to this release (installer + source archive for the in-app self-update). In PowerShell:',
             '',
             '```powershell',
             '(Get-FileHash .\AI-Agent-Terminal-Setup.exe -Algorithm SHA256).Hash.ToLower()',
             '```',
             '',
-            ('Expected SHA-256 for `AI-Agent-Terminal-Setup.exe`: `' + $hash + '`')
+            ('Expected SHA-256 for `AI-Agent-Terminal-Setup.exe`: `' + $hashExe + '`'),
+            '',
+            ('Expected SHA-256 for `' + $src + '`: `' + $hashSrc + '`')
           ) -join "`n"
 
           if ($body.Length -gt 0) { $newBody = $body + "`n`n" + $section } else { $newBody = $section }

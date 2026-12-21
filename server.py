@@ -318,11 +318,11 @@ def _attachments_markdown(files_list):
     return ("\n\n" + "\n\n".join(parts)) if parts else ""
 
 
-# ================= SELF-UPDATE (GitHub main) =================
+# ================= SELF-UPDATE (GitHub Releases) =================
 UPDATE_REPO = "Matros777/ai-agent-terminal"
-UPDATE_BRANCH = "main"
 UPDATE_CHECK_TTL = 1800          # сек: кэш результата проверки
 UPDATE_SKIP_TOP = {"data", "generated", "workspace", ".git", ".env", "__pycache__", "node_modules", "memory.json"}
+UPDATE_BACKUPS_KEEP = 5          # сколько бэкапов data/update-backup/<ts>/ хранить
 
 _UPDATE_CHECK_CACHE = {"ts": 0.0, "data": None}
 _UPDATE_STATE = {"phase": "idle", "percent": 0, "error": "", "from": "", "to": ""}
@@ -366,39 +366,99 @@ def update_status() -> dict:
     return d
 
 
+def _gh_json(url: str, timeout: float = 15.0):
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "ai-agent-terminal",
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _gh_text(url: str, timeout: float = 15.0, limit: int = 20000) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "ai-agent-terminal"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(limit).decode("utf-8", "replace")
+
+
+def _release_info() -> dict:
+    """Последний опубликованный релиз на GitHub: тег, версия, коммит (sha), подпись коммита, ассеты."""
+    rel = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest")
+    tag = str(rel.get("tag_name") or "").strip()
+    if not tag:
+        raise RuntimeError("release has no tag_name")
+    ver = tag[1:] if tag[:1].lower() == "v" else tag
+    assets = {}
+    for a in (rel.get("assets") or []):
+        n = a.get("name") or ""
+        u = a.get("browser_download_url") or ""
+        if n and u:
+            assets[n] = u
+    tarball = ""
+    for n in sorted(assets):
+        if n.lower().endswith(".tar.gz"):
+            tarball = n
+            break
+    commit = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/commits/{urllib.parse.quote(tag)}")
+    verif = (commit.get("commit") or {}).get("verification") or {}
+    return {
+        "tag": tag,
+        "version": ver,
+        "sha": commit.get("sha") or "",
+        "verified": bool(verif.get("verified")),
+        "verify_reason": str(verif.get("reason") or ""),
+        "tarball_name": tarball,
+        "tarball_url": assets.get(tarball, ""),
+        "sums_url": assets.get("SHA256SUMS.txt", ""),
+        "url": rel.get("html_url") or f"https://github.com/{UPDATE_REPO}/releases",
+    }
+
+
 def update_check(force: bool = False) -> dict:
-    """Есть ли новая версия на GitHub (VERSION в ветке main). Ответ кэшируется на UPDATE_CHECK_TTL."""
+    """Есть ли новый релиз на GitHub (releases/latest). Ответ кэшируется на UPDATE_CHECK_TTL."""
     now = time.time()
     cache = _UPDATE_CHECK_CACHE
     if not force and cache.get("data") is not None and (now - float(cache.get("ts") or 0)) < UPDATE_CHECK_TTL:
         return cache["data"]
     cur = _app_version()
     out = {"ok": True, "current": cur, "latest": cur, "update_available": False,
+           "tag": "", "sha": "", "verified": False, "verify_reason": "",
            "error": "", "url": f"https://github.com/{UPDATE_REPO}/releases"}
     try:
-        url = f"https://raw.githubusercontent.com/{UPDATE_REPO}/{UPDATE_BRANCH}/VERSION?t={int(now)}"
-        req = urllib.request.Request(url, headers={"User-Agent": "ai-agent-terminal"})
-        with urllib.request.urlopen(req, timeout=12) as r:
-            latest = r.read(64).decode("utf-8", "replace").strip()
-        if latest:
-            out["latest"] = latest
-            out["update_available"] = _ver_tuple(latest) > _ver_tuple(cur)
-        else:
-            out["ok"] = False
-            out["error"] = "empty remote VERSION"
+        ri = _release_info()
+        out["latest"] = ri["version"]
+        out["tag"] = ri["tag"]
+        out["sha"] = ri["sha"]
+        out["verified"] = ri["verified"]
+        out["verify_reason"] = ri["verify_reason"]
+        out["url"] = ri["url"]
+        out["update_available"] = _ver_tuple(ri["version"]) > _ver_tuple(cur)
     except Exception as e:
         out["ok"] = False
         out["error"] = f"{type(e).__name__}: {str(e)[:140]}"
+        prev = cache.get("data")
+        if prev and prev.get("ok"):
+            return prev          # сеть / лимит GitHub API — отдаём прошлый удачный результат
     cache["ts"] = now
     cache["data"] = out
     return out
 
 
-def _update_download_tarball(dest):
-    """Скачать tar.gz ветки main с GitHub, обновляя прогресс в _UPDATE_STATE."""
-    url = f"https://codeload.github.com/{UPDATE_REPO}/tar.gz/refs/heads/{UPDATE_BRANCH}"
+def _sha256_file(path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            b = f.read(262144)
+            if not b:
+                break
+            h.update(b)
+    return h.hexdigest()
+
+
+def _update_download(url: str, dest, phase: str = "downloading"):
+    """Скачать архив релиза с прогрессом в _UPDATE_STATE (по Content-Length)."""
     req = urllib.request.Request(url, headers={"User-Agent": "ai-agent-terminal"})
-    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
+    with urllib.request.urlopen(req, timeout=90) as r, open(dest, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0
         while True:
@@ -408,27 +468,104 @@ def _update_download_tarball(dest):
             f.write(chunk)
             done += len(chunk)
             if total > 0:
-                _update_set(phase="downloading", percent=min(99, int(done * 100 / total)))
+                _update_set(phase=phase, percent=min(99, int(done * 100 / total)))
+
+
+def _parse_sums(text: str, name: str):
+    """Строка «<sha256>  <имя файла>» из SHA256SUMS.txt для нужного имени."""
+    for line in (text or "").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
+            fn = parts[1].lstrip("*").strip()
+            if fn == name:
+                return parts[0].lower()
+    return ""
+
+
+def _update_copy_plan(root):
+    """Какие файлы из архива релиза копировать в каталог приложения (data/workspace/generated/.env не трогаем)."""
+    plan = []
+    for p in sorted(root.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root)
+        if rel.parts and rel.parts[0] in UPDATE_SKIP_TOP:
+            continue
+        if rel.name == ".env" or (rel.name.startswith(".env.") and rel.name != ".env.example"):
+            continue
+        plan.append((p, rel))
+    return plan
+
+
+def _update_backup(rels):
+    """Бэкап заменяемых файлов в data/update-backup/<время>/ — для ручного отката."""
+    root = BASE_DIR / "data" / "update-backup"
+    root.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dst = root / stamp
+    dst.mkdir(parents=True, exist_ok=True)
+    made = 0
+    for rel in rels or []:
+        src = BASE_DIR / str(rel)
+        if not src.is_file():
+            continue
+        t = dst / str(rel)
+        t.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copy2(str(src), str(t))
+            made += 1
+        except Exception:
+            pass
+    try:
+        dirs = sorted([d for d in root.iterdir() if d.is_dir()], key=lambda d: d.name)
+        if len(dirs) > UPDATE_BACKUPS_KEEP:
+            for d in dirs[: len(dirs) - UPDATE_BACKUPS_KEEP]:
+                shutil.rmtree(str(d), ignore_errors=True)
+    except Exception:
+        pass
+    return str(dst), made
 
 
 def _update_apply_worker():
-    """Фоновая установка обновления: git pull (если это git-репозиторий) или tar.gz с GitHub, затем перезапуск."""
+    """Фоновая установка релиза: проверка подписи коммита → скачивание архива → сверка SHA-256 → бэкап → копирование → перезапуск."""
     tmp = None
     try:
         _update_set(phase="downloading", percent=0, error="", frm=_app_version(), to="")
+        ri = _release_info()
+        cur = _app_version()
+        if _ver_tuple(ri["version"]) <= _ver_tuple(cur):
+            raise RuntimeError("already up to date (v%s)" % cur)
+        if not ri["verified"]:
+            raise RuntimeError("commit signature is not verified on GitHub (reason: %s)" % (ri["verify_reason"] or "unknown"))
         if (BASE_DIR / ".git").exists() and shutil.which("git"):
-            # установка из git-репозитория (Windows/локальный запуск): git pull
+            # установка из git-репозитория (Windows/локальный запуск): fast-forward до тега релиза
             _update_set(phase="downloading", percent=-1)
-            r = subprocess.run(["git", "-C", str(BASE_DIR), "pull", "--ff-only"],
+            r = subprocess.run(["git", "-C", str(BASE_DIR), "fetch", "--tags", "origin"],
                                capture_output=True, text=True, timeout=180)
             if r.returncode != 0:
-                raise RuntimeError(((r.stderr or r.stdout or "git pull failed").strip())[:300])
+                raise RuntimeError(((r.stderr or r.stdout or "git fetch failed").strip())[:300])
+            r = subprocess.run(["git", "-C", str(BASE_DIR), "merge", "--ff-only", ri["tag"]],
+                               capture_output=True, text=True, timeout=180)
+            if r.returncode != 0:
+                raise RuntimeError(((r.stderr or r.stdout or "git merge failed").strip())[:300])
+            if _app_version() != ri["version"]:
+                raise RuntimeError("installed VERSION %r != release %r" % (_app_version(), ri["version"]))
             _update_set(phase="installing", percent=100, to=_app_version())
         else:
+            if not ri["tarball_url"] or not ri["sums_url"]:
+                raise RuntimeError("release has no source archive (.tar.gz) or SHA256SUMS.txt")
             tmp = Path(tempfile.mkdtemp(prefix="aat-update-"))
             tgz = tmp / "update.tar.gz"
-            _update_download_tarball(tgz)
+            _update_download(ri["tarball_url"], tgz, "downloading")
             _update_set(phase="installing", percent=0)
+            sums = _gh_text(ri["sums_url"])
+            expected = _parse_sums(sums, ri["tarball_name"])
+            if not expected:
+                raise RuntimeError("SHA256 for %s not found in SHA256SUMS.txt" % ri["tarball_name"])
+            got = _sha256_file(tgz)
+            if got != expected:
+                raise RuntimeError("SHA256 mismatch for %s (expected %s, got %s)" % (ri["tarball_name"], expected, got))
+            print("[update] sha256 ok:", got, file=sys.stderr)
             src = tmp / "src"
             src.mkdir(parents=True, exist_ok=True)
             with tarfile.open(tgz, "r:gz") as tf:
@@ -438,19 +575,19 @@ def _update_apply_worker():
                     tf.extractall(src)
             tops = [p for p in src.iterdir() if p.is_dir()]
             root = tops[0] if len(tops) == 1 else src
-            files = [p for p in root.rglob("*") if p.is_file()]
-            total = max(1, len(files))
-            for i, p in enumerate(files):
-                rel = p.relative_to(root)
-                if rel.parts and rel.parts[0] in UPDATE_SKIP_TOP:
-                    continue
-                if rel.name == ".env" or (rel.name.startswith(".env.") and rel.name != ".env.example"):
-                    continue
+            plan = _update_copy_plan(root)
+            rels = [rel.as_posix() for _, rel in plan] + ["VERSION"]
+            bdir, nmade = _update_backup(rels)
+            print("[update] backup:", bdir, nmade, "files", file=sys.stderr)
+            total = max(1, len(plan))
+            for i, (p, rel) in enumerate(plan):
                 dst = BASE_DIR / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(str(p), str(dst))
                 if i % 10 == 0:
                     _update_set(phase="installing", percent=min(99, int(i * 100 / total)))
+            if _app_version() != ri["version"]:
+                raise RuntimeError("installed VERSION %r != release %r" % (_app_version(), ri["version"]))
             _update_set(phase="installing", percent=100, to=_app_version())
         _update_set(phase="restarting", percent=100)
         time.sleep(1.0)
@@ -467,7 +604,6 @@ def _update_apply_worker():
                 shutil.rmtree(str(tmp), ignore_errors=True)
             except Exception:
                 pass
-
 
 def _images_delete(name: str):
     """Удалить изображение и его пару (.svg/.png с тем же именем)."""

@@ -400,6 +400,7 @@ const I18N = {
     "upd.confirmTitle": "Update to v{v}?",
     "upd.confirmText": "The update will be downloaded from GitHub, installed and the server will restart. The chat is unavailable while updating (about 30 seconds). Chats, settings and files are kept.",
     "upd.confirmOk": "Update",
+    "upd.sigOk": "GitHub: release commit signature verified",
     "upd.title": "Updating",
     "upd.phaseDownload": "Downloading update",
     "upd.phaseInstall": "Installing update",
@@ -788,6 +789,7 @@ const I18N = {
     "upd.confirmTitle": "Обновить до v{v}?",
     "upd.confirmText": "Обновление будет скачано с GitHub, установлено, и сервер перезапустится. Чат во время обновления недоступен (около 30 секунд). Чаты, настройки и файлы сохранятся.",
     "upd.confirmOk": "Обновить",
+    "upd.sigOk": "GitHub: подпись коммита релиза подтверждена",
     "upd.title": "Обновление",
     "upd.phaseDownload": "Загрузка обновления",
     "upd.phaseInstall": "Установка обновления",
@@ -3462,9 +3464,10 @@ async function onUpdateClick(ev){
     }
   }
   const v = (updInfo && updInfo.latest) || '';
+  const sigLine = (updInfo && updInfo.verified) ? ('\n\n' + t('upd.sigOk')) : '';
   const ok = await askConfirm({
     title: t('upd.confirmTitle', {v: v}),
-    text: t('upd.confirmText'),
+    text: t('upd.confirmText') + sigLine,
     ok: t('upd.confirmOk'),
     cancel: t('common.cancel')
   });
