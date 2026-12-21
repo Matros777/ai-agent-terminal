@@ -1875,8 +1875,8 @@ async function submit(){
  input.value='';input.style.height='';input.classList.remove('has-scroll');
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
- um.dataset.raw = text;
- if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts)); try { decoratePastedDocs(um); } catch(e){}
+ um.dataset.raw = atts.length ? (text+'\n\n'+attachMarkdown(atts)) : text;
+ if(atts.length){ try { renderUserAtts(um, atts); } catch(e){} }
  msgCount++;typing(true);setBusy(true);
  currentController = new AbortController();
  const ctrl = currentController;
@@ -2028,8 +2028,8 @@ async function submitFollowUp(){
  input.value='';input.style.height='';input.classList.remove('has-scroll');
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();refreshSendButton();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
- um.dataset.raw=text;
- if(atts.length) um.querySelector('.bubble').innerHTML=renderMarkdown(text+'\n\n'+attachMarkdown(atts)); try { decoratePastedDocs(um); } catch(e){}
+ um.dataset.raw=atts.length ? (text+'\n\n'+attachMarkdown(atts)) : text;
+ if(atts.length){ try { renderUserAtts(um, atts); } catch(e){} }
  // follow-up остаётся внизу ленты (не переставляем стримящийся ответ выше него);
  // индикатор «Работает…», если он ещё показан, уходит под новое сообщение
  try{ const ty=document.getElementById('typing'); if(ty && ty.parentNode===chat && ty!==chat.lastElementChild) chat.appendChild(ty); }catch(e){}
@@ -2106,6 +2106,79 @@ function attachMarkdown(items){
     if(f.kind === 'image') return '![' + name + '](' + url + ')';
     return '📎 [' + name + '](' + url + ')';
   }).join('\n\n');
+}
+
+/* Сервер дописывает вложения в конец текста сообщения markdown-ссылками:
+   ![name](/api/files/raw?path=...) — картинка, 📎 [name](/api/files/raw?path=...) — файл.
+   Разбираем их обратно, чтобы «вернуть в поле ввода» и «изменить сообщение» возвращали
+   картинки/файлы чипами-вложениями, а не ссылками в тексте. */
+const ATT_TEXT_EXT = ['.txt','.md','.markdown','.py','.js','.mjs','.ts','.tsx','.jsx','.json','.html','.htm','.css','.csv','.tsv','.log','.yml','.yaml','.xml','.ini','.cfg','.conf','.sh','.bash','.ps1','.bat','.cmd','.c','.h','.cpp','.hpp','.java','.go','.rs','.sql','.toml'];
+function attachKindByName(name){
+  const n = String(name || '').toLowerCase();
+  if(n === '.env' || n === '.gitignore' || n === 'dockerfile' || n === 'makefile') return 'text';
+  for(let i = 0; i < ATT_TEXT_EXT.length; i++){
+    const e = ATT_TEXT_EXT[i];
+    if(n.length > e.length && n.slice(-e.length) === e) return 'text';
+  }
+  return 'file';
+}
+function splitMsgAttachments(s){
+  const src = String(s == null ? '' : s);
+  const atts = [];
+  if(src.indexOf('/api/files/raw?path=') < 0) return { text: src, atts: atts };
+  const re = /(?:^|\n\n)(?:!\[([^\]\n]*)\]|📎 \[([^\]\n]*)\])\(\/api\/files\/raw\?path=([^)\s]+)\)/g;
+  let out = '', last = 0, m;
+  while((m = re.exec(src))){
+    out += src.slice(last, m.index);
+    const isImg = (m[1] !== undefined);
+    const nm = isImg ? m[1] : m[2];
+    let p = m[3] || '';
+    try { p = decodeURIComponent(p); } catch(e) {}
+    if(p){
+      atts.push({
+        path: p,
+        name: nm || (p.split('/').pop() || 'file'),
+        kind: isImg ? 'image' : attachKindByName(nm || p),
+        url: '/api/files/raw?path=' + encodeURIComponent(p)
+      });
+    }
+    last = re.lastIndex;
+  }
+  out += src.slice(last);
+  return { text: out.replace(/\s+$/, ''), atts: atts };
+}
+function restorePendingAttachments(atts){
+  if(!atts || !atts.length) return;
+  atts.forEach(function(a){
+    if(a && a.path && !pendingAttachments.some(function(x){ return x.path === a.path; })) pendingAttachments.push(a);
+  });
+  renderAttachChips();
+  if(attachData) renderAttachMenu();
+}
+
+/* Вложения сообщения пользователя показываем ОТДЕЛЬНО под пузырём с текстом — без рамки/фона пузыря:
+   картинки просто вставляются (клик — просмотрщик), файлы — ссылкой 📎 (вставленный текст сворачивается в pasted-doc) */
+function userAttHtml(items){
+  if(!items || !items.length) return '';
+  return items.map(function(f){
+    const url = '/api/files/raw?path=' + encodeURIComponent(f.path);
+    if(f.kind === 'image')
+      return '<img class="att-image" src="' + escapeHtml(url) + '" alt="' + escapeHtml(f.name || 'image') + '" loading="lazy" onerror="this.style.display=\'none\'">';
+    return renderMarkdown('📎 [' + String(f.name || 'file').replace(/[\[\]]/g, '') + '](' + url + ')');
+  }).join('');
+}
+function renderUserAtts(m, items){
+  if(!m || !items || !items.length) return null;
+  const b = m.querySelector('.bubble');
+  let box = m.querySelector('.msg-atts');
+  if(!box){
+    box = document.createElement('div');
+    box.className = 'msg-atts';
+    if(b && b.parentNode === m) m.insertBefore(box, b.nextSibling); else m.appendChild(box);
+  }
+  box.innerHTML = userAttHtml(items);
+  try { decoratePastedDocs(box); } catch(e){}
+  return box;
 }
 
 function linesLabel(n){
@@ -3409,7 +3482,7 @@ function nextImage(){
 /* --- КЛИК ПО КАРТИНКЕ В ЧАТЕ → ТОТ ЖЕ ПРОСМОТРЩИК --- */
 function openChatImage(imgEl){
   const box = document.getElementById('chat') || document;
-  const imgs = Array.from(box.querySelectorAll('.msg .bubble img')).filter(i => i.getAttribute('src'));
+  const imgs = Array.from(box.querySelectorAll('.msg .bubble img, .msg .msg-atts img')).filter(i => i.getAttribute('src'));
   if(!imgs.length) return;
   const idx = Math.max(0, imgs.indexOf(imgEl));
   memImages = imgs.map(i => {
@@ -3432,7 +3505,7 @@ function openChatImage(imgEl){
   openViewer(idx);
 }
 document.addEventListener('click', function(e){
-  const img = (e.target && e.target.closest) ? e.target.closest('.msg .bubble img') : null;
+  const img = (e.target && e.target.closest) ? e.target.closest('.msg .bubble img, .msg .msg-atts img') : null;
   if(!img) return;
   if(img.closest('a')) return;
   e.preventDefault();
@@ -3581,6 +3654,11 @@ async function openChat(id){
         stepsArr.forEach(function(st){ try { tflow.appendChild(toolChip(st)); } catch(e){} });
         refreshStepsSummary(tflow);
         bub.querySelector('.answer').innerHTML = renderMarkdown(m.content || '');
+      } else if (isUser) {
+        // вложения пользователя (картинки/файлы) — отдельно под пузырём текста, без его рамки
+        const pa = splitMsgAttachments(m.content || '');
+        bub.innerHTML = renderMarkdown(pa.text);
+        if (pa.atts.length) { try { renderUserAtts(el, pa.atts); } catch(e){} }
       } else {
         bub.innerHTML = renderMarkdown(m.content || '');
       }
@@ -3758,7 +3836,12 @@ function editMsg(btn){
   if (m.classList.contains('editing')) { cancelEdit(m); return; }
   const b = m.querySelector('.bubble');
   if (!b) return;
-  const raw = (m.dataset.raw != null && m.dataset.raw !== '') ? m.dataset.raw : (b.innerText || '');
+  const rawSrc = (m.dataset.raw != null && m.dataset.raw !== '') ? m.dataset.raw : (b.innerText || '');
+  // вложения (картинки/файлы) в тексте сообщения лежат markdown-ссылками — в поле правки их не показываем,
+  // запоминаем и вернём вложениями при сохранении
+  const parsed = splitMsgAttachments(rawSrc);
+  const raw = (parsed.atts.length && parsed.text === t('msg.withAttach')) ? '' : parsed.text;
+  m._editAtts = parsed.atts;
   m.dataset.editHtml = b.innerHTML;
   m.classList.add('editing');
   b.classList.add('edit-mode');
@@ -3781,6 +3864,7 @@ function cancelEdit(m){
   b.classList.remove('edit-mode');
   b.innerHTML = m.dataset.editHtml || '';
   delete m.dataset.editHtml;
+  try { delete m._editAtts; } catch(e){}
   m.classList.remove('editing');
   setSendEditHint(false);
 }
@@ -3798,10 +3882,12 @@ async function saveEdit(m){
   const ta = b.querySelector('.edit-ta');
   if (!ta) return;
   const newText = ta.value.trim();
-  if (!newText) { try { ta.focus(); } catch(e){} return; }
+  const editAtts = (m._editAtts || []).slice();
+  if (!newText && !editAtts.length) { try { ta.focus(); } catch(e){} return; }
   m.classList.remove('editing');
   b.classList.remove('edit-mode');
   delete m.dataset.editHtml;
+  try { delete m._editAtts; } catch(e){}
   const all = Array.from(chat.querySelectorAll('.msg'));
   const idx = all.indexOf(m);
   const toRemove = idx >= 0 ? all.slice(idx) : [m];
@@ -3820,6 +3906,8 @@ async function saveEdit(m){
   stats();
   setSendEditHint(false);
   input.value = newText;
+  // возвращаем вложения отредактированного сообщения чипами — иначе картинка/файл пропадут
+  restorePendingAttachments(editAtts);
   try { growInput(); } catch(e){}
   submit();
 }
@@ -3829,7 +3917,11 @@ async function revertMsg(btn){
   const m = btn.closest('.msg');
   if (!m) return;
   const b = m.querySelector('.bubble');
-  const raw = (m.dataset.raw != null && m.dataset.raw !== '') ? m.dataset.raw : (b ? b.innerText : '');
+  const rawSrc = (m.dataset.raw != null && m.dataset.raw !== '') ? m.dataset.raw : (b ? b.innerText : '');
+  // отделяем вложения (markdown-ссылки на /api/files/raw) от текста: иначе в поле ввода
+  // вместе с текстом попадала ссылка, а картинка/файл не возвращались
+  const parsed = splitMsgAttachments(rawSrc);
+  const raw = parsed.text;
   const editing = document.querySelector('.msg.user.editing');
   if (editing && editing !== m) cancelEdit(editing);
   const all = Array.from(chat.querySelectorAll('.msg'));
@@ -3849,7 +3941,9 @@ async function revertMsg(btn){
   }
   stats();
   setSendEditHint(false);
-  input.value = raw;
+  const onlyAttach = parsed.atts.length && raw === t('msg.withAttach');
+  input.value = onlyAttach ? '' : raw;
+  restorePendingAttachments(parsed.atts);
   input.style.height = '';
   try { growInput(); } catch(e){}
   if (!isMobileUi()) { try { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } catch(e){} }

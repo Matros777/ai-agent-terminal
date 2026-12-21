@@ -3818,3 +3818,33 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 @media (max-width: 860px) {
   #memModal .modal-box { height: 90dvh; max-height: 90dvh; }
 }
+
+/* =========================================================================
+   Вложения пользователя под сообщением — отдельно от пузыря (2026-12-21)
+   Картинка вставляется без рамки/фона пузыря; файлы — ссылкой, вставленный
+   текст — свёрнутым pasted-doc. Клик по картинке открывает просмотрщик.
+   ========================================================================= */
+.msg .msg-atts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 2px 0;
+  max-width: 100%;
+}
+.msg .msg-atts .att-image {
+  display: block;
+  max-width: min(100%, 520px);
+  max-height: 420px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  cursor: zoom-in;
+  transition: filter .15s ease;
+}
+.msg .msg-atts .att-image:hover { filter: brightness(1.05); }
+.msg .msg-atts .pasted-doc { flex: 1 1 100%; width: 100%; max-width: 760px; margin: 0; }
+.msg .msg-atts a { font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 13px; }
+@media (max-width: 860px) {
+  .msg .msg-atts .att-image { max-height: 320px; }
+}
