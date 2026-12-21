@@ -39,7 +39,7 @@ your model provider key.
 - **Voice input** — mic button next to Send (browser Web Speech API, free, no keys; RU/EN switch in the panel, works on mobile over HTTPS)
 - **Attachments & vision** — `+` next to the model picker: upload images and files, paste a screenshot (Ctrl+V) or drag-and-drop; images go to vision models; workspace file manager in Memory (double-click or a single tap to open); the right-hand Files panel (📁) opens any file in the built-in viewer (syntax highlighting, line numbers, media preview); message actions on every bubble — copy/delete, plus ✎ edit and ↩ return to input on your own messages
 - **Real artifacts** — code, SVG files, images, reports — not just chat bubbles; every markdown code block has a one-tap copy button
-- **Safe by default** — file tools limited to `workspace/`, shell runs as an unprivileged `sandbox` user, secrets stay in `data/` and `.env`; three simple switches in Settings → General
+- **Safe by default** — file tools limited to `workspace/`, shell runs as an unprivileged `sandbox` user, secrets stay in `data/`; three simple switches in Settings → General
 
 ## Screenshots
 
@@ -79,7 +79,7 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 - Quick presets: `playwright`, `filesystem`, `memory`, `sequential-thinking`, `everything`, `btc-observer`
 - Every MCP tool becomes a model tool named `mcp_<server>_<tool>` and is listed in the system prompt in its own block; switch off a single tool or the whole server
 - Keys from Environment/Headers go only to that MCP process and are masked in the UI (`data/mcp.json`, chmod 600)
-- With Shell isolation ON, stdio MCP servers run as the `sandbox` user (no access to `.env` and `data`)
+- With Shell isolation ON, stdio MCP servers run as the `sandbox` user (no access to `data`)
 - **Model installs/removes MCP with confirmation**: ask in chat «connect an MCP server for files» or «install btc-observer» → the model calls `propose_mcp` and a confirmation card appears (Connect / Cancel). Nothing starts until you confirm. Setting `mcp_auto_install` (off by default) allows installing without confirmation; removal always asks first (`remove_mcp`)
 - **Playwright MCP** is preinstalled and enabled by default (headless Chromium in the container). Image results from any MCP tool are saved to `workspace/uploads` and rendered in the chat as images
 
@@ -111,12 +111,12 @@ The UI is English by default; the `EN | RU` switch in the top bar changes the in
 Three options in **Settings → General → Security & access**. Defaults: both protections ON, Full access OFF.
 
 - **Workspace only (ON)** — file tools (`read_file`, `write_file`, `list_dir`, `search_text`, `edit_file`, `glob`) work only inside the agent `workspace` folder; `/etc/passwd`, `../` or any file outside workspace returns an error. Turn it OFF to let the agent read and change files at any path available to the process.
-- **Shell isolation (ON)** — shell commands run as a separate unprivileged user `sandbox`: it can only see and write inside `workspace`, cannot read `.env`, the `data` folder (chats, API keys, login DB, MCP/cron configs) or environment variables with keys. Works in the Docker image and on Linux with a configured sandbox user. **Without Docker (plain run on Windows / macOS / Linux) this isolation is unavailable** — if the option is ON, shell returns an error; turn it OFF when running without Docker.
+- **Shell isolation (ON)** — shell commands run as a separate unprivileged user `sandbox`: it can only see and write inside `workspace`, cannot read the `data` folder (chats, API keys, login DB, MCP/cron configs) or environment variables with keys. Works in the Docker image and on Linux with a configured sandbox user. **Without Docker (plain run on Windows / macOS / Linux) this isolation is unavailable** — if the option is ON, shell returns an error; turn it OFF when running without Docker.
 - **Full access (OFF)** — removes both protections at once: the agent can read and change any files and shell runs as your normal user. In Docker that is the whole container (host files are not visible unless mounted as volumes). **Without Docker it is your whole machine within your user rights**: documents, photos, `.ssh`, browser profiles — everything. Enable it only if you trust the agent and need it to fix files outside the workspace.
 
 Recommended: with **Docker** keep the defaults; when running **locally without Docker** set Workspace only ON, Shell isolation OFF (or turn Full access ON if the agent must work across the whole machine). Do not expose an instance with these tools to untrusted users.
 
-- Login is **optional** and off by default: it turns on only when an owner email and a Resend API key are set (in `.env` or in Settings → General). With them you get email OTP + PIN login. On a free Resend account messages can be sent only to the address the account was registered with.
+- Login is **optional** and off by default: it turns on only when an owner email and a Resend API key are set (Settings → General). With them you get email OTP + PIN login. On a free Resend account messages can be sent only to the address the account was registered with.
 - No telemetry. Outbound calls only to the model provider and the tools you enable (Exa, BTC observer, Telegram, MCP servers you add).
 
 ## Tools (35 built-in)
@@ -133,7 +133,7 @@ Recommended: with **Docker** keep the defaults; when running **locally without D
 | MCP, skills & cron | `propose_mcp`, `remove_mcp`, `skills_list`, `skill_view`, `cronjob_manage` |
 
 Tools that need credentials say so honestly instead of failing silently: `exa_search` needs an Exa key
-(Settings → General or `.env`), image generation uses your provider, BTC tools talk to a public observer worker.
+(Settings → General), image generation uses your provider, BTC tools talk to a public observer worker.
 
 MCP servers add more tools on top (Playwright MCP alone brings 25: `browser_navigate`, `browser_click`,
 `browser_snapshot`, `browser_take_screenshot`, `browser_evaluate`, `browser_console_messages`,
@@ -148,9 +148,11 @@ The easiest way — one command, everything included (Python 3.12, Node.js 22, C
 ```bash
 git clone https://github.com/Matros777/ai-agent-terminal.git
 cd ai-agent-terminal
-cp .env.example .env          # put your provider key into LLM_API_KEY
 docker compose up -d --build  # http://localhost:8020
 ```
+
+No config files to create: open `http://localhost:8020` and add a model key in
+**Settings → Providers** — the chat and all 35 tools work right away.
 
 Or use the installer:
 
@@ -167,7 +169,7 @@ curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/in
 
 If Docker is present but the `docker compose` plugin is missing, the installer installs
 `docker-compose-plugin` via apt-get automatically. Re-running the installer in an existing
-folder runs `git pull` and keeps your `.env`.
+folder runs `git pull` and keeps your data (chats, keys, settings).
 
 Windows - one-click installer (download, double-click, follow the prompts):
 
@@ -199,7 +201,7 @@ Docker volumes: `aat-data` (settings, chats, keys, providers, MCP and cron confi
 ## Update (existing installation)
 
 To update an already installed Docker instance to the latest version from GitHub, run in the
-project folder (`.env`, chats, keys and settings in the Docker volumes stay intact):
+project folder (chats, keys and settings in the Docker volumes stay intact):
 
 ```bash
 cd ai-agent-terminal
@@ -218,41 +220,36 @@ Node.js 22 + Chromium are needed only for npx-based MCP servers such as Playwrig
 ```bash
 git clone https://github.com/Matros777/ai-agent-terminal.git
 cd ai-agent-terminal
-cp .env.example .env          # put your provider key into LLM_API_KEY
 python3 server.py             # http://localhost:8020
 ```
 
-There is also a terminal CLI: `python3 cli.py "task"` or `python3 cli.py` for an interactive chat.
+Then open `http://localhost:8020` and add a model key in **Settings → Providers** — no config files
+to create. There is also a terminal CLI: `python3 cli.py "task"` or `python3 cli.py` for an interactive chat.
 
 Without Docker, shell isolation is unavailable — set **Shell isolation OFF** in Settings → General
 (see Security notes). Optional: `AUTH_EMAIL` + `RESEND_API_KEY` enable email OTP + PIN login.
 
 ## Providers
 
-Any OpenAI-compatible endpoint works. Set in `.env`:
+Any OpenAI-compatible endpoint works, and everything is configured in the UI — no files to edit.
+Open **Settings → Providers**, pick a preset (ASI1, OpenRouter, Ollama, LM Studio, Groq, DeepSeek)
+or enter a custom base URL and API key, press **Fetch models**, add the models you need and press
+**Use**.
 
-```bash
-LLM_API_KEY=...                 # your key
-LLM_BASE_URL=https://api.asi1.ai/v1
-LLM_MODEL=asi1
-```
+- Main provider example: base URL `https://api.asi1.ai/v1`, model `asi1`.
+- Local models (no cloud, no cost): base URL `http://host.docker.internal:11434/v1` (Ollama from
+  Docker) or `http://127.0.0.1:11434/v1` (native), API key `ollama`, model e.g. `qwen2.5:7b`.
 
-Local models (no cloud, no cost):
-
-```bash
-LLM_API_KEY=ollama
-LLM_BASE_URL=http://127.0.0.1:11434/v1
-LLM_MODEL=qwen2.5:7b
-```
-
-Custom providers (OpenRouter, Groq, DeepSeek, vLLM, any gateway) can be added in
-**Settings → Providers** without editing files: name, base URL, API key, then fetch models and add
-the ones you need. Models without native tool calling still work — the agent falls back to
-prompt-based tool calls.
+Models without native tool calling still work — the agent falls back to prompt-based tool calls.
 
 ## Configuration
 
-See [`.env.example`](.env.example). Every key is optional except your provider key:
+Everything is configured in the UI — Settings: providers and models, tool toggles, prompt
+additions, dialog context, security toggles, MCP servers, Telegram bot token / chat ID / timezone,
+and server restart. Runtime data lives in `data/` (settings, chats, providers, MCP, cron, login DB)
+and `workspace/` (agent files, uploads, skills).
+
+Advanced (optional) environment variables, only needed for special setups:
 
 | Variable | Purpose |
 | --- | --- |
@@ -262,11 +259,6 @@ See [`.env.example`](.env.example). Every key is optional except your provider k
 | `IMAGE_API_URL`, `IMAGE_MODEL`, `IMAGE_API_KEY` | Image generation endpoint |
 | `BTC_API_BASE` | BTC observer API |
 | `AUTH_EMAIL`, `RESEND_API_KEY`, `AUTH_FROM`, `SITE_URL` | Email OTP + PIN login |
-
-Most settings are also editable in the UI: providers and models, tool toggles, prompt additions,
-dialog context, security toggles, MCP servers, Telegram bot token / chat ID / timezone, and server
-restart. Runtime data lives in `data/` (settings, chats, providers, MCP, cron, login DB) and
-`workspace/` (agent files, uploads, skills).
 
 ## Troubleshooting
 
