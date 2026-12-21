@@ -325,6 +325,14 @@ UPDATE_CHECK_TTL = 180           # сек: кэш результата пров�
 UPDATE_SKIP_TOP = {"data", "generated", "workspace", ".git", ".env", "__pycache__", "node_modules", "memory.json"}
 UPDATE_BACKUPS_KEEP = 5          # сколько бэкапов data/update-backup/<ts>/ хранить
 
+# Офлайн-проверка подписи релиза (без GitHub API): SSH-подпись файла SHA256SUMS.txt (ассет SHA256SUMS.txt.sig).
+# Публичный ключ вшит в код; приватный ключ — только у владельца репозитория (WSL ~/.ssh/github_signing).
+UPDATE_SIGN_PUBKEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICWW9HSdECPzc5z6/uZWANYjIlAEZaTDSvPqVCikx/A4"
+UPDATE_SIGN_PRINCIPAL = "69822306+Matros777@users.noreply.github.com"
+UPDATE_SIGN_NAMESPACE = "aat-release"
+UPDATE_SUMS_NAME = "SHA256SUMS.txt"
+UPDATE_SIG_NAME = "SHA256SUMS.txt.sig"
+
 _UPDATE_CHECK_CACHE = {"ts": 0.0, "data": None}
 _UPDATE_STATE = {"phase": "idle", "percent": 0, "error": "", "from": "", "to": ""}
 _UPDATE_LOCK = threading.Lock()
@@ -460,26 +468,66 @@ def _release_asset_url(tag: str, name: str) -> str:
         return ""
 
 
+def _verify_sums_signature(sums_text: str, sig_text: str, keygen: str) -> bool:
+    """Офлайн-проверка SSH-подписи SHA256SUMS.txt вшитым публичным ключом (ssh-keygen -Y verify), без API."""
+    if not sums_text or not sig_text or "BEGIN SSH SIGNATURE" not in sig_text:
+        return False
+    tmp = tempfile.mkdtemp(prefix="aat-sig-")
+    try:
+        tdir = Path(tmp)
+        allowed = tdir / "allowed_signers"
+        allowed.write_text(f"{UPDATE_SIGN_PRINCIPAL} {UPDATE_SIGN_PUBKEY}\n", encoding="utf-8")
+        sfile = tdir / "SHA256SUMS.txt"
+        sfile.write_text(sums_text, encoding="utf-8")
+        sig = tdir / "SHA256SUMS.txt.sig"
+        sig.write_text(sig_text, encoding="utf-8")
+        with open(sfile, "rb") as fin:
+            r = subprocess.run([keygen, "-Y", "verify", "-f", str(allowed), "-I", UPDATE_SIGN_PRINCIPAL,
+                                "-n", UPDATE_SIGN_NAMESPACE, "-s", str(sig)],
+                               stdin=fin, capture_output=True, timeout=20)
+        return r.returncode == 0
+    except Exception:
+        return False
+    finally:
+        try:
+            shutil.rmtree(tmp, ignore_errors=True)
+        except Exception:
+            pass
+
+
 def _release_info(with_commit: bool = True) -> dict:
     """Последний опубликованный релиз: тег, версия, ассеты — БЕЗ GitHub API (редирект releases/latest + HEAD ассетов).
-    Подпись коммита (with_commit=True) — через API (1 запрос), только когда обновление реально есть."""
+    with_commit=True → проверка подписи релиза: офлайн по SSH-подписи SHA256SUMS.txt.sig вшитым ключом;
+    если файла подписи в релизе нет (старые релизы) — фолбэк на GitHub API commits/<tag>."""
     tag = _latest_release_tag()
     if not tag:
         raise RuntimeError("cannot detect the latest release tag")
     ver = tag[1:] if tag[:1].lower() == "v" else tag
     tarball_name = f"AI-Agent-Terminal-{tag}.tar.gz"
     tarball_url = _release_asset_url(tag, tarball_name)
-    sums_url = _release_asset_url(tag, "SHA256SUMS.txt")
+    sums_url = _release_asset_url(tag, UPDATE_SUMS_NAME)
+    sig_url = _release_asset_url(tag, UPDATE_SIG_NAME)
     sha, verified, reason = "", False, ""
     if with_commit:
-        try:
-            commit = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/commits/{urllib.parse.quote(tag)}")
-            verif = (commit.get("commit") or {}).get("verification") or {}
-            sha = commit.get("sha") or ""
-            verified = bool(verif.get("verified"))
-            reason = str(verif.get("reason") or "")
-        except Exception as e:
-            reason = ("api: " + f"{type(e).__name__}: {str(e)[:80]}")[:140]
+        keygen = shutil.which("ssh-keygen")
+        if sig_url and sums_url and keygen:
+            # офлайн-проверка подписи релиза (без API и лимитов)
+            try:
+                ok = _verify_sums_signature(_gh_text(sums_url), _gh_text(sig_url), keygen)
+                verified = bool(ok)
+                reason = "ssh_sig_valid" if ok else "ssh_sig_invalid"
+            except Exception as e:
+                reason = ("ssh_sig_error: " + f"{type(e).__name__}: {str(e)[:70]}")[:140]
+        else:
+            # фолбэк: в релизе нет .sig (старые релизы) или нет ssh-keygen → проверка коммита через API
+            try:
+                commit = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/commits/{urllib.parse.quote(tag)}")
+                verif = (commit.get("commit") or {}).get("verification") or {}
+                sha = commit.get("sha") or ""
+                verified = bool(verif.get("verified"))
+                reason = str(verif.get("reason") or "")
+            except Exception as e:
+                reason = ("api: " + f"{type(e).__name__}: {str(e)[:80]}")[:140]
     return {
         "tag": tag,
         "version": ver,
@@ -489,6 +537,7 @@ def _release_info(with_commit: bool = True) -> dict:
         "tarball_name": tarball_name,
         "tarball_url": tarball_url,
         "sums_url": sums_url,
+        "sig_url": sig_url,
         "url": f"https://github.com/{UPDATE_REPO}/releases/tag/{tag}",
     }
 
@@ -512,11 +561,13 @@ def update_check(force: bool = False) -> dict:
         out["update_available"] = (_ver_tuple(ri["version"]) > _ver_tuple(cur)
                                    and bool(ri["tarball_url"]) and bool(ri["sums_url"]))
         if out["update_available"]:
-            # подпись коммита — через API, 1 запрос, только когда обновление реально есть
+            # проверка подписи релиза (офлайн по .sig; для старых релизов — API) — только когда есть обновление
             ri2 = _release_info(with_commit=True)
             out["sha"] = ri2["sha"]
             out["verified"] = ri2["verified"]
             out["verify_reason"] = ri2["verify_reason"]
+            if not ri2["verified"]:
+                out["update_available"] = False   # подпись не подтверждена — обновление не предлагаем
     except Exception as e:
         out["ok"] = False
         out["error"] = f"{type(e).__name__}: {str(e)[:140]}"
