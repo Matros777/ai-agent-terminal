@@ -367,11 +367,43 @@ def update_status() -> dict:
     return d
 
 
+def _github_token() -> str:
+    """Токен GitHub для api.github.com (лимит 5000/час с токеном вместо 60/час анонимно).
+    Источник: env GITHUB_TOKEN / GH_TOKEN / UPDATE_GITHUB_TOKEN, либо Settings → Git
+    (workspace/.secrets/git/credentials — строка вида https://user:<token>@github.com)."""
+    for nm in ("GITHUB_TOKEN", "GH_TOKEN", "UPDATE_GITHUB_TOKEN"):
+        try:
+            v = (os.environ.get(nm) or "").strip()
+            if v:
+                return v
+        except Exception:
+            pass
+    for rel in ("workspace/.secrets/git/credentials", "workspace/.secrets/git/.git-credentials"):
+        try:
+            p = BASE_DIR / rel
+            if not p.exists():
+                continue
+            for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if "@github.com" in line and "://" in line:
+                    cred = line.split("://", 1)[1].split("@", 1)[0]
+                    tok = cred.split(":", 1)[1].strip() if ":" in cred else cred.strip()
+                    if tok:
+                        return tok
+        except Exception:
+            pass
+    return ""
+
+
 def _gh_json(url: str, timeout: float = 15.0):
-    req = urllib.request.Request(url, headers={
+    headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "ai-agent-terminal",
-    })
+    }
+    tok = _github_token()
+    if tok:
+        headers["Authorization"] = "Bearer " + tok
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8", "replace"))
 
