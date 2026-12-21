@@ -3965,3 +3965,18 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .sidebar > .chat-panel { margin-bottom: 2px; }
 .sidebar > .sec.acc { margin: 0; padding: 3px 10px; }
 .sidebar > .side-foot { padding-top: 6px; }
+
+/* =========================================================================
+   D-M1 (2026-12-22): плотные матовые поверхности без «шершавых» полупрозрачных бордеров.
+   Панель файлов и вкладки истории — темнее, почти под цвет поля чата (#050505);
+   вкладки истории слегка выделены сплошным цветом (без rgba-хайрлайнов и inset-бликов).
+   ========================================================================= */
+.files-panel { background: #070707; border-left: 1px solid #141414; }
+.chat-item { background: #0c0c0c; border: 1px solid transparent; box-shadow: none; }
+.chat-item:hover { background: #111111; border-color: transparent; box-shadow: none; }
+.chat-item.active { background: #161616; border-color: transparent; box-shadow: none; }
+.new-chat { background: #0c0c0c; border: 1px solid transparent; box-shadow: none; }
+.new-chat:hover { background: #121212; border-color: transparent; box-shadow: none; }
+.new-chat::before, .new-chat:hover::before { content: none; display: none; }
+.box { background: #080808; border: 1px solid #151515; box-shadow: none; }
+.box:focus-within { border-color: #262626; box-shadow: none; }
