@@ -5608,9 +5608,13 @@ try{ applyI18n(); }catch(e){}
   sync();
 })();
 
-/* === UPDATE CHECK: при загрузке приложения и при каждой загрузке чата (openChat) — без таймера === */
+/* === UPDATE CHECK: при загрузке приложения, при каждой загрузке чата (openChat) и фоново раз в 60 с === */
 try{
   setTimeout(function(){ checkUpdates(false); }, 3500);
+  setInterval(function(){ if(!updBusy && !updChecking && !document.hidden) checkUpdates(false); }, 60 * 1000);
+  document.addEventListener('visibilitychange', function(){
+    try { if(!document.hidden && !updBusy && !updChecking && (Date.now() - updLastCheck) > 60000) checkUpdates(false); } catch(e){}
+  });
 }catch(e){}
 </script>
 <script src="/assets/vendor/highlight.min.js"></script>
