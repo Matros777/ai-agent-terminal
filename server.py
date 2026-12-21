@@ -320,7 +320,7 @@ def _attachments_markdown(files_list):
 
 # ================= SELF-UPDATE (GitHub Releases) =================
 UPDATE_REPO = "Matros777/ai-agent-terminal"
-UPDATE_CHECK_TTL = 1800          # сек: кэш результата проверки
+UPDATE_CHECK_TTL = 180           # сек: кэш результата проверки (опрос из UI каждые 45 с — новый релиз виден ≤ ~3 мин)
 UPDATE_SKIP_TOP = {"data", "generated", "workspace", ".git", ".env", "__pycache__", "node_modules", "memory.json"}
 UPDATE_BACKUPS_KEEP = 5          # сколько бэкапов data/update-backup/<ts>/ хранить
 
@@ -381,8 +381,9 @@ def _gh_text(url: str, timeout: float = 15.0, limit: int = 20000) -> str:
         return r.read(limit).decode("utf-8", "replace")
 
 
-def _release_info() -> dict:
-    """Последний опубликованный релиз на GitHub: тег, версия, коммит (sha), подпись коммита, ассеты."""
+def _release_info(with_commit: bool = True) -> dict:
+    """Последний опубликованный релиз на GitHub: тег, версия, коммит (sha), подпись коммита, ассеты.
+    with_commit=False — без второго запроса (подпись коммита) — для дешёвой периодической проверки."""
     rel = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest")
     tag = str(rel.get("tag_name") or "").strip()
     if not tag:
@@ -399,14 +400,19 @@ def _release_info() -> dict:
         if n.lower().endswith(".tar.gz"):
             tarball = n
             break
-    commit = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/commits/{urllib.parse.quote(tag)}")
-    verif = (commit.get("commit") or {}).get("verification") or {}
+    sha, verified, reason = "", False, ""
+    if with_commit:
+        commit = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/commits/{urllib.parse.quote(tag)}")
+        verif = (commit.get("commit") or {}).get("verification") or {}
+        sha = commit.get("sha") or ""
+        verified = bool(verif.get("verified"))
+        reason = str(verif.get("reason") or "")
     return {
         "tag": tag,
         "version": ver,
-        "sha": commit.get("sha") or "",
-        "verified": bool(verif.get("verified")),
-        "verify_reason": str(verif.get("reason") or ""),
+        "sha": sha,
+        "verified": verified,
+        "verify_reason": reason,
         "tarball_name": tarball,
         "tarball_url": assets.get(tarball, ""),
         "sums_url": assets.get("SHA256SUMS.txt", ""),
@@ -425,14 +431,17 @@ def update_check(force: bool = False) -> dict:
            "tag": "", "sha": "", "verified": False, "verify_reason": "",
            "error": "", "url": f"https://github.com/{UPDATE_REPO}/releases"}
     try:
-        ri = _release_info()
+        ri = _release_info(with_commit=False)
         out["latest"] = ri["version"]
         out["tag"] = ri["tag"]
-        out["sha"] = ri["sha"]
-        out["verified"] = ri["verified"]
-        out["verify_reason"] = ri["verify_reason"]
         out["url"] = ri["url"]
         out["update_available"] = _ver_tuple(ri["version"]) > _ver_tuple(cur)
+        if out["update_available"]:
+            # подпись коммита спрашиваем только когда обновление реально есть (лишний запрос к API не нужен)
+            ri2 = _release_info(with_commit=True)
+            out["sha"] = ri2["sha"]
+            out["verified"] = ri2["verified"]
+            out["verify_reason"] = ri2["verify_reason"]
     except Exception as e:
         out["ok"] = False
         out["error"] = f"{type(e).__name__}: {str(e)[:140]}"

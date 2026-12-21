@@ -3493,7 +3493,7 @@ async function checkUpdates(force){
 function updTickAuto(){
   try{
     if(document.hidden || updBusy) return;
-    if(Date.now() - updLastCheck > 5 * 60 * 1000) checkUpdates(false);
+    if(Date.now() - updLastCheck > 20 * 1000) checkUpdates(false);
   }catch(e){}
 }
 async function onUpdateClick(ev){
@@ -5613,11 +5613,12 @@ try{ applyI18n(); }catch(e){}
   sync();
 })();
 
-/* === AUTO UPDATE CHECK: при старте, раз в 30 минут и при возврате на вкладку === */
+/* === AUTO UPDATE CHECK: при старте, каждые 45 с (пока вкладка открыта) и при возврате на вкладку/окно === */
 try{
   setTimeout(function(){ checkUpdates(false); }, 3500);
-  setInterval(function(){ if(!updBusy) checkUpdates(false); }, 30 * 60 * 1000);
+  setInterval(function(){ if(!updBusy && !document.hidden) checkUpdates(false); }, 45 * 1000);
   document.addEventListener('visibilitychange', updTickAuto);
+  window.addEventListener('focus', updTickAuto);
 }catch(e){}
 </script>
 <script src="/assets/vendor/highlight.min.js"></script>
