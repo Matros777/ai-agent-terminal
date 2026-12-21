@@ -3902,7 +3902,7 @@ async function openChat(id){
     }
     chat.scrollTop = chat.scrollHeight;
   }catch(e){}
-  try { checkUpdates(true); } catch(e){}   /* проверка обновлений при загрузке чата */
+  try { checkUpdates(false); } catch(e){}   /* проверка обновлений при загрузке чата (через кэш сервера 180 с) */
   loadChats();
   closeSidebarMobile();
 }
@@ -5610,7 +5610,7 @@ try{ applyI18n(); }catch(e){}
 
 /* === UPDATE CHECK: при загрузке приложения и при каждой загрузке чата (openChat) — без таймера === */
 try{
-  setTimeout(function(){ checkUpdates(true); }, 3500);
+  setTimeout(function(){ checkUpdates(false); }, 3500);
 }catch(e){}
 </script>
 <script src="/assets/vendor/highlight.min.js"></script>

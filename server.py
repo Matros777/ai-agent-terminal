@@ -27,6 +27,7 @@ import tarfile
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -381,47 +382,87 @@ def _gh_text(url: str, timeout: float = 15.0, limit: int = 20000) -> str:
         return r.read(limit).decode("utf-8", "replace")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _latest_release_tag() -> str:
+    """Тег последнего релиза БЕЗ GitHub API: github.com/<repo>/releases/latest отвечает 302 на /releases/tag/<tag>.
+    Фолбэк — releases.atom (тоже обычный github.com, без лимита API)."""
+    url = f"https://github.com/{UPDATE_REPO}/releases/latest"
+    opener = urllib.request.build_opener(_NoRedirect)
+    req = urllib.request.Request(url, headers={"User-Agent": "ai-agent-terminal"})
+    try:
+        opener.open(req, timeout=12)
+    except urllib.error.HTTPError as e:
+        loc = ""
+        try:
+            loc = e.headers.get("Location") or ""
+        except Exception:
+            pass
+        m = re.search(r"/releases/tag/([^/?#]+)", loc or "")
+        if m:
+            return urllib.parse.unquote(m.group(1))
+    except Exception:
+        pass
+    # фолбэк: лента релизов
+    try:
+        body = _gh_text(f"https://github.com/{UPDATE_REPO}/releases.atom", timeout=12, limit=200000)
+        m = re.search(r"/releases/tag/([^\"'<>?#\s]+)", body)
+        if m:
+            return urllib.parse.unquote(m.group(1))
+    except Exception:
+        pass
+    return ""
+
+
+def _release_asset_url(tag: str, name: str) -> str:
+    """URL ассета релиза, если он уже загружен (HEAD-запрос, без GitHub API); иначе ''."""
+    url = f"https://github.com/{UPDATE_REPO}/releases/download/{tag}/{urllib.parse.quote(name)}"
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "ai-agent-terminal"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return url if getattr(r, "status", 200) == 200 else ""
+    except Exception:
+        return ""
+
+
 def _release_info(with_commit: bool = True) -> dict:
-    """Последний опубликованный релиз на GitHub: тег, версия, коммит (sha), подпись коммита, ассеты.
-    with_commit=False — без второго запроса (подпись коммита) — для дешёвой периодической проверки."""
-    rel = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/releases/latest")
-    tag = str(rel.get("tag_name") or "").strip()
+    """Последний опубликованный релиз: тег, версия, ассеты — БЕЗ GitHub API (редирект releases/latest + HEAD ассетов).
+    Подпись коммита (with_commit=True) — через API (1 запрос), только когда обновление реально есть."""
+    tag = _latest_release_tag()
     if not tag:
-        raise RuntimeError("release has no tag_name")
+        raise RuntimeError("cannot detect the latest release tag")
     ver = tag[1:] if tag[:1].lower() == "v" else tag
-    assets = {}
-    for a in (rel.get("assets") or []):
-        n = a.get("name") or ""
-        u = a.get("browser_download_url") or ""
-        if n and u:
-            assets[n] = u
-    tarball = ""
-    for n in sorted(assets):
-        if n.lower().endswith(".tar.gz"):
-            tarball = n
-            break
+    tarball_name = f"AI-Agent-Terminal-{tag}.tar.gz"
+    tarball_url = _release_asset_url(tag, tarball_name)
+    sums_url = _release_asset_url(tag, "SHA256SUMS.txt")
     sha, verified, reason = "", False, ""
     if with_commit:
-        commit = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/commits/{urllib.parse.quote(tag)}")
-        verif = (commit.get("commit") or {}).get("verification") or {}
-        sha = commit.get("sha") or ""
-        verified = bool(verif.get("verified"))
-        reason = str(verif.get("reason") or "")
+        try:
+            commit = _gh_json(f"https://api.github.com/repos/{UPDATE_REPO}/commits/{urllib.parse.quote(tag)}")
+            verif = (commit.get("commit") or {}).get("verification") or {}
+            sha = commit.get("sha") or ""
+            verified = bool(verif.get("verified"))
+            reason = str(verif.get("reason") or "")
+        except Exception as e:
+            reason = ("api: " + f"{type(e).__name__}: {str(e)[:80]}")[:140]
     return {
         "tag": tag,
         "version": ver,
         "sha": sha,
         "verified": verified,
         "verify_reason": reason,
-        "tarball_name": tarball,
-        "tarball_url": assets.get(tarball, ""),
-        "sums_url": assets.get("SHA256SUMS.txt", ""),
-        "url": rel.get("html_url") or f"https://github.com/{UPDATE_REPO}/releases",
+        "tarball_name": tarball_name,
+        "tarball_url": tarball_url,
+        "sums_url": sums_url,
+        "url": f"https://github.com/{UPDATE_REPO}/releases/tag/{tag}",
     }
 
 
 def update_check(force: bool = False) -> dict:
-    """Есть ли новый релиз на GitHub (releases/latest). Ответ кэшируется на UPDATE_CHECK_TTL."""
+    """Есть ли новый релиз на GitHub. Ответ кэшируется на UPDATE_CHECK_TTL."""
     now = time.time()
     cache = _UPDATE_CHECK_CACHE
     if not force and cache.get("data") is not None and (now - float(cache.get("ts") or 0)) < UPDATE_CHECK_TTL:
@@ -435,9 +476,11 @@ def update_check(force: bool = False) -> dict:
         out["latest"] = ri["version"]
         out["tag"] = ri["tag"]
         out["url"] = ri["url"]
-        out["update_available"] = _ver_tuple(ri["version"]) > _ver_tuple(cur)
+        # предлагаем обновление только когда ассеты релиза уже загружены (.tar.gz + SHA256SUMS.txt)
+        out["update_available"] = (_ver_tuple(ri["version"]) > _ver_tuple(cur)
+                                   and bool(ri["tarball_url"]) and bool(ri["sums_url"]))
         if out["update_available"]:
-            # подпись коммита спрашиваем только когда обновление реально есть (лишний запрос к API не нужен)
+            # подпись коммита — через API, 1 запрос, только когда обновление реально есть
             ri2 = _release_info(with_commit=True)
             out["sha"] = ri2["sha"]
             out["verified"] = ri2["verified"]
@@ -447,7 +490,7 @@ def update_check(force: bool = False) -> dict:
         out["error"] = f"{type(e).__name__}: {str(e)[:140]}"
         prev = cache.get("data")
         if prev and prev.get("ok"):
-            return prev          # сеть / лимит GitHub API — отдаём прошлый удачный результат
+            return prev          # сеть недоступна — отдаём прошлый удачный результат
     cache["ts"] = now
     cache["data"] = out
     return out
