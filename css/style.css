@@ -3980,3 +3980,9 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .new-chat::before, .new-chat:hover::before { content: none; display: none; }
 .box { background: #080808; border: 1px solid #151515; box-shadow: none; }
 .box:focus-within { border-color: #262626; box-shadow: none; }
+
+/* 2026-12-22: название чата в истории (левая панель) — чуть темнее, чем текст в чате:
+   было #e6e6e6 (= --fg-1, как текст сообщений) → #cfcfcf; hover #dadada; активный #e6e6e6 */
+.chat-item .ci-body b { color: #cfcfcf; }
+.chat-item:hover .ci-body b { color: #dadada; }
+.chat-item.active .ci-body b { color: #e6e6e6; }
