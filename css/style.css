@@ -3956,3 +3956,12 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .pd-text hr { border: 0; border-top: 1px solid var(--line-1); margin: 10px 0; }
 .pd-text table { border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
 .pd-text th, .pd-text td { border: 1px solid var(--line-1); padding: 4px 8px; text-align: left; }
+
+/* =========================================================================
+   Сайдбар: убраны лишние пробелы вокруг заголовков «// Chats» и «// Tool arsenal»
+   (2026-12-22): компактные отступы сверху/снизу у подписей, под панелью чатов и у футера
+   ========================================================================= */
+.sidebar > .sec:not(.acc) { padding: 4px 14px 2px; }
+.sidebar > .chat-panel { margin-bottom: 2px; }
+.sidebar > .sec.acc { margin: 0; padding: 3px 10px; }
+.sidebar > .side-foot { padding-top: 6px; }

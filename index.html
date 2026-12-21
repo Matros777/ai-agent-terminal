@@ -117,13 +117,13 @@
         <div class="model-info" id="modelInfo">—</div>
       </div>
 
-            <div class="sec" data-i18n="nav.chats">// Chats</div>
+            <div class="sec" data-i18n="nav.chats">Chats</div>
       <div class="chat-panel">
         <button class="new-chat" onclick="newChat()"><span data-i18n="newChat">+ New chat</span></button>
         <div class="chat-list" id="chatList"></div>
       </div>
 
-<button class="sec acc" id="toolsToggle" onclick="toggleTools()"><span data-i18n="nav.tools">// Tool arsenal</span><span class="chev">▾</span></button>
+<button class="sec acc" id="toolsToggle" onclick="toggleTools()"><span data-i18n="nav.tools">Tool arsenal</span><span class="chev">▾</span></button>
       <div class="tools" id="toolList"></div>
 
       <div class="side-foot">
@@ -326,9 +326,9 @@ let msgCount=0,stepCount=0;
 /* --- I18N: EN by default, RU via switch --- */
 const I18N = {
   en: {
-    "nav.model": "// Model",
-    "nav.chats": "// Chats",
-    "nav.tools": "// Tool arsenal",
+    "nav.model": "Model",
+    "nav.chats": "Chats",
+    "nav.tools": "Tool arsenal",
     "newChat": "+ New chat",
     "newChatTitle": "New chat",
     "topbar.hideHint": "Double-click the three dots to hide the top bar",
@@ -715,9 +715,9 @@ const I18N = {
     "guide.s12b": "You can simply ask the agent in chat: «connect an MCP server for files» or «install btc-observer». The model calls the tool <b>propose_mcp</b> and a confirmation card appears right in the chat: server name, transport, the exact command/args or URL, key names and a warning. Nothing is saved or started until you press <b>Connect</b> (or <b>Cancel</b> — then nothing happens and the model is told the user declined). After Connect the card turns green, tools mcp_&lt;server&gt;_* appear at once and the agent can use them in the next step. In Settings → MCP you can switch the option «Model installs MCP» to «Without confirmation» — then the model installs immediately (off by default, less safe). The model cannot bypass this: write_file/edit_file are limited to workspace and the sandbox shell cannot write into data/. Also the model can remove a connected server: tool <b>remove_mcp</b> (name or id) → a confirmation card in the chat «Remove MCP server? [Delete] [Cancel]» appears, and nothing is deleted until you press Delete."
   },
   ru: {
-    "nav.model": "// Выбор модели",
-    "nav.chats": "// Чаты",
-    "nav.tools": "// Арсенал инструментов",
+    "nav.model": "Выбор модели",
+    "nav.chats": "Чаты",
+    "nav.tools": "Арсенал инструментов",
     "newChat": "+ Новый чат",
     "newChatTitle": "Новый чат",
     "topbar.hideHint": "Двойной клик по трём кружкам — скрыть верхнюю панель",
@@ -3490,12 +3490,6 @@ async function checkUpdates(force){
   updRender();
   return updInfo;
 }
-function updTickAuto(){
-  try{
-    if(document.hidden || updBusy) return;
-    if(Date.now() - updLastCheck > 20 * 1000) checkUpdates(false);
-  }catch(e){}
-}
 async function onUpdateClick(ev){
   if(ev) ev.preventDefault();
   if(updBusy) return;
@@ -3908,6 +3902,7 @@ async function openChat(id){
     }
     chat.scrollTop = chat.scrollHeight;
   }catch(e){}
+  try { checkUpdates(true); } catch(e){}   /* проверка обновлений при загрузке чата */
   loadChats();
   closeSidebarMobile();
 }
@@ -5613,12 +5608,9 @@ try{ applyI18n(); }catch(e){}
   sync();
 })();
 
-/* === AUTO UPDATE CHECK: при старте, каждые 45 с (пока вкладка открыта) и при возврате на вкладку/окно === */
+/* === UPDATE CHECK: при загрузке приложения и при каждой загрузке чата (openChat) — без таймера === */
 try{
-  setTimeout(function(){ checkUpdates(false); }, 3500);
-  setInterval(function(){ if(!updBusy && !document.hidden) checkUpdates(false); }, 45 * 1000);
-  document.addEventListener('visibilitychange', updTickAuto);
-  window.addEventListener('focus', updTickAuto);
+  setTimeout(function(){ checkUpdates(true); }, 3500);
 }catch(e){}
 </script>
 <script src="/assets/vendor/highlight.min.js"></script>
