@@ -32,6 +32,33 @@
 <meta name="twitter:description" content="Self-hosted AI agent in one Docker container: 35 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
 <meta name="twitter:image" content="{{BASE_URL}}/assets/og-cover.jpg">
 <meta name="twitter:image:alt" content="AI Agent Terminal — self-hosted AI agent in one Docker container">
+<link rel="preload" href="/assets/fonts/bebas-neue-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/orbitron-400-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+/* Loader heading «AI AGENT»: do not flash a fallback (cursive) font — show it only when the webfonts are ready */
+(function(){
+  var root = document.documentElement;
+  function done(){ try { root.classList.add('fonts-ready'); } catch(e){} }
+  function go(){
+    try {
+      if (document.fonts && document.fonts.load) {
+        Promise.all([
+          document.fonts.load('400 40px "Bebas Neue"'),
+          document.fonts.load('400 12px "Orbitron"')
+        ]).then(done, done);
+      } else { done(); }
+    } catch(e) { done(); }
+  }
+  function start(){
+    go();
+    setTimeout(done, 1200);   /* страховка: не держим надпись скрытой дольше */
+  }
+  try {
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start);
+  } catch(e) { done(); }
+})();
+</script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
 <link rel="stylesheet" href="css/style.css?v=20261220z4">

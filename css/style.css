@@ -145,7 +145,7 @@ body::before {
 .loader-inner { text-align: center; }
 
 .loader-glitch {
-  font-family: 'Bebas Neue', 'Orbitron', cursive;
+  font-family: 'Bebas Neue', 'Orbitron', 'Arial Narrow', Arial, sans-serif;
   font-size: clamp(48px, 10vw, 80px);
   color: var(--text-primary);
   margin-bottom: 40px;
@@ -3927,3 +3927,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 @media (max-width: 860px) {
   .topbar .right .right-engine { display: none; }
 }
+
+/* Экран загрузки: заголовок «AI AGENT» показываем только после загрузки веб-шрифтов
+   (класс html.fonts-ready ставится из index.html) — без мелькания cursive/фолбэка */
+.loader-glitch { visibility: hidden; }
+html.fonts-ready .loader-glitch { visibility: visible; }
