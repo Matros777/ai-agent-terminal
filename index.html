@@ -2278,6 +2278,27 @@ function isLongPaste(s){
   return false;
 }
 function pdSummaryLabel(lines){ return t('attach.pasted') + ' · ' + linesLabel(lines || 1); }
+/* «Pasted text» раскрывается как читаемый текст: markdown рендерим (без сырых ** и `), превью — очищенный от разметки текст */
+function pdPlain(txt){
+  return String(txt || '').replace(/\r\n?/g, '\n')
+    .replace(/```[a-zA-Z0-9_+-]*\n?/g, '')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/^\s{0,3}([-*+]|\d{1,3}[.)])\s+/gm, '')
+    .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, '$1');
+}
+function pdRenderBody(txt){
+  const s = String(txt == null ? '' : txt);
+  if(!s.trim()) return '';
+  try { return renderMarkdown(s); } catch(e) { return escapeHtml(s); }
+}
+function pdHighlight(body){
+  try { body.querySelectorAll('pre code').forEach(function(b){ try { hljs.highlightElement(b); } catch(e){} }); } catch(e){}
+}
 function decoratePastedDocs(root){
   if(!root) return;
   const links = root.querySelectorAll('a[href^="/api/files/raw?path="]');
@@ -2288,11 +2309,12 @@ function decoratePastedDocs(root){
     const base = String(path).split('/').pop() || '';
     if(!/^pasted_[\w\-]+\.txt$/i.test(base)) return;
     const meta = pastedCache[path] || null;
-    const peekOf = function(txt){ return String(txt || '').replace(/\r\n?/g, '\n').split('\n').slice(0, 3).join('\n'); };
+    const peekOf = function(txt){ return pdPlain(txt).split('\n').slice(0, 3).join('\n'); };
     const mkInner = function(label, peekText, bodyText){
       let head = '<span class="pd-ic">' + kindIconHtml('text') + '</span><span class="pd-label">' + escapeHtml(label) + '</span><span class="pd-chev">▾</span>';
       if(peekText) head += '<span class="pd-peek">' + escapeHtml(peekText) + '</span>';
-      return '<summary>' + head + '</summary><div class="pasted-body"><div class="pd-text">' + escapeHtml(bodyText) + '</div></div>';
+      const isDots = (String(bodyText) === '…');
+      return '<summary>' + head + '</summary><div class="pasted-body"><div class="pd-text">' + (isDots ? '…' : pdRenderBody(bodyText)) + '</div></div>';
     };
     const det = document.createElement('details');
     det.className = 'pasted-doc';
@@ -2314,7 +2336,7 @@ function decoratePastedDocs(root){
         const n = String(txt || '').replace(/\r\n?/g, '\n').split('\n').length;
         pastedCache[path] = { lines: n, text: txt };
         const lab = det.querySelector('.pd-label'); if(lab) lab.textContent = pdSummaryLabel(n);
-        const body = det.querySelector('.pd-text'); if(body) body.textContent = txt;
+        const body = det.querySelector('.pd-text'); if(body){ body.innerHTML = pdRenderBody(txt); pdHighlight(body); }
         const sum = det.querySelector('summary');
         if(sum && !sum.querySelector('.pd-peek')){ const pk = document.createElement('span'); pk.className = 'pd-peek'; pk.textContent = peekOf(txt); sum.appendChild(pk); }
       }).catch(function(){ const body = det.querySelector('.pd-text'); if(body) body.textContent = '—'; });
