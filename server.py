@@ -19,12 +19,16 @@ import os
 import posixpath
 import queue
 import re
+import shutil
 import signal
 import socket
 import subprocess
+import tarfile
+import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -312,6 +316,157 @@ def _attachments_markdown(files_list):
         else:
             parts.append(f"📎 [{name}](/api/files/raw?path={q})")
     return ("\n\n" + "\n\n".join(parts)) if parts else ""
+
+
+# ================= SELF-UPDATE (GitHub main) =================
+UPDATE_REPO = "Matros777/ai-agent-terminal"
+UPDATE_BRANCH = "main"
+UPDATE_CHECK_TTL = 1800          # сек: кэш результата проверки
+UPDATE_SKIP_TOP = {"data", "generated", "workspace", ".git", ".env", "__pycache__", "node_modules", "memory.json"}
+
+_UPDATE_CHECK_CACHE = {"ts": 0.0, "data": None}
+_UPDATE_STATE = {"phase": "idle", "percent": 0, "error": "", "from": "", "to": ""}
+_UPDATE_LOCK = threading.Lock()
+
+
+def _app_version() -> str:
+    """Версия установленного приложения — файл VERSION в каталоге приложения."""
+    try:
+        return (BASE_DIR / "VERSION").read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+
+
+def _ver_tuple(v: str):
+    try:
+        nums = [int(x) for x in re.findall(r"\d+", str(v or ""))[:4]]
+    except Exception:
+        nums = []
+    return tuple(nums) if nums else (0,)
+
+
+def _update_set(phase=None, percent=None, error=None, frm=None, to=None):
+    with _UPDATE_LOCK:
+        if phase is not None:
+            _UPDATE_STATE["phase"] = phase
+        if percent is not None:
+            _UPDATE_STATE["percent"] = int(percent)
+        if error is not None:
+            _UPDATE_STATE["error"] = error
+        if frm is not None:
+            _UPDATE_STATE["from"] = frm
+        if to is not None:
+            _UPDATE_STATE["to"] = to
+
+
+def update_status() -> dict:
+    with _UPDATE_LOCK:
+        d = dict(_UPDATE_STATE)
+    d["version"] = _app_version()
+    return d
+
+
+def update_check(force: bool = False) -> dict:
+    """Есть ли новая версия на GitHub (VERSION в ветке main). Ответ кэшируется на UPDATE_CHECK_TTL."""
+    now = time.time()
+    cache = _UPDATE_CHECK_CACHE
+    if not force and cache.get("data") is not None and (now - float(cache.get("ts") or 0)) < UPDATE_CHECK_TTL:
+        return cache["data"]
+    cur = _app_version()
+    out = {"ok": True, "current": cur, "latest": cur, "update_available": False,
+           "error": "", "url": f"https://github.com/{UPDATE_REPO}/releases"}
+    try:
+        url = f"https://raw.githubusercontent.com/{UPDATE_REPO}/{UPDATE_BRANCH}/VERSION?t={int(now)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "ai-agent-terminal"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            latest = r.read(64).decode("utf-8", "replace").strip()
+        if latest:
+            out["latest"] = latest
+            out["update_available"] = _ver_tuple(latest) > _ver_tuple(cur)
+        else:
+            out["ok"] = False
+            out["error"] = "empty remote VERSION"
+    except Exception as e:
+        out["ok"] = False
+        out["error"] = f"{type(e).__name__}: {str(e)[:140]}"
+    cache["ts"] = now
+    cache["data"] = out
+    return out
+
+
+def _update_download_tarball(dest):
+    """Скачать tar.gz ветки main с GitHub, обновляя прогресс в _UPDATE_STATE."""
+    url = f"https://codeload.github.com/{UPDATE_REPO}/tar.gz/refs/heads/{UPDATE_BRANCH}"
+    req = urllib.request.Request(url, headers={"User-Agent": "ai-agent-terminal"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        done = 0
+        while True:
+            chunk = r.read(65536)
+            if not chunk:
+                break
+            f.write(chunk)
+            done += len(chunk)
+            if total > 0:
+                _update_set(phase="downloading", percent=min(99, int(done * 100 / total)))
+
+
+def _update_apply_worker():
+    """Фоновая установка обновления: git pull (если это git-репозиторий) или tar.gz с GitHub, затем перезапуск."""
+    tmp = None
+    try:
+        _update_set(phase="downloading", percent=0, error="", frm=_app_version(), to="")
+        if (BASE_DIR / ".git").exists() and shutil.which("git"):
+            # установка из git-репозитория (Windows/локальный запуск): git pull
+            _update_set(phase="downloading", percent=-1)
+            r = subprocess.run(["git", "-C", str(BASE_DIR), "pull", "--ff-only"],
+                               capture_output=True, text=True, timeout=180)
+            if r.returncode != 0:
+                raise RuntimeError(((r.stderr or r.stdout or "git pull failed").strip())[:300])
+            _update_set(phase="installing", percent=100, to=_app_version())
+        else:
+            tmp = Path(tempfile.mkdtemp(prefix="aat-update-"))
+            tgz = tmp / "update.tar.gz"
+            _update_download_tarball(tgz)
+            _update_set(phase="installing", percent=0)
+            src = tmp / "src"
+            src.mkdir(parents=True, exist_ok=True)
+            with tarfile.open(tgz, "r:gz") as tf:
+                try:
+                    tf.extractall(src, filter="data")
+                except TypeError:
+                    tf.extractall(src)
+            tops = [p for p in src.iterdir() if p.is_dir()]
+            root = tops[0] if len(tops) == 1 else src
+            files = [p for p in root.rglob("*") if p.is_file()]
+            total = max(1, len(files))
+            for i, p in enumerate(files):
+                rel = p.relative_to(root)
+                if rel.parts and rel.parts[0] in UPDATE_SKIP_TOP:
+                    continue
+                if rel.name == ".env" or (rel.name.startswith(".env.") and rel.name != ".env.example"):
+                    continue
+                dst = BASE_DIR / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(str(p), str(dst))
+                if i % 10 == 0:
+                    _update_set(phase="installing", percent=min(99, int(i * 100 / total)))
+            _update_set(phase="installing", percent=100, to=_app_version())
+        _update_set(phase="restarting", percent=100)
+        time.sleep(1.0)
+        # перезапуск сервера на месте (тот же приём, что и /api/server/restart)
+        script = os.path.abspath(sys.argv[0])
+        os.execv(sys.executable, [sys.executable, script])
+    except Exception as e:
+        msg = f"{type(e).__name__}: {str(e)[:220]}"
+        print("[update] error:", msg, file=sys.stderr)
+        _update_set(phase="error", error=msg)
+    finally:
+        if tmp is not None:
+            try:
+                shutil.rmtree(str(tmp), ignore_errors=True)
+            except Exception:
+                pass
 
 
 def _images_delete(name: str):
@@ -1257,6 +1412,17 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(_rt_git.delete_git_key())
             return self._json(_rt_git.save_git_key(data.get("key") or ""))
 
+        if urllib.parse.urlparse(self.path).path == "/api/update/apply":
+            st = update_status()
+            if st.get("phase") in ("downloading", "installing", "restarting"):
+                return self._json({"ok": False, "error": "update already in progress", "status": st}, 409)
+            self._json({"ok": True, "message": "update started"})
+            try:
+                threading.Thread(target=_update_apply_worker, daemon=True).start()
+            except Exception as e:
+                print("[update] start error:", e, file=sys.stderr)
+            return
+
         if self.path == "/api/server/restart":
             self._json({"ok": True, "message": "restarting"})
             try:
@@ -1663,6 +1829,14 @@ class Handler(SimpleHTTPRequestHandler):
 
         if _path == "/api/settings":
             return self._json(settings.load())
+
+        if _path == "/api/update/check":
+            _uqs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            _force = (_uqs.get("force") or [""])[0] in ("1", "true", "yes")
+            return self._json(update_check(force=_force))
+
+        if _path == "/api/update/status":
+            return self._json(update_status())
 
         if _path == "/api/preview/token":
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)

@@ -100,9 +100,9 @@
       <div class="tools" id="toolList"></div>
 
       <div class="side-foot">
-        <button onclick="location.href='/games.html'">🎮 <span data-i18n="foot.games">Games</span></button>
-        <button onclick="openMemory()">🧠 <span data-i18n="foot.memory">Memory</span></button>
-        <button onclick="clearMem()">🧹 <span data-i18n="foot.purge">Purge</span></button>
+        <button onclick="location.href='/games.html'"><span data-i18n="foot.games">Games</span></button>
+        <button onclick="openMemory()"><span data-i18n="foot.memory">Memory</span></button>
+        <button onclick="clearMem()"><span data-i18n="foot.purge">Purge</span></button>
         <button onclick="openSettings()">⚙ <span data-i18n="foot.settings">Settings</span></button>
       </div>
     </aside>
@@ -121,7 +121,13 @@
           <button type="button" data-lang="ru" onclick="setLang('ru')">RU</button>
         </div>
         <button class="gear files-btn" id="filesBtn" title="Files" aria-label="Files" data-i18n-title="files.title" onclick="toggleFilesPanel()"><svg class="folder-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4.2c.5 0 1 .2 1.4.6l1.3 1.4H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="currentColor"/><path d="M3 9.6h18V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.6z" fill="#000" opacity=".26"/><path d="M5 5.7h4.2c.4 0 .8.15 1.1.45l1 1.05" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/></svg></button>
-        <span class="right">STATUS: <b>ONLINE</b> · ReAct ENGINE v2.0</span>
+        <span class="right">
+          <button type="button" class="upd-btn" id="updBtn" onclick="onUpdateClick(event)" title="Check for updates" aria-label="Check for updates">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6v11.1M12 14.7l-4.2-4.2M12 14.7l4.2-4.2M5 19.6h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <b>ONLINE</b>
+          <span class="right-engine">· ReAct ENGINE v2.0</span>
+        </span>
       </div>
 
       <button type="button" class="topbar-restore" id="topbarRestore" title="Show top bar" aria-label="Show top bar" data-i18n-title="topbar.show" data-i18n-aria="topbar.show" onclick="setTopbarHidden(false)">
@@ -195,6 +201,24 @@
         </div>
       </div>
     </aside>
+  </div>
+
+  <!-- Окно обновления: полоса загрузки + статус (перекрывает приложение, пока идёт обновление) -->
+  <div class="modal upd-modal" id="updModal" role="alertdialog" aria-modal="true" aria-labelledby="updTitle">
+    <div class="modal-box upd-box">
+      <div class="modal-head">
+        <span id="updTitle">Updating</span>
+      </div>
+      <div class="upd-body">
+        <div class="upd-ver" id="updVer"></div>
+        <div class="upd-bar"><div class="upd-bar-fill" id="updBarFill"></div></div>
+        <div class="upd-line"><span class="upd-step" id="updStep">Downloading update</span><span class="upd-pct" id="updPct">0%</span></div>
+        <div class="upd-err" id="updErr" hidden></div>
+      </div>
+      <div class="confirm-actions" id="updActions" hidden>
+        <button type="button" class="set-btn" id="updClose" onclick="closeUpdateModal()">Close</button>
+      </div>
+    </div>
   </div>
 
   <!-- Тематическое окно подтверждения (вместо браузерного confirm) -->
@@ -369,6 +393,18 @@ const I18N = {
     "confirm.restartOk": "Restart",
     "restart.status": "Restarting server…",
     "restart.failed": "Server did not respond — reload the page manually",
+    "upd.check": "Check for updates",
+    "upd.available": "Update {v} available — click to download",
+    "upd.uptodate": "Latest version installed — v{v}",
+    "upd.errNet": "Could not check for updates (no connection to GitHub)",
+    "upd.confirmTitle": "Update to v{v}?",
+    "upd.confirmText": "The update will be downloaded from GitHub, installed and the server will restart. The chat is unavailable while updating (about 30 seconds). Chats, settings and files are kept.",
+    "upd.confirmOk": "Update",
+    "upd.title": "Updating",
+    "upd.phaseDownload": "Downloading update",
+    "upd.phaseInstall": "Installing update",
+    "upd.phaseRestart": "Restarting server",
+    "upd.failed": "Update failed",
     "confirm.purgeOk": "Purge",
     "common.cancel": "Cancel",
     "common.ok": "Confirm",
@@ -745,6 +781,18 @@ const I18N = {
     "confirm.restartOk": "Перезапустить",
     "restart.status": "Перезапуск сервера…",
     "restart.failed": "Сервер не ответил — обновите страницу вручную",
+    "upd.check": "Проверить обновления",
+    "upd.available": "Доступно обновление {v} — нажмите, чтобы скачать",
+    "upd.uptodate": "Установлена последняя версия — v{v}",
+    "upd.errNet": "Не удалось проверить обновления (нет связи с GitHub)",
+    "upd.confirmTitle": "Обновить до v{v}?",
+    "upd.confirmText": "Обновление будет скачано с GitHub, установлено, и сервер перезапустится. Чат во время обновления недоступен (около 30 секунд). Чаты, настройки и файлы сохранятся.",
+    "upd.confirmOk": "Обновить",
+    "upd.title": "Обновление",
+    "upd.phaseDownload": "Загрузка обновления",
+    "upd.phaseInstall": "Установка обновления",
+    "upd.phaseRestart": "Перезапуск сервера",
+    "upd.failed": "Ошибка обновления",
     "confirm.purgeOk": "Очистить",
     "common.cancel": "Отмена",
     "common.ok": "Подтвердить",
@@ -1074,6 +1122,7 @@ function refreshDynamicLang(){
   try { const mm = document.getElementById('memModal'); if (mm && mm.classList.contains('show') && typeof memTab === 'function') memTab(memCurrent || 'facts'); } catch(e){}
   try { if (document.body.classList.contains('files-open') && typeof loadPanelFiles === 'function') loadPanelFiles((typeof panelDir !== 'undefined' ? panelDir : '') || ''); } catch(e){}
   try { if (typeof busy !== 'undefined' && !busy && typeof currentChatId !== 'undefined' && currentChatId && typeof openChat === 'function') openChat(currentChatId); } catch(e){}
+  try { if (typeof updRender === 'function') updRender(); } catch(e){}
 }
 
 /* Translate known Russian server API messages when UI language is English */
@@ -3355,6 +3404,144 @@ async function askServerRestart(){
   await awaitServerBack();
 }
 
+/* --- ПРОВЕРКА И УСТАНОВКА ОБНОВЛЕНИЙ (кнопка-стрелка вниз в топбаре вместо «STATUS:») --- */
+let updInfo = null;         // последний ответ /api/update/check
+let updChecking = false;
+let updBusy = false;        // идёт установка обновления
+let updLastCheck = 0;
+
+function updRender(){
+  const btn = document.getElementById('updBtn');
+  if(!btn) return;
+  const av = !!(updInfo && updInfo.update_available);
+  btn.classList.toggle('has-update', av);
+  btn.classList.toggle('checking', updChecking);
+  let title;
+  if(av) title = t('upd.available', {v: updInfo.latest});
+  else if(updInfo && updInfo.ok === false) title = t('upd.errNet');
+  else if(updInfo && updInfo.current) title = t('upd.uptodate', {v: updInfo.current});
+  else title = t('upd.check');
+  btn.title = title;
+  btn.setAttribute('aria-label', title);
+}
+async function checkUpdates(force){
+  if(updBusy || updChecking) return updInfo;
+  updChecking = true; updRender();
+  try{
+    const r = await fetch('/api/update/check' + (force ? '?force=1' : ''), {cache: 'no-store'});
+    const d = await r.json();
+    updInfo = d;
+    updLastCheck = Date.now();
+  }catch(e){
+    updInfo = {ok: false, current: (updInfo && updInfo.current) || '', latest: '', update_available: false, error: String(e)};
+  }
+  updChecking = false;
+  updRender();
+  return updInfo;
+}
+function updTickAuto(){
+  try{
+    if(document.hidden || updBusy) return;
+    if(Date.now() - updLastCheck > 5 * 60 * 1000) checkUpdates(false);
+  }catch(e){}
+}
+async function onUpdateClick(ev){
+  if(ev) ev.preventDefault();
+  if(updBusy) return;
+  if(!(updInfo && updInfo.update_available)){
+    const d = await checkUpdates(true);
+    if(!(d && d.update_available)){
+      const btn = document.getElementById('updBtn');
+      if(btn){
+        const msg = (d && d.ok === false) ? t('upd.errNet') : t('upd.uptodate', {v: (d && d.current) || ''});
+        btn.title = msg; btn.setAttribute('aria-label', msg);
+        btn.classList.add('upd-bump');
+        setTimeout(function(){ btn.classList.remove('upd-bump'); updRender(); }, 1600);
+      }
+      return;
+    }
+  }
+  const v = (updInfo && updInfo.latest) || '';
+  const ok = await askConfirm({
+    title: t('upd.confirmTitle', {v: v}),
+    text: t('upd.confirmText'),
+    ok: t('upd.confirmOk'),
+    cancel: t('common.cancel')
+  });
+  if(!ok) return;
+  startUpdate();
+}
+function updSetStep(phase, percent, err){
+  const fill = document.getElementById('updBarFill');
+  const pct = document.getElementById('updPct');
+  const step = document.getElementById('updStep');
+  const elErr = document.getElementById('updErr');
+  const acts = document.getElementById('updActions');
+  if(elErr){ elErr.hidden = !err; if(err) elErr.textContent = err; }
+  if(acts) acts.hidden = !err;
+  if(fill){
+    if(percent < 0){ fill.classList.add('indet'); fill.style.width = '100%'; }
+    else { fill.classList.remove('indet'); fill.style.width = Math.max(0, Math.min(100, Number(percent) || 0)) + '%'; }
+  }
+  if(pct) pct.textContent = (percent < 0) ? '' : (Math.round(Number(percent) || 0) + '%');
+  if(step){
+    if(phase === 'downloading') step.textContent = t('upd.phaseDownload');
+    else if(phase === 'installing') step.textContent = t('upd.phaseInstall');
+    else if(phase === 'restarting') step.textContent = t('upd.phaseRestart');
+    else step.textContent = '';
+  }
+}
+function openUpdateModal(v, from){
+  const m = document.getElementById('updModal');
+  if(!m) return;
+  const vt = document.getElementById('updVer');
+  if(vt) vt.textContent = (from && v) ? ('v' + from + ' → v' + v) : (v ? ('v' + v) : '');
+  const ttl = document.getElementById('updTitle'); if(ttl) ttl.textContent = t('upd.title');
+  updSetStep('downloading', 0, '');
+  m.classList.add('show');
+}
+function closeUpdateModal(){
+  const m = document.getElementById('updModal');
+  if(m) m.classList.remove('show');
+  updBusy = false;
+  updRender();
+}
+async function startUpdate(){
+  const v = (updInfo && updInfo.latest) || '';
+  const from = (updInfo && updInfo.current) || '';
+  updBusy = true; updRender();
+  openUpdateModal(v, from);
+  let r;
+  try{
+    r = await fetch('/api/update/apply', {method:'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+  }catch(e){
+    updSetStep('error', 0, t('upd.failed') + ': ' + e);
+    return;
+  }
+  let d = null;
+  try{ d = await r.json(); }catch(e){}
+  if(!r.ok || !d || !d.ok){
+    updSetStep('error', 0, t('upd.failed') + ': ' + ((d && d.error) || ('HTTP ' + r.status)));
+    return;
+  }
+  // опрашиваем прогресс (загрузка → установка), пока сервер не уйдёт в перезапуск
+  for(let i = 0; i < 1200; i++){
+    await new Promise(function(res){ setTimeout(res, 400); });
+    let st = null;
+    try{
+      const sr = await fetch('/api/update/status', {cache: 'no-store'});
+      st = await sr.json();
+    }catch(e){ break; }
+    if(!st) break;
+    if(st.phase === 'error'){ updSetStep('error', 0, t('upd.failed') + ': ' + (st.error || '')); return; }
+    if(st.phase === 'restarting') break;
+    if(st.phase === 'downloading' || st.phase === 'installing') updSetStep(st.phase, st.percent, '');
+  }
+  // сервер перезапускается: ждём, пока поднимется, и страница перезагрузится сама
+  updSetStep('restarting', 100, '');
+  await awaitServerBack();
+}
+
 async function clearMem(){
   const ok = await askConfirm({
     title: t('confirm.purgeTitle'),
@@ -5373,6 +5560,13 @@ try{ applyI18n(); }catch(e){}
   try { new MutationObserver(sync).observe(chat, {childList:true, subtree:true, characterData:true}); } catch(e){}
   sync();
 })();
+
+/* === AUTO UPDATE CHECK: при старте, раз в 30 минут и при возврате на вкладку === */
+try{
+  setTimeout(function(){ checkUpdates(false); }, 3500);
+  setInterval(function(){ if(!updBusy) checkUpdates(false); }, 30 * 60 * 1000);
+  document.addEventListener('visibilitychange', updTickAuto);
+}catch(e){}
 </script>
 <script src="/assets/vendor/highlight.min.js"></script>
   <!-- ===================== MEMORY MODAL ===================== -->
