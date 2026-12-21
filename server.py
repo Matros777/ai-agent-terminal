@@ -435,7 +435,10 @@ def update_check(force: bool = False) -> dict:
         out["latest"] = ri["version"]
         out["tag"] = ri["tag"]
         out["url"] = ri["url"]
-        out["update_available"] = _ver_tuple(ri["version"]) > _ver_tuple(cur)
+        # обновление считаем доступным только когда workflow уже залил ассеты релиза
+        # (.tar.gz для самообновления + SHA256SUMS.txt) — иначе клик по кнопке ловит гонку публикации
+        out["update_available"] = (_ver_tuple(ri["version"]) > _ver_tuple(cur)
+                                   and bool(ri["tarball_url"]) and bool(ri["sums_url"]))
         if out["update_available"]:
             # подпись коммита спрашиваем только когда обновление реально есть (лишний запрос к API не нужен)
             ri2 = _release_info(with_commit=True)
@@ -535,6 +538,20 @@ def _update_backup(rels):
     return str(dst), made
 
 
+def _release_with_assets(max_wait: float = 75.0) -> dict:
+    """Ждёт, пока workflow зальёт ассеты релиза (.tar.gz + SHA256SUMS.txt): опрос до max_wait секунд."""
+    deadline = time.time() + max_wait
+    last = ""
+    while True:
+        ri = _release_info()
+        if ri.get("tarball_url") and ri.get("sums_url"):
+            return ri
+        last = "release %s has no source archive (.tar.gz) or SHA256SUMS.txt" % ri.get("tag", "")
+        if time.time() >= deadline:
+            raise RuntimeError(last + " (assets not uploaded after %ds)" % int(max_wait))
+        time.sleep(5.0)
+
+
 def _update_apply_worker():
     """Фоновая установка релиза: проверка подписи коммита → скачивание архива → сверка SHA-256 → бэкап → копирование → перезапуск."""
     tmp = None
@@ -546,6 +563,10 @@ def _update_apply_worker():
             raise RuntimeError("already up to date (v%s)" % cur)
         if not ri["verified"]:
             raise RuntimeError("commit signature is not verified on GitHub (reason: %s)" % (ri["verify_reason"] or "unknown"))
+        if not (ri["tarball_url"] and ri["sums_url"]):
+            # релиз только что опубликован, workflow ещё заливает ассеты — ждём (до ~75 с), а не падаем сразу
+            _update_set(phase="downloading", percent=-1)
+            ri = _release_with_assets(75.0)
         if (BASE_DIR / ".git").exists() and shutil.which("git"):
             # установка из git-репозитория (Windows/локальный запуск): fast-forward до тега релиза
             _update_set(phase="downloading", percent=-1)
