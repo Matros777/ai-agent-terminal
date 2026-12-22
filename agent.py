@@ -1004,9 +1004,14 @@ def _parse_json(raw: str) -> dict:
         end = tail.rfind('"')
         if end > 0:
             val = tail[:end]
-            val = (val.replace("\\r\\n", "\n").replace("\\n", "\n")
-                      .replace('\\"', '"').replace("\\t", "\t"))
-            return {"final": val}
+        else:
+            # модель оборвала JSON, не закрыв строку (нет завершающей кавычки) — берём остаток как текст
+            val = tail.strip()
+            while val.endswith("}") or val.endswith("\\"):
+                val = val[:-1].rstrip()
+        val = (val.replace("\\r\\n", "\n").replace("\\n", "\n")
+                  .replace('\\"', '"').replace("\\t", "\t"))
+        return {"final": val}
     # и "tool" с "args"
     mt = re.search(r'"tool"\s*:\s*"([^"]+)"', raw)
     if mt:
