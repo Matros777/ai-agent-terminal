@@ -1176,6 +1176,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     models_used = []
     mcp_images = []
     nudged = False
+    non_json = 0   # сколько раз модель ответила текстом вместо JSON (просим формат до 2 раз)
     fallback_note = None
     vision_retry = False
     vision_note = None
@@ -1261,6 +1262,20 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             try:
                 decision = _normalize_decision(_parse_json(raw))
             except json.JSONDecodeError:
+                # модель ответила обычным текстом вместо JSON (частый случай для ASI1):
+                # не принимаем это за финальный ответ сразу — просим формат (до 2 раз),
+                # особенно если она написала «сейчас проверю / сейчас сделаю»
+                if non_json < 2:
+                    non_json += 1
+                    log("  ↺ ответ не в JSON — прошу формат (попытка %d)" % non_json)
+                    messages.append({"role": "assistant", "content": raw})
+                    messages.append({"role": "user", "content":
+                        "ОШИБКА ФОРМАТА: ты ответил обычным текстом, а не JSON. "
+                        "Формат ответа обязателен: {\"tool\": \"<имя>\", \"args\": {...}} — вызвать инструмент, "
+                        "или {\"final\": \"текст\"} — дать финальный ответ. "
+                        "Если ты только что написал, что сейчас что-то проверишь или сделаешь, — "
+                        "не пиши это текстом, а вызови нужный инструмент прямо сейчас."})
+                    continue
                 final = raw.strip()
                 break
             # пачка JSON-решений в одном ответе модели — выполняем по очереди, не теряя остальные
