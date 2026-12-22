@@ -4679,7 +4679,7 @@ async function switchModel(id){
   const r=await(await fetch('/api/model/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:id})})).json();
   if(r.ok){
    await loadModels();
-   bubble('bot','bot-who',t('who.system'),'✅ '+trSrv(r.message),false,null,'who.system');
+   /* системное сообщение «Модель переключена» в чат не выводим — новая модель видна в селекторе */
   }else{
    bubble('bot','bot-who',t('who.system'),'⚠ '+trSrv(r.error),false,null,'who.system');
   }
