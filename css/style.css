@@ -3,7 +3,7 @@
    ========================================= */
 
 :root {
-  --bg: #050505;
+  --bg: #000000;
   --bg-card: #0a0a0a;
   --bg-card-hover: #121212;
   --text-primary: #e2e2e2;
@@ -25,7 +25,7 @@
 
   /* === D-A1: design tokens layer (2026-12-20) — additive, no visual change yet === */
   /* surfaces: 4 quiet steps of near-black */
-  --surface-0: #050505;
+  --surface-0: #000000;
   --surface-1: #0a0a0a;
   --surface-2: #101010;
   --surface-3: #141414;
@@ -2415,10 +2415,10 @@ pre.code-live {
 }
 *::-webkit-scrollbar-thumb:hover { background: #3d3d3d; background-clip: padding-box; }
 *::-webkit-scrollbar-corner { background: #0a0a0a; }
-.chat { scrollbar-color: #2c2c2c #070707; }
-.chat::-webkit-scrollbar-track { background: #070707; }
-.chat::-webkit-scrollbar-thumb { background: #2e2e2e; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
-.chat::-webkit-scrollbar-thumb:hover { background: #454545; background-clip: padding-box; }
+.chat { scrollbar-color: #000000 #000000; }
+.chat::-webkit-scrollbar-track { background: #000000; }
+.chat::-webkit-scrollbar-thumb { background: #000000; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.chat::-webkit-scrollbar-thumb:hover { background: #000000; background-clip: padding-box; }
 .tools, .chat-list, .chat-results, .modal-body, .set-models, .model-menu, .am-list, .fv-body, .sp-default {
   scrollbar-color: #333 #0c0c0c;
 }
@@ -3281,7 +3281,10 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
    D-D2: topbar (2026-12-20, desktop only — mobile bar stays untouched)
    ========================================================================= */
 @media (min-width: 861px) {
-  .topbar { height: 56px; padding: 0 20px; gap: 8px; }
+  /* БОСС (22.12.2026): линия под топбаром — на одной высоте с линией под блоком логотипа (.brand).
+     Высота обеих планок чуть ниже: 74px → 68px (только десктоп; мобильная версия не меняется). */
+  .topbar { height: 68px; padding: 0 20px; gap: 8px; }
+  .sidebar > .brand { height: 68px; padding-top: 12px; padding-bottom: 8px; box-sizing: border-box; }
   .burger { width: 34px; height: 34px; border-radius: var(--r-s); background: var(--surface-2); border: 1px solid var(--line-1); color: var(--fg-2); }
   .burger:hover { border-color: var(--line-2); color: var(--accent); }
   .topbar .gear { width: 34px; height: 34px; min-width: 34px; border-radius: var(--r-s); font-size: 16px; }
@@ -3289,6 +3292,10 @@ textarea::placeholder, #input::placeholder { color: #7c828a; opacity: 1; }
   .lang { border-radius: var(--r-s); padding: 3px; gap: 2px; background: var(--surface-2); border: 1px solid var(--line-1); }
   .lang button { border-radius: 6px; padding: 4px 8px; }
   .topbar .right { letter-spacing: .08em; }
+  /* БОСС (22.12.2026): поле ввода — чуть ниже (больше места для текста чата), зазор до нижней подписи — меньше;
+     низ подписи — на уровне нижних кнопок левой панели (10px от низа окна, как .side-foot). */
+  .composer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .composer .hint { margin-top: 8px; }
 }
 /* D-D1 fix: footer labels fit (9px), tool tile labels not truncated */
 .side-foot { gap: 4px; }
@@ -3978,8 +3985,8 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .new-chat { background: #0c0c0c; border: 1px solid transparent; box-shadow: none; }
 .new-chat:hover { background: #121212; border-color: transparent; box-shadow: none; }
 .new-chat::before, .new-chat:hover::before { content: none; display: none; }
-.box { background: #080808; border: 1px solid #151515; box-shadow: none; }
-.box:focus-within { border-color: #262626; box-shadow: none; }
+.box { background: #141414; border: 1px solid #141414; box-shadow: none; }
+.box:focus-within { border-color: #1f1f1f; box-shadow: none; }
 
 /* 2026-12-22: название чата в истории (левая панель) — чуть темнее, чем текст в чате:
    было #e6e6e6 (= --fg-1, как текст сообщений) → #cfcfcf; hover #dadada; активный #e6e6e6 */
@@ -3990,9 +3997,9 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 /* 2026-12-22 (БОСС): вся левая панель (вкл. блок логотипа и футер) и панель файлов — в цвет поля чата (#050505).
    Вкладки истории — прозрачные (цвет = панель), слегка светлеют только на hover/active;
    у кнопок (+ New chat и нижние) остаётся лёгкая обводка. */
-.sidebar { background: #050505; border-right: 1px solid #141414; }
+.sidebar { background: #000000; border-right: 1px solid #141414; }
 .sidebar > .brand { background: transparent; border-bottom: 1px solid #111111; }
-.side-foot { background: #050505; border-top: 1px solid #111111; }
+.side-foot { background: #000000; border-top: 1px solid #111111; }
 .side-foot button { background: #080808; border: 1px solid #1c1c1c; }
 .side-foot button:hover { background: #101010; border-color: #2a2a2a; }
 .chat-item { background: transparent; }
@@ -4000,9 +4007,12 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .chat-item.active { background: #141414; }
 .new-chat { background: #080808; border: 1px solid #1c1c1c; box-shadow: none; }
 .new-chat:hover { background: #101010; border-color: #2a2a2a; }
-.files-panel { background: #050505; border-left: 1px solid #141414; }
+.files-panel { background: #000000; border-left: 1px solid #141414; }
 .fp-head { border-bottom-color: #141414; }
 .fp-term-body { border-top-color: #111111; }
+
+/* 2026-12-22 (БОСС): фон — чистый чёрный (#000000, как у ChatGPT); топбар без серой полупрозрачности */
+.topbar { background: #000000; }
 
 /* 2026-12-22 (БОСС): приветственный блок «AI AGENT TERMINAL» — при отправке первого сообщения
    плавно уезжает вверх и сворачивается; обратно в этом чате не возвращается (только по «+ New chat»). */
@@ -4022,3 +4032,22 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   margin-bottom: 0;
   pointer-events: none;
 }
+
+/* =========================================================================
+   2026-12-22 (БОСС): выпадающие меню в поле ввода (модели, контекст, вложения,
+   голос) — в тон поля ввода (#141414), матовые; hover/active — чуть светлее.
+   ========================================================================= */
+.model-menu, .ctx-menu, .attach-menu, .voice-panel {
+  background: #141414; border: 1px solid #1f1f1f;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, .75);
+}
+.model-menu .mm-item:hover { background: #1d1d1d; }
+.model-menu .mm-item.active { background: #242424; }
+.ctx-menu .ctx-opt:hover { background: #1d1d1d; }
+.ctx-menu .ctx-opt.active { background: #242424; }
+.attach-menu .am-item:hover { background: #1d1d1d; }
+.attach-menu .am-item.active { background: #242424; }
+.attach-menu .am-head button { background: #1c1c1c; border-color: rgba(255, 255, 255, .12); }
+.attach-menu .am-head button:hover { background: #242424; border-color: rgba(205, 187, 164, .45); }
+.voice-panel .vp-lang { background: #1f1f1f; border-color: rgba(255, 255, 255, .12); }
+.voice-panel .vp-lang:hover { background: #282828; }
