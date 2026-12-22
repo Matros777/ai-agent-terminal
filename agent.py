@@ -296,6 +296,7 @@ def hello():
 - НИКОГДА не открывай поисковики (Google, Яндекс, Bing, DuckDuckGo) ни через web_fetch, ни через Playwright (mcp_playwright_browser_navigate): headless-браузер и сервер получают капчу/429 — это бесполезная трата шагов.
 - Поиск («найди», «покажи топ», «что ищут по теме») → СРАЗУ exa_search (смысловой запрос + objective) или news_search. Playwright используй ТОЛЬКО для конкретных сайтов и прямых ссылок: открыть страницу, прочитать DOM, кликнуть, заполнить форму, сделать скриншот.
 - Один и тот же вызов с теми же аргументами не повторяй больше одного раза. Если инструмент вернул пусто — меняй подход или дай финальный ответ честно.
+- Если инструмент вернул ошибку (файл не найден, путь неверный, команда не выполнена) — не повторяй тот же вызов: сначала устрани причину (создай файл через write_file, проверь путь через list_dir, измени аргументы), затем вызывай снова — уже с другими аргументами.
 - В final всегда указывай, откуда взята информация (URL или источник).
 
 === ПУТИ: SHELL И ФАЙЛОВЫЕ ИНСТРУМЕНТЫ (ВАЖНО) ===
@@ -418,6 +419,7 @@ IMPORTANT: generate_image does NOT generate GIFs or video — always a single st
 - NEVER open search engines (Google, Yandex, Bing, DuckDuckGo) via web_fetch or Playwright (mcp_playwright_browser_navigate): the headless browser and server get captcha/429 — a useless waste of steps.
 - Search (“find”, “show top”, “what people search for about the topic”) → IMMEDIATELY exa_search (semantic query + objective) or news_search. Use Playwright ONLY for specific sites and direct links: open a page, read the DOM, click, fill a form, take a screenshot.
 - Never repeat the same call with the same arguments more than once. If a tool returns empty — change your approach or give an honest final answer.
+- If a tool returns an error (file not found, bad path, command failed) — do not repeat the same call: fix the cause first (create the file with write_file, check the path with list_dir, change arguments), then call again with different arguments.
 - In final always state where the information came from (URL or source).
 
 === PATHS: SHELL AND FILE TOOLS (IMPORTANT) ===
@@ -1332,9 +1334,11 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         if seen[key] >= 2:
             messages.append({"role": "assistant", "content": raw})
             messages.append({"role": "user", "content":
-                f"СТОП: ты уже вызывал {tool} с этими аргументами {seen[key]} раза и получил тот же результат. "
-                "Не повторяй. Дай финальный ответ {\"final\": \"...\"} на основе того, что уже есть, "
-                "и честно укажи, что данных не хватает."})
+                f"СТОП: одинаковый вызов {tool} с теми же аргументами уже был ({seen[key]} раза) и заблокирован — "
+                "результат был бы тот же. Не повторяй его с теми же аргументами. "
+                "Если причина ошибки исправима — измени аргументы (или сначала выполни другой инструмент: "
+                "list_dir, write_file, read_file и т.п.), затем вызови снова уже с другими аргументами. "
+                "Если это невозможно — дай финальный ответ {\"final\": \"...\"} и честно укажи, чего не хватает."})
             continue
 
         if tool in set(settings.load().get("tools_disabled") or []):
