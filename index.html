@@ -1957,6 +1957,46 @@ async function submit(){
  um.dataset.raw = atts.length ? (text+'\n\n'+attachMarkdown(atts)) : text;
  if(atts.length){ try { renderUserAtts(um, atts); } catch(e){} }
  msgCount++;typing(true);setBusy(true);
+ // Сообщение с вложением (скрин): после отправки прокручиваем так, чтобы вложение было видно целиком
+ // (раньше чат уезжал вниз под индикатор «Работает…», и картинка оказывалась выше/под полем ввода).
+ if(atts.length){
+   try {
+     const alignAtts = function(){
+       try {
+         const a = um.querySelector('.msg-atts') || um;
+         const cr = chat.getBoundingClientRect();
+         const ar = a.getBoundingClientRect();
+         const absTop = ar.top - cr.top + chat.scrollTop;
+         const h = ar.height;
+         const avail = chat.clientHeight;
+         let want;
+         if(h && h <= avail - 8) want = absTop + h - avail + 4;  // влезает — прижимаем низ к низу
+         else want = absTop - 4;                                 // не влезает — показываем с верха
+         want = Math.max(0, Math.round(want));
+         if(Math.abs(chat.scrollTop - want) > 1){
+           // без плавной анимации (scroll-behavior: smooth) — иначе замеры во время анимации дают смещение
+           const prevSb = chat.style.scrollBehavior;
+           chat.style.scrollBehavior = 'auto';
+           chat.scrollTop = want;
+           chat.style.scrollBehavior = prevSb;
+         }
+       } catch(e){}
+     };
+     alignAtts();
+     [80, 250, 500, 900, 1500, 2500].forEach(function(ms){ setTimeout(alignAtts, ms); });
+     um.querySelectorAll('.msg-atts img').forEach(function(im){
+       if(im.complete) { alignAtts(); }
+       else { im.addEventListener('load', function(){ try { alignAtts(); } catch(e){} }, {once:true}); }
+     });
+     try {
+       if(window.ResizeObserver){
+         const ro = new ResizeObserver(function(){ try { alignAtts(); } catch(e){} });
+         ro.observe(um);
+         setTimeout(function(){ try { ro.disconnect(); } catch(e){} }, 8000);
+       }
+     } catch(e){}
+   } catch(e){}
+ }
  currentController = new AbortController();
  const ctrl = currentController;
  let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false, rafId=0;
@@ -2242,7 +2282,7 @@ function userAttHtml(items){
   return items.map(function(f){
     const url = '/api/files/raw?path=' + encodeURIComponent(f.path);
     if(f.kind === 'image')
-      return '<img class="att-image" src="' + escapeHtml(url) + '" alt="' + escapeHtml(f.name || 'image') + '" loading="lazy" onerror="this.style.display=\'none\'">';
+      return '<img class="att-image" src="' + escapeHtml(url) + '" alt="' + escapeHtml(f.name || 'image') + '" decoding="async" onerror="this.style.display=\'none\'">';
     return renderMarkdown('📎 [' + String(f.name || 'file').replace(/[\[\]]/g, '') + '](' + url + ')');
   }).join('');
 }
