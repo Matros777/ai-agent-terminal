@@ -1,6 +1,6 @@
 # AI Agent Terminal
 
-**Self-hosted AI agent in one Docker container — 35 built-in tools, MCP servers, headless browser, cron reports to Telegram and reusable skills. Bring your own key, keep your data.**
+**Self-hosted AI agent in one Docker container — 36 built-in tools, MCP servers, headless browser, cron reports to Telegram and reusable skills. Bring your own key, keep your data.**
 
 🌐 **Website:** [aiagentterminal.space](https://aiagentterminal.space/) — guides (EN / RU), screenshots and downloads · [Русская версия](https://aiagentterminal.space/ru/)
 
@@ -23,7 +23,7 @@ Most "AI agent" projects ship an empty chat and a configuration puzzle: MCP serv
 API keys, environment files. This one ships **working tools out of the box** and asks for one thing —
 your model provider key.
 
-- **35 built-in tools, already wired** — each with a description the model can use immediately
+- **36 built-in tools, already wired** — each with a description the model can use immediately
 - **MCP without config pain** — Settings → MCP (stdio + streamable HTTP, presets, per-tool toggles),
   or just ask the agent in chat to connect a server; it proposes a confirmation card first
 - **Playwright MCP preinstalled** — headless Chromium inside the container: open pages, read the DOM,
@@ -119,11 +119,11 @@ Recommended: with **Docker** keep the defaults; when running **locally without D
 - Login is **optional** and off by default: it turns on only when an owner email and a Resend API key are set (Settings → General). With them you get email OTP + PIN login. On a free Resend account messages can be sent only to the address the account was registered with.
 - No telemetry. Outbound calls only to the model provider and the tools you enable (Exa, BTC observer, Telegram, MCP servers you add).
 
-## Tools (35 built-in)
+## Tools (36 built-in)
 
 | Category | Tools |
 | --- | --- |
-| Shell & files | `shell`, `read_file`, `write_file`, `edit_file`, `list_dir`, `search_text`, `glob` |
+| Shell & files | `shell`, `read_file`, `write_file`, `edit_file`, `list_dir`, `search_text`, `glob`, `file_info` |
 | Web & search | `web_fetch`, `http_get`, `exa_search`, `news_search`, `crypto_news`, `semantic_core` |
 | Crypto (BTC Observer) | `btc_price`, `btc_report`, `btc_klines`, `btc_etf`, `btc_forecast` |
 | Media & art | `generate_image` (SVG is written as code in chat and saved automatically), `art_search` (Met Museum) |
@@ -152,7 +152,7 @@ docker compose up -d --build  # http://localhost:8020
 ```
 
 No config files to create: open `http://localhost:8020` and add a model key in
-**Settings → Providers** — the chat and all 35 tools work right away.
+**Settings → Providers** — the chat and all 36 tools work right away.
 
 Or use the installer:
 

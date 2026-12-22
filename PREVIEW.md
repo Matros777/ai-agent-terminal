@@ -1,6 +1,6 @@
 # AI Agent Terminal — preview
 
-**Self-hosted AI agent in one Docker container — 35 built-in tools, MCP servers, a headless Playwright browser, a Telegram bot, scheduled tasks, skills and a web UI. Open source (AGPL-3.0), no telemetry.**
+**Self-hosted AI agent in one Docker container — 36 built-in tools, MCP servers, a headless Playwright browser, a Telegram bot, scheduled tasks, skills and a web UI. Open source (AGPL-3.0), no telemetry.**
 
 ![AI Agent Terminal — cover](https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/assets/og-cover.jpg)
 
@@ -16,7 +16,7 @@ llama.cpp. Chats, files, memory and keys stay in local Docker volumes.
 
 ## Highlights
 
-- **35 built-in tools, ready to use** — shell and files, web fetch/search, Exa semantic search,
+- **36 built-in tools, ready to use** — shell and files, web fetch/search, Exa semantic search,
   BTC analytics (BTC Observer), SEO keyword core, memory, git, image generation, SSH tunnel,
   skills and cron.
 - **MCP servers** — stdio and streamable HTTP; presets: playwright, filesystem, memory,

@@ -16,6 +16,8 @@ import re
 import sys
 import stat
 import base64
+import difflib
+import hashlib
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -79,7 +81,9 @@ def _guard_path(raw: str, base: Path = None):
             p = Path(raw).expanduser()
             if not p.is_absolute():
                 s0 = raw.replace("\\", "/")
-                if s0.startswith("workspace/"):
+                if s0 == "workspace":
+                    s0 = ""
+                elif s0.startswith("workspace/"):
                     s0 = s0[len("workspace/"):]
                 p = WORKSPACE_DIR / s0
             try:
@@ -609,7 +613,7 @@ def delete_git_key() -> dict:
         return {"ok": False, "error": str(e), "error_code": "write_failed"}
 
 
-def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: bool = False):
+def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: bool = False, enc: str = "utf-8"):
     """Записать файл от имени sandbox-пользователя. → (ok, error)."""
     um = "0o000" if _WORKSPACE_SHARE_MODE == "world" else "0o002"
     code = (
@@ -619,7 +623,7 @@ def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: boo
         "p=d['path']\n"
         "par=os.path.dirname(p)\n"
         "if par: os.makedirs(par, exist_ok=True)\n"
-        "open(p,d.get('mode','w'),encoding='utf-8').write(d['content'])\n"
+        "open(p,d.get('mode','w'),encoding=d.get('enc','utf-8')).write(d['content'])\n"
         "print('OK')\n"
     )
     try:
@@ -627,7 +631,7 @@ def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: boo
         r = subprocess.run(
             ["sudo", "-n", "-H", "-u", sandbox_user, "python3", "-c", code],
             input=_json.dumps({"path": str(path), "content": content,
-                               "mode": "a" if append else "w"}, ensure_ascii=False),
+                               "mode": "a" if append else "w", "enc": enc or "utf-8"}, ensure_ascii=False),
             capture_output=True, text=True, timeout=30, cwd=str(WORKSPACE_DIR),
         )
         if r.returncode == 0 and "OK" in (r.stdout or ""):
@@ -637,7 +641,7 @@ def _sandbox_write_text(sandbox_user: str, path: Path, content: str, append: boo
         return False, str(e)
 
 
-def _write_text_direct(path: Path, content: str, append: bool = False):
+def _write_text_direct(path: Path, content: str, append: bool = False, enc: str = "utf-8"):
     """Записать файл от текущего пользователя сервера. → (ok, error|exception)."""
     world = (_WORKSPACE_SHARE_MODE == "world")
     try:
@@ -647,7 +651,7 @@ def _write_text_direct(path: Path, content: str, append: bool = False):
             missing.append(cur)
             cur = cur.parent
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a" if append else "w", encoding="utf-8") as f:
+        with open(path, "a" if append else "w", encoding=enc or "utf-8", newline="") as f:
             f.write(content)
         try:
             for d in reversed(missing):
@@ -663,12 +667,35 @@ def _write_text_direct(path: Path, content: str, append: bool = False):
         return False, e
 
 
-def _write_text_shared(path: Path, content: str, append: bool = False):
+def _read_text_auto(path: Path):
+    """Прочитать текст с автоопределением кодировки (utf-8-sig / utf-8 / cp1251).
+    Переводы строк нормализуются к \n. → (text, encoding)."""
+    raw = path.read_bytes()
+    text, enc = None, "utf-8"
+    if raw.startswith(b"\xef\xbb\xbf"):
+        try:
+            text, enc = raw.decode("utf-8-sig"), "utf-8-sig"
+        except UnicodeDecodeError:
+            text = None
+    if text is None:
+        for e in ("utf-8", "cp1251"):
+            try:
+                text, enc = raw.decode(e), e
+                break
+            except (UnicodeDecodeError, LookupError):
+                continue
+    if text is None:
+        text, enc = raw.decode("utf-8", errors="replace"), "utf-8"
+    return text.replace("\r\n", "\n").replace("\r", "\n"), enc
+
+
+def _write_text_shared(path: Path, content: str, append: bool = False, enc: str = "utf-8"):
     """Записать текст в файл (создаёт каталоги).
     При включённой «Изоляции shell» пишет от того же пользователя (sandbox), что и shell,
     чтобы файлы инструментов и shell были доступны обоим (с откатом на пользователя сервера).
     При выключенной изоляции пишет от пользователя сервера, а при Permission denied
     (файлы/папки, принадлежащие sandbox) — повторяет запись через sandbox. → (ok, error)."""
+    enc = enc or "utf-8"
     isolate = False
     try:
         isolate = _isolate_shell_on()
@@ -680,12 +707,12 @@ def _write_text_shared(path: Path, content: str, append: bool = False):
         except Exception:
             sb = ""
         if sb:
-            ok, _err = _sandbox_write_text(sb, path, content, append)
+            ok, _err = _sandbox_write_text(sb, path, content, append, enc)
             if ok:
                 return True, ""
-        ok, err = _write_text_direct(path, content, append)
+        ok, err = _write_text_direct(path, content, append, enc)
         return (True, "") if ok else (False, str(err))
-    ok, err = _write_text_direct(path, content, append)
+    ok, err = _write_text_direct(path, content, append, enc)
     if ok:
         return True, ""
     if isinstance(err, PermissionError):
@@ -694,7 +721,7 @@ def _write_text_shared(path: Path, content: str, append: bool = False):
         except Exception:
             sb = ""
         if sb:
-            ok2, _err2 = _sandbox_write_text(sb, path, content, append)
+            ok2, _err2 = _sandbox_write_text(sb, path, content, append, enc)
             if ok2:
                 return True, ""
     return False, str(err)
@@ -784,15 +811,44 @@ def tool_shell(args: dict) -> str:
 
 
 def tool_read_file(args: dict) -> str:
-    """Прочитать текстовый файл."""
+    """Прочитать текстовый файл. Можно диапазон строк: offset (с 1) и lines (сколько строк);
+    без них — первые limit символов (по умолчанию 4000). Кодировка определяется автоматически (utf-8 / utf-8-sig / cp1251)."""
     path, perr = _guard_path(args.get("path", ""), BASE_DIR)
     if perr:
         return perr
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        if not path.is_file():
+            return f"ОШИБКА: файл не найден: {path}"
+        text, enc = _read_text_auto(path)
+        lines = text.splitlines()
+        total = len(lines)
+        enc_note = (f", кодировка {enc}" if enc != "utf-8" else "")
+        # диапазон строк: offset (1-based) + lines (кол-во строк)
+        has_range = ("offset" in args and args.get("offset") not in (None, "")) or ("lines" in args and args.get("lines") not in (None, ""))
+        if has_range:
+            try:
+                off = int(args.get("offset") or 1)
+            except Exception:
+                off = 1
+            if off < 1:
+                off = 1
+            try:
+                n = int(args.get("lines") or 200)
+            except Exception:
+                n = 200
+            if n < 1:
+                n = 1
+            chunk = lines[off - 1: off - 1 + n]
+            end = off - 1 + len(chunk)
+            note = f"[строки {off}–{end} из {total}{enc_note}]"
+            if not total:
+                return f"{note}\n(пустой файл)"
+            if not chunk:
+                return f"{note}\n(за пределами файла — всего строк: {total})"
+            return note + "\n" + "\n".join(chunk)
         limit = int(args.get("limit", 4000))
         if len(text) > limit:
-            return text[:limit] + f"\n... [обрезано, всего {len(text)} символов]"
+            return text[:limit] + f"\n... [обрезано, всего {len(text)} символов, строк {total}{enc_note}]"
         return text or "(пустой файл)"
     except FileNotFoundError:
         return f"ОШИБКА: файл не найден: {path}"
@@ -801,15 +857,38 @@ def tool_read_file(args: dict) -> str:
 
 
 def tool_write_file(args: dict) -> str:
-    """Записать текст в файл (создаёт каталоги автоматически)."""
+    """Записать текст в файл (создаёт каталоги автоматически). append=true — дописать в конец.
+    При перезаписи существующего файла возвращает короткий дифф изменений."""
     path, perr = _guard_path(args.get("path", ""), BASE_DIR)
     if perr:
         return perr
     content = args.get("content", "")
-    ok, err = _write_text_shared(path, content)
+    append = bool(args.get("append"))
+    existed = path.is_file()
+    old_text, enc = "", "utf-8"
+    if existed:
+        try:
+            old_text, enc = _read_text_auto(path)
+        except Exception:
+            old_text, enc = "", "utf-8"
+    ok, err = _write_text_shared(path, content, append=append, enc=enc)
     if not ok:
         return f"ОШИБКА: {err}"
-    return f"OK: записано {len(content)} символов в {path}"
+    if not existed:
+        return f"OK: записано {len(content)} символов в {path} (новый файл)"
+    if append:
+        return f"OK: дописано {len(content)} символов в {path} (итого {len(old_text) + len(content)})"
+    if old_text == content:
+        return f"OK: {path} без изменений (содержимое совпадает)"
+    diff = list(difflib.unified_diff(old_text.splitlines(), content.splitlines(),
+                                     fromfile="было", tofile="стало", lineterm="", n=1))
+    if not diff:
+        return f"OK: перезаписан {path} ({len(old_text)} → {len(content)} символов, изменений в строках нет)"
+    shown = diff[:40]
+    diff_txt = "\n".join(shown)
+    if len(diff) > 40:
+        diff_txt += f"\n... [дифф обрезан: всего {len(diff)} строк]"
+    return f"OK: перезаписан {path} ({len(old_text)} → {len(content)} символов)\n{diff_txt}"
 
 
 def tool_list_dir(args: dict) -> str:
@@ -1994,44 +2073,154 @@ def _resolve_path(path: str) -> Path:
 
 
 def tool_edit_file(args: dict) -> str:
-    """Точечная правка файла: заменить old на new."""
+    """Точечная правка файла: заменить old на new.
+    Можно одной парой old/new или массивом edits: [{"old": "...", "new": "..."}, ...] (несколько правок за один вызов).
+    Все замены проверяются до записи: если хоть одна не находится — файл не меняется."""
     path = (args.get("path") or "").strip()
-    old = args.get("old")
-    new = args.get("new")
     if not path:
         return "ОШИБКА: нужен path"
-    if old is None or new is None:
-        return "ОШИБКА: нужны поля old и new"
+    edits = args.get("edits")
+    if edits is None:
+        if args.get("old") is None or args.get("new") is None:
+            return "ОШИБКА: нужны поля old и new (или edits: [{old, new}, ...])"
+        edits = [{"old": args.get("old"), "new": args.get("new"), "all": args.get("all")}]
+    if not isinstance(edits, list) or not edits:
+        return "ОШИБКА: edits должен быть непустым списком вида [{\"old\": \"...\", \"new\": \"...\"}]"
     p, perr = _guard_path(path, BASE_DIR)
     if perr:
         return perr
     if not p.exists():
         return f"ОШИБКА: файла нет: {p}"
     try:
-        text = p.read_text(encoding="utf-8")
+        text, enc = _read_text_auto(p)
     except Exception as e:
         return f"ОШИБКА чтения: {e}"
 
-    old = str(old)
-    new = str(new)
-    count = text.count(old)
-    if count == 0:
-        return ("ОШИБКА: фрагмент не найден. Скопируй его из файла точно, "
-                "включая отступы, или используй write_file для полной перезаписи.")
-    if count > 1 and not args.get("all"):
-        return (f"ОШИБКА: фрагмент встречается {count} раз. Уточни контекст "
-                "или передай all=true для замены всех вхождений.")
-    text = text.replace(old, new) if args.get("all") else text.replace(old, new, 1)
-    ok, err = _write_text_shared(p, text)
+    # применяем все правки к копии текста; при ошибке — ничего не пишем (атомарно)
+    work = text
+    total = 0
+    for i, ed in enumerate(edits, 1):
+        if not isinstance(ed, dict) or ed.get("old") is None or ed.get("new") is None:
+            return f"ОШИБКА: edits[{i}]: нужны поля old и new"
+        old = str(ed.get("old"))
+        new = str(ed.get("new"))
+        if old == "":
+            return f"ОШИБКА: edits[{i}]: пустой old"
+        cnt = work.count(old)
+        if cnt == 0:
+            return (f"ОШИБКА: edits[{i}]: фрагмент не найден. Скопируй его из файла точно, "
+                    "включая отступы (или используй read_file), либо write_file для полной перезаписи. "
+                    "Файл не изменён.")
+        allf = bool(ed.get("all") if ed.get("all") is not None else args.get("all"))
+        if cnt > 1 and not allf:
+            return (f"ОШИБКА: edits[{i}]: фрагмент встречается {cnt} раз. Уточни контекст "
+                    "или передай all=true для замены всех вхождений. Файл не изменён.")
+        work = work.replace(old, new) if allf else work.replace(old, new, 1)
+        total += cnt if allf else 1
+
+    ok, err = _write_text_shared(p, work, enc=enc)
     if not ok:
         return f"ОШИБКА записи: {err}"
-    return f"OK: изменён {p} (заменено вхождений: {count if args.get('all') else 1})"
+    if len(edits) == 1:
+        return f"OK: изменён {p} (заменено вхождений: {total})"
+    return f"OK: изменён {p} (правок: {len(edits)}, заменено вхождений: {total})"
+
+
+def tool_file_info(args: dict) -> str:
+    """Мета-информация о файле (без чтения содержимого целиком): размер, тип, sha256,
+    для текста — кодировка и число строк, для изображений — размеры, для PDF — страницы,
+    для архивов — список файлов."""
+    path, perr = _guard_path(args.get("path", ""), BASE_DIR)
+    if perr:
+        return perr
+    try:
+        if not path.exists():
+            return f"ОШИБКА: файла нет: {path}"
+        if path.is_dir():
+            n = sum(1 for _ in path.iterdir())
+            return f"каталог: {path}\nобъектов: {n}"
+        st = path.stat()
+        out = [f"файл: {path}", f"размер: {st.st_size} байт"]
+        try:
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            out.append("sha256: " + h.hexdigest())
+        except Exception:
+            pass
+        try:
+            import mimetypes
+            mt = mimetypes.guess_type(str(path))[0]
+            if mt:
+                out.append("mime: " + mt)
+        except Exception:
+            pass
+        ext = path.suffix.lower()
+        # изображения
+        try:
+            from PIL import Image
+            with Image.open(path) as im:
+                extra = ""
+                try:
+                    extra = f", {len(getattr(im, 'n_frames', [1]) or [1])} кадров" if getattr(im, "n_frames", 1) > 1 else ""
+                except Exception:
+                    extra = ""
+                out.append(f"изображение: {im.width}x{im.height}, формат {im.format}{extra}")
+        except Exception:
+            pass
+        # PDF
+        if ext == ".pdf":
+            pages = None
+            try:
+                from pypdf import PdfReader
+                pages = len(PdfReader(str(path)).pages)
+            except Exception:
+                try:
+                    from PyPDF2 import PdfReader
+                    pages = len(PdfReader(str(path)).pages)
+                except Exception:
+                    pages = None
+            if pages is not None:
+                out.append(f"pdf: страниц {pages}")
+        # архивы
+        if ext == ".zip":
+            try:
+                import zipfile
+                with zipfile.ZipFile(path) as z:
+                    names = z.namelist()
+                out.append(f"zip: {len(names)} файлов: " + ", ".join(names[:10]) + (" ..." if len(names) > 10 else ""))
+            except Exception as e:
+                out.append(f"zip: не открылся ({e})")
+        elif path.name.endswith((".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tar.xz")):
+            try:
+                import tarfile
+                with tarfile.open(path) as t:
+                    names = t.getnames()
+                out.append(f"tar: {len(names)} файлов: " + ", ".join(names[:10]) + (" ..." if len(names) > 10 else ""))
+            except Exception as e:
+                out.append(f"tar: не открылся ({e})")
+        # текст или бинарник
+        try:
+            with open(path, "rb") as f:
+                head = f.read(4096)
+            if b"\x00" in head:
+                out.append("тип: бинарный (не текст)")
+            else:
+                txt, enc = _read_text_auto(path)
+                nl = txt.count("\n") + (1 if txt and not txt.endswith("\n") else 0)
+                out.append(f"текст: {len(txt)} символов, {nl} строк, кодировка {enc}")
+        except Exception:
+            pass
+        return "\n".join(out)
+    except Exception as e:
+        return f"ОШИБКА: {e}"
 
 
 def tool_glob(args: dict) -> str:
     """Список файлов по маске (например **/*.py)."""
     pattern = (args.get("pattern") or "**/*").strip()
-    root, perr = _guard_path((args.get("path") or ".").strip(), WORKSPACE_DIR)
+    root, perr = _guard_path((args.get("path") or ".").strip(), BASE_DIR)
     if perr:
         return perr
     try:
@@ -2201,13 +2390,13 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "read_file": {
         "fn": tool_read_file,
-        "description": "Прочитать файл",
-        "args": '{"path": "...", "limit": 4000}',
+        "description": "Прочитать файл. Для больших файлов — диапазон строк: offset (с 1) и lines (сколько строк); без них — первые limit символов. Кодировка определяется сама (utf-8 / BOM / cp1251)",
+        "args": '{"path": "...", "offset": 1, "lines": 120}',
     },
     "write_file": {
         "fn": tool_write_file,
-        "description": "Записать файл",
-        "args": '{"path": "...", "content": "..."}',
+        "description": "Записать файл (append=true — дописать в конец). При перезаписи существующего файла возвращает короткий дифф (что изменилось)",
+        "args": '{"path": "...", "content": "...", "append": false}',
     },
     "list_dir": {
         "fn": tool_list_dir,
@@ -2218,6 +2407,11 @@ TOOLS: dict[str, dict[str, Any]] = {
         "fn": tool_search_text,
         "description": "Найти текст/regex в файлах (path — папка или отдельный файл)",
         "args": '{"pattern": "...", "path": "."}',
+    },
+    "file_info": {
+        "fn": tool_file_info,
+        "description": "Мета-информация о файле без чтения содержимого: размер, mime, sha256, для текста — кодировка/строки, для изображений — размеры, для PDF — страницы, для архивов — список файлов",
+        "args": '{"path": "..."}',
     },
     "http_get": {
         "fn": tool_http_get,
@@ -2319,8 +2513,8 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "edit_file": {
         "fn": tool_edit_file,
-        "description": "Точная правка файла: заменить фрагмент old на new (не перезаписывает файл целиком)",
-        "args": '{"path": "file.py", "old": "старый фрагмент", "new": "новый фрагмент", "all": false}',
+        "description": "Точная правка файла: заменить фрагмент old на new (не перезаписывает файл целиком). Несколько правок за один вызов — массив edits: [{\"old\": \"...\", \"new\": \"...\"}, ...]; all=true — заменить все вхождения",
+        "args": '{"path": "file.py", "edits": [{"old": "старый фрагмент", "new": "новый фрагмент"}], "all": false}',
     },
     "glob": {
         "fn": tool_glob,

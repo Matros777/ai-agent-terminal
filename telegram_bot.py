@@ -248,11 +248,11 @@ def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) 
 PROFILE_VERSION = "4"
 BOT_NAME = "AI Agent Terminal"
 BOT_SHORT_DESCRIPTION = (
-    "Self-hosted AI agent: 35 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
+    "Self-hosted AI agent: 36 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
 )
 BOT_UNIFIED_TEXT = (
     "🤖 AI Agent Terminal — self-hosted AI agent in Telegram.\n\n"
-    "🛠 35 tools: web search, Playwright browser, image generation, MCP, crypto, SEO, skills, cron.\n"
+    "🛠 36 tools: web search, Playwright browser, image generation, MCP, crypto, SEO, skills, cron.\n"
     "🖼 Send text, photos (vision) or voice messages (speech recognition) — replies with Markdown and images.\n"
     "🗂 Sessions are saved to History with a Telegram badge.\n"
     "⚙️ Token and chat ID are set in Settings → General, not in code; only your chat ID is allowed.\n"
