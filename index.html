@@ -1912,12 +1912,13 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  const m=document.createElement('div');m.className='msg '+cls;
  if(msgId) m.dataset.mid=msgId;
  if(whoKey) m.dataset.whoKey=whoKey;
+ const sys = (whoKey === 'who.system');  /* системные сообщения (смена модели и т.п.): только корзина, без копирования */
  m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
    (cls === 'user' ? `<button class="revert-btn" title="${t('msg.revert')}" data-i18n-title="msg.revert" onclick="revertMsg(this)">↩</button>`+`<button class="edit-btn" title="${t('msg.edit')}" data-i18n-title="msg.edit" onclick="editMsg(this)">✎</button>` : '')+
-   `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`+
+   (sys ? '' : `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`) +
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
    `</span></div><div class="bubble"></div>`+
-   (cls === 'user' ? '' : `<div class="msg-foot"><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`);
+   (cls === 'user' || sys ? '' : `<div class="msg-foot"><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`);
  m.querySelector('.bubble').textContent=text;
  chat.appendChild(m);
  if(anchorTop){
@@ -4354,7 +4355,7 @@ async function deleteMsg(btn){
   const m = btn.closest('.msg');
   if(!m) return;
   const mid = m.dataset.mid;
-  if(!mid) return;
+  if(!mid){ m.remove(); return; }   /* локальное/системное сообщение (например, «Модель переключена») — просто убираем из чата */
   await fetch('/api/messages/delete', {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({id: Number(mid)})});
   m.remove();
