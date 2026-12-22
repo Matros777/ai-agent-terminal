@@ -335,6 +335,16 @@ Please do not open issues with real API keys or personal data.
 
 См. [README.ru.md](README.ru.md).
 
+## Listed on
+
+Directories and catalogues that track AI Agent Terminal:
+
+- [AI Agents Directory](https://aiagentsdirectory.com/agent/ai-agent-terminal) — open-source AI agent listing
+- [LibHunt](https://www.libhunt.com/r/ai-agent-terminal) — alternatives and similar projects
+- [FlowToWorld Radar](https://flowtoworld.com/radar/site/aiagentterminal.space) — new DevTool radar
+- [Product Hunt](https://www.producthunt.com/products/ai-agent-terminal)
+- [ClawHub](https://clawhub.ai/matros777/ai-agent-terminal) — OpenClaw skill
+
 ## License
 
 GNU AGPL-3.0 — see [LICENSE](LICENSE).

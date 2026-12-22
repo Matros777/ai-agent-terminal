@@ -338,6 +338,16 @@ RU/EN, рецептов скиллов (`workspace/skills/*.md`), улучшен
 
 See [README.md](README.md).
 
+## Где ещё найти
+
+Каталоги и подборки, где есть AI Agent Terminal:
+
+- [AI Agents Directory](https://aiagentsdirectory.com/agent/ai-agent-terminal) — карточка open-source AI-агента
+- [LibHunt](https://www.libhunt.com/r/ai-agent-terminal) — альтернативы и похожие проекты
+- [FlowToWorld Radar](https://flowtoworld.com/radar/site/aiagentterminal.space) — радар новых DevTools
+- [Product Hunt](https://www.producthunt.com/products/ai-agent-terminal)
+- [ClawHub](https://clawhub.ai/matros777/ai-agent-terminal) — скилл для OpenClaw
+
 ## Лицензия
 
 GNU AGPL-3.0 — см. [LICENSE](LICENSE).
