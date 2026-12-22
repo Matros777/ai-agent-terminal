@@ -61,7 +61,7 @@
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261222a">
+<link rel="stylesheet" href="css/style.css?v=20261222b">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1820,35 +1820,85 @@ function toggleToolStep(btn){
   if (!step) return;
   step.classList.toggle('open');
   const flow = step.closest('.tool-flow');
-  if (flow) refreshStepsSummary(flow);
+  if (flow) toolFlowRefresh(flow);
 }
 
-function refreshStepsSummary(flow){
-  if (!flow) return;
-  const steps = Array.prototype.slice.call(flow.querySelectorAll('.tool-step'));
-  for (let i = 0; i < steps.length; i++) steps[i].classList.toggle('ts-last', i === steps.length - 1);
-  let sum = flow.querySelector('.ts-summary');
-  if (steps.length < 2) { if (sum) sum.remove(); return; }
-  if (!sum) { sum = document.createElement('div'); sum.className = 'ts-summary'; flow.appendChild(sum); }
-  let bad = 0, openCnt = 0;
-  for (let i = 0; i < steps.length; i++) {
-    if (steps[i].classList.contains('bad')) bad++;
-    if (steps[i].classList.contains('open')) openCnt++;
-  }
+/* === ВЫЗОВЫ ИНСТРУМЕНТОВ: тонкая сворачиваемая полоса (как в OpenCode) ===
+   «Вызвал N инструментов» + крутящийся индикатор, пока агент не начал писать;
+   клик по полосе — раскрыть/свернуть список шагов. === */
+function toolsCountLabel(n){
   const ru = (typeof LANG !== 'undefined' && LANG === 'ru');
-  const allOpen = openCnt === steps.length;
-  const label = (ru ? 'Шаги: ' : 'Steps: ') + steps.length + (bad ? (ru ? ' · ошибок: ' : ' · errors: ') + bad : '');
-  sum.innerHTML = '<span class="ts-sum-label">' + escapeHtml(label) + '</span>' +
-    '<button type="button" class="ts-sum-btn" onclick="toggleAllToolSteps(this)">' + (ru ? (allOpen ? 'свернуть ▴' : 'детали ▾') : (allOpen ? 'hide ▴' : 'details ▾')) + '</button>';
+  if (ru){
+    const m10 = n % 10, m100 = n % 100;
+    let w = 'инструментов';
+    if (m10 === 1 && m100 !== 11) w = 'инструмент';
+    else if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) w = 'инструмента';
+    return 'Вызвал ' + n + ' ' + w;
+  }
+  return 'Called ' + n + (n === 1 ? ' tool' : ' tools');
 }
 
-function toggleAllToolSteps(btn){
-  const flow = btn.closest('.tool-flow');
+function toolFlowEnsure(flow){
+  if (!flow) return null;
+  let bar = flow.querySelector(':scope > .tf-bar');
+  if (!bar){
+    bar = document.createElement('button');
+    bar.type = 'button';
+    bar.className = 'tf-bar';
+    bar.setAttribute('aria-expanded', 'false');
+    bar.addEventListener('click', function(){ toggleToolFlow(bar); });
+    bar.innerHTML = '<span class="tf-ic" aria-hidden="true">' + TS_WRENCH + '</span>' +
+      '<span class="tf-label"></span>' +
+      '<span class="tf-chev" aria-hidden="true">▸</span>';
+    flow.insertBefore(bar, flow.firstChild);
+  }
+  let steps = flow.querySelector(':scope > .tf-steps');
+  if (!steps){
+    steps = document.createElement('div');
+    steps.className = 'tf-steps';
+    flow.appendChild(steps);
+  }
+  let work = flow.querySelector(':scope > .tf-work');
+  if (!work){
+    work = document.createElement('div');
+    work.className = 'tf-work';
+    work.setAttribute('aria-hidden', 'true');
+    work.innerHTML = '<span class="orb" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span>' +
+      '<span class="tf-work-label">' + escapeHtml(t('status.working')) + '</span>';
+    flow.appendChild(work);
+  }
+  return { bar: bar, steps: steps, work: work };
+}
+
+function toggleToolFlow(bar){
+  const flow = bar ? bar.closest('.tool-flow') : null;
   if (!flow) return;
-  const steps = Array.prototype.slice.call(flow.querySelectorAll('.tool-step'));
-  const anyClosed = steps.some(function(st){ return !st.classList.contains('open'); });
-  steps.forEach(function(st){ st.classList.toggle('open', anyClosed); });
-  refreshStepsSummary(flow);
+  const open = !flow.classList.contains('open');
+  flow.classList.toggle('open', open);
+  if (bar && bar.setAttribute) bar.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function toolFlowRefresh(flow){
+  if (!flow) return;
+  const p = toolFlowEnsure(flow);
+  if (!p) return;
+  const steps = p.steps.querySelectorAll('.tool-step');
+  for (let i = 0; i < steps.length; i++) steps[i].classList.toggle('ts-last', i === steps.length - 1);
+  const lbl = p.bar.querySelector('.tf-label');
+  if (lbl) lbl.textContent = toolsCountLabel(steps.length);
+}
+
+function toolFlowAdd(flow, chip){
+  const p = toolFlowEnsure(flow);
+  if (!p || !chip) return;
+  p.steps.appendChild(chip);
+  toolFlowRefresh(flow);
+  toolFlowWorking(flow, true);
+}
+
+function toolFlowWorking(flow, on){
+  if (!flow) return;
+  flow.classList.toggle('working', !!on);
 }
 
 function makeDots(){
@@ -2088,7 +2138,7 @@ async function submit(){
       } else if(ev.type === 'step'){
         ensureBot();
         if(answerEl) answerEl.innerHTML = '';
-        if(flowEl && ev.step){ flowEl.appendChild(toolChip(ev.step)); refreshStepsSummary(flowEl); }
+        if(flowEl && ev.step){ toolFlowAdd(flowEl, toolChip(ev.step)); }
         stepCount++;
         if(answerFollow) alignAnswerTop();
       } else if(ev.type === 'mcp_propose'){
@@ -2096,13 +2146,16 @@ async function submit(){
         try { addMcpProposalCard(ev.proposal, flowEl); } catch(e){}
       } else if(ev.type === 'text'){
         ensureBot();
+        if(flowEl) toolFlowWorking(flowEl, false);
         paint(ev.text || '');
       } else if(ev.type === 'final'){
         ensureBot();
+        if(flowEl) toolFlowWorking(flowEl, false);
         finalText = ev.text || '';
         gotFinal = true;
       } else if(ev.type === 'error'){
         ensureBot();
+        if(flowEl) toolFlowWorking(flowEl, false);
         finalText = '⚠ SYSTEM ERROR: ' + (ev.message || '');
         gotFinal = true;
       } else if(ev.type === 'steer'){
@@ -2117,6 +2170,7 @@ async function submit(){
   }
   typing(false);
   if(botMsg){
+    if(flowEl) toolFlowWorking(flowEl, false);
     finalRender(finalText || (gotFinal ? '' : ''));
     msgCount++;
     if(answerFollow) alignAnswerTop();
@@ -3946,8 +4000,8 @@ async function openChat(id){
       if (!isUser && Array.isArray(stepsArr) && stepsArr.length) {
         bub.innerHTML = '<div class="tool-flow"></div><div class="answer"></div>';
         const tflow = bub.querySelector('.tool-flow');
-        stepsArr.forEach(function(st){ try { tflow.appendChild(toolChip(st)); } catch(e){} });
-        refreshStepsSummary(tflow);
+        stepsArr.forEach(function(st){ try { toolFlowAdd(tflow, toolChip(st)); } catch(e){} });
+        toolFlowWorking(tflow, false);
         bub.querySelector('.answer').innerHTML = renderMarkdown(m.content || '');
       } else if (isUser) {
         // вложения пользователя (картинки/файлы) — отдельно под пузырём текста, без его рамки
