@@ -4053,27 +4053,6 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .voice-panel .vp-lang:hover { background: #282828; }
 
 /* =========================================================================
-   2026-12-22 (БОСС): на Android / мобильной вёрстке те же поверхности
-   (поле ввода, выпадающие меню из него, выбранный чат) — более серые (#1f1f1f).
-   ========================================================================= */
-@media (max-width: 860px) {
-  .box {
-    background: #1b1c1d;
-    border-color: #2b2c2e;
-    box-shadow: none;
-  }
-  .box:focus-within { border-color: #3a3b3e; box-shadow: none; }
-  .model-menu, .ctx-menu, .attach-menu, .voice-panel { background: #1f1f1f; border-color: #2b2b2b; }
-  .model-menu .mm-item:hover, .ctx-menu .ctx-opt:hover, .attach-menu .am-item:hover { background: #282828; }
-  .model-menu .mm-item.active, .ctx-menu .ctx-opt.active, .attach-menu .am-item.active { background: #303030; }
-  .attach-menu .am-head button { background: #262626; }
-  .attach-menu .am-head button:hover { background: #303030; }
-  .voice-panel .vp-lang { background: #282828; }
-  .voice-panel .vp-lang:hover { background: #323232; }
-  .chat-item.active { background: #1f1f1f; }
-}
-
-/* =========================================================================
    2026-12-22 (БОСС): вызовы инструментов — тонкая сворачиваемая полоса
    (как в OpenCode): «Вызвал N инструментов» + крутящийся индикатор, пока
    агент не начал писать; клик по полосе раскрывает список шагов.
