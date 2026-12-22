@@ -4003,3 +4003,22 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .files-panel { background: #050505; border-left: 1px solid #141414; }
 .fp-head { border-bottom-color: #141414; }
 .fp-term-body { border-top-color: #111111; }
+
+/* 2026-12-22 (БОСС): приветственный блок «AI AGENT TERMINAL» — при отправке первого сообщения
+   плавно уезжает вверх и сворачивается; обратно в этом чате не возвращается (только по «+ New chat»). */
+.welcome {
+  overflow: hidden;
+  max-height: 460px;
+  transition: opacity .32s ease, transform .32s ease, max-height .32s ease,
+              margin .32s ease, padding .32s ease;
+  will-change: transform, opacity;
+}
+.welcome.welcome-hide {
+  opacity: 0;
+  transform: translateY(-24px);
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  pointer-events: none;
+}

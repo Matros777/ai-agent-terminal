@@ -1950,6 +1950,7 @@ async function submit(){
  let text=input.value.trim();
  if(!text && atts.length) text=t('msg.withAttach');
  if((!text && !atts.length)||busy)return;
+ try { hideWelcome(); } catch(e){}
  input.value='';input.style.height='';input.classList.remove('has-scroll');
  pendingAttachments=[];renderAttachChips();if(attachData)renderAttachMenu();
  const um=bubble('user','user-who',t('who.you'),text,false,null,'who.you');
@@ -3861,9 +3862,30 @@ async function newChat(){
   pendingAttachments = [];
   renderAttachChips();
   chat.innerHTML = '';
+  try { showWelcome(); } catch(e){}
   await loadChats();
   closeSidebarMobile();
   if(!isMobileUi()) input.focus();
+}
+
+/* --- WELCOME: на новом чате показываем; при отправке первого сообщения красиво уезжает вверх и убирается --- */
+function welcomeHtml(){
+  return '<div class="welcome"><h2>AI <span class="accent">AGENT</span> TERMINAL</h2>' +
+    '<p data-i18n="welcome.sub">' + escapeHtml(t('welcome.sub')) + '</p><div class="divider"></div></div>';
+}
+function showWelcome(){
+  try {
+    if (chat.querySelector('.welcome')) return;
+    chat.insertAdjacentHTML('afterbegin', welcomeHtml());
+  } catch(e){}
+}
+function hideWelcome(){
+  try {
+    const w = chat.querySelector('.welcome');
+    if (!w || w.classList.contains('welcome-hide')) return;
+    w.classList.add('welcome-hide');
+    setTimeout(function(){ try { w.remove(); } catch(e){} }, 380);
+  } catch(e){}
 }
 
 async function openChat(id){
