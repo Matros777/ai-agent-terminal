@@ -26,7 +26,8 @@ DEFAULTS = {
     "full_access": False,
     "context_scope": "all",   # all = вся история (все чаты), chat = только текущий чат
     "context_limit": 2,       # 0 = выкл, N = последние N сообщений, -1 = полный контекст
-    "autoread": 1,            # автопрокрутка ответа (авто-чтение): 0 = выкл, 1 = 1× (как раньше), 1.5, 2 = быстрее
+    "autoread": 1,            # автопрокрутка ответа (авто-чтение): 0 = выкл (стриминговая печать), 1 = 1×, 1.5, 2, 3, 4 = быстрее
+    "field_glow": True,       # подсветка рамки поля ввода (по умолчанию включена; кнопки Stop/микрофон не зависят)
     "mcp_auto_install": False,  # True = модель может ставить MCP без подтверждения в чате
     "exa_api_key": "",
     "image_api_key": "",
@@ -199,7 +200,9 @@ def save(patch: dict) -> dict:
             _ar = float(patch.get("autoread"))
         except Exception:
             _ar = 1.0
-        cur["autoread"] = _ar if _ar in (0.0, 1.0, 1.5, 2.0) else 1
+        cur["autoread"] = _ar if _ar in (0.0, 1.0, 1.5, 2.0, 3.0, 4.0) else 1
+    if "field_glow" in patch:
+        cur["field_glow"] = bool(patch.get("field_glow"))
     if "image_api_key" in patch:
         cur["image_api_key"] = str(patch.get("image_api_key") or "").strip()[:200]
     if "image_api_url" in patch:

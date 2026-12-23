@@ -294,15 +294,16 @@ const chat=document.getElementById('chat'),input=document.getElementById('input'
 let smoothScrollUntil = 0;   /* до какого времени идёт плавная подводка к сообщению — alignAnswerTop её не прерывает */
 
 /* Рамка поля ввода: загорается при клике/тапе в поле И горит, пока агент пишет ответ;
-   гаснет, когда агент закончил печатать (или при Стоп) */
+   гаснет, когда агент закончил печатать (или при Стоп).
+   Настройка Settings → General «Подсветка поля ввода» (field_glow, по умолчанию ВКЛ) включает/выключает
+   именно рамку поля; свечение самих кнопок Stop/микрофон (busy-glow) от неё не зависит. */
 let composerUserLit = false;
 let composerBusyLit = false;
+let fieldGlowEnabled = true;   /* field_glow из настроек (по умолчанию включено) */
 function applyComposerGlow(){
   const b = document.getElementById('composerBox');
   if (!b) return;
-  /* поле светится только когда пользователь сам печатает в нём; пока агент отвечает (busy) —
-     свечение переносится на САМИ кнопки Stop и микрофон (класс busy-glow, см. CSS) */
-  b.classList.toggle('user-glow', !!composerUserLit);
+  b.classList.toggle('user-glow', !!fieldGlowEnabled && !!(composerUserLit || composerBusyLit));
   b.classList.toggle('busy-glow', !!composerBusyLit);
 }
 function setComposerGlow(on){
@@ -574,7 +575,11 @@ const I18N = {
     "settings.ar1": "On - 1x (3 s pause, as now)",
     "settings.ar15": "On - 1.5x faster",
     "settings.ar2": "On - 2x faster",
-    "settings.autoreadHint": "After the answer is aligned at the top: a 3 s pause, then a slow smooth scroll to the end of the message (22 px/s at 1x, 33 px/s at 1.5x, 44 px/s at 2x). Off - no auto-scroll at all.",
+    "settings.ar3": "On - 3x faster",
+    "settings.ar4": "On - 4x faster",
+    "settings.autoreadHint": "After the answer is aligned at the top: a 3 s pause, then a slow smooth scroll to the end of the message (22 px/s at 1x, 33 px/s at 1.5x, 44 px/s at 2x, 66 px/s at 3x, 88 px/s at 4x). Off - normal streaming print with scroll to the bottom.",
+    "settings.fieldGlow": "Input field highlight",
+    "settings.fieldGlowHint": "Highlights the input field frame: the field glows while you type and while the agent is answering. On by default. Does not affect the Stop/mic button glow.",
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
     "settings.serverHint": "Restarts the server process: fresh code and settings, caches cleared. The page reconnects automatically in a few seconds. Do not use if the code has errors.",
@@ -969,7 +974,11 @@ const I18N = {
     "settings.ar1": "Вкл — 1× (пауза 3 с, как сейчас)",
     "settings.ar15": "Вкл — 1.5× быстрее",
     "settings.ar2": "Вкл — 2× быстрее",
-    "settings.autoreadHint": "После подводки начала ответа к верху: пауза 3 с, затем медленная плавная прокрутка до конца сообщения (22 px/с при 1×, 33 px/с при 1.5×, 44 px/с при 2×). Выкл — автопрокрутки нет.",
+    "settings.ar3": "Вкл — 3× быстрее",
+    "settings.ar4": "Вкл — 4× быстрее",
+    "settings.autoreadHint": "После подводки начала ответа к верху: пауза 3 с, затем медленная плавная прокрутка до конца сообщения (22 px/с при 1×, 33 px/с при 1.5×, 44 px/с при 2×, 66 px/с при 3×, 88 px/с при 4×). Выкл — обычная стриминговая печать с прокруткой к низу.",
+    "settings.fieldGlow": "Подсветка поля ввода",
+    "settings.fieldGlowHint": "Подсвечивает рамку поля ввода: поле светится при вводе и пока агент отвечает. По умолчанию — включено. Свечение кнопок Stop/микрофон от этого не зависит.",
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
     "settings.serverHint": "Перезапуск процесса сервера: свежий код и настройки, кэши очищаются. Страница сама переподключится через несколько секунд. Не жми, если в коде есть ошибки.",
@@ -1581,7 +1590,8 @@ chat.addEventListener('touchmove', ()=>{ if(busy) answerFollow = false; stopAuto
    Когда агент дописал и конец сообщения достигнут — останавливается сама. --- */
 const AUTO_READ_DELAY = 3000;   // пауза после подводки начала ответа к верху, мс
 const AUTO_READ_SPEED = 22;     // px/сек (~1 строка в секунду) — беглое чтение, не быстро и плавно (множитель 1×)
-/* настройка Settings → General (autoread): 0 = выкл, 1 = как сейчас (1×), 1.5 = в 1.5 раза быстрее, 2 = в 2 раза быстрее */
+/* настройка Settings → General (autoread): 0 = выкл (обычная стриминговая печать с прокруткой к низу),
+   1 = как раньше (1×), 1.5 / 2 / 3 / 4 = быстрее */
 let autoReadEnabled = true, autoReadSpeed = AUTO_READ_SPEED;
 let autoReadTimer = 0, autoReadRaf = 0, autoReadLast = 0, autoReadActive = false;
 function applyAutoReadSetting(v){
@@ -1589,12 +1599,18 @@ function applyAutoReadSetting(v){
   if(!isFinite(n)) n = 1;
   if(n <= 0){ autoReadEnabled = false; autoReadSpeed = AUTO_READ_SPEED; try { stopAutoRead(); } catch(e){} return; }
   autoReadEnabled = true;
-  autoReadSpeed = AUTO_READ_SPEED * Math.min(3, Math.max(0.25, n));
+  autoReadSpeed = AUTO_READ_SPEED * Math.min(10, Math.max(0.25, n));
 }
-/* подтягиваем значение из настроек при загрузке страницы (по умолчанию — как раньше: 1×) */
+/* настройка «Подсветка поля ввода» (field_glow, по умолчанию ВКЛ) — только рамка поля, кнопки не трогает */
+function applyFieldGlowSetting(v){
+  fieldGlowEnabled = !(v === false || v === 0 || v === '0' || v === 'false');
+  try { applyComposerGlow(); } catch(e){}
+}
+/* подтягиваем значения из настроек при загрузке страницы (по умолчанию: 1×, подсветка поля вкл) */
 try {
   fetch('/api/settings', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
     try { if(d && d.autoread !== undefined) applyAutoReadSetting(d.autoread); } catch(e){}
+    try { if(d && d.field_glow !== undefined) applyFieldGlowSetting(d.field_glow); } catch(e){}
   }).catch(function(){});
 } catch(e){}
 function stopAutoRead(){
@@ -2269,7 +2285,8 @@ async function submit(){
  function ensureBot(){
    if(botMsg) return;
    typing(false);
-   botMsg = bubble('bot','bot-who',t('who.agent'),'',true,null,'who.agent');
+   /* с авто-чтением — подводим НАЧАЛО ответа к верху; при «Выкл» — обычная стриминговая печать (скролл к низу) */
+   botMsg = bubble('bot','bot-who',t('who.agent'),'',autoReadEnabled,null,'who.agent');
    activeBotMsg = botMsg;
    const b = botMsg.querySelector('.bubble');
    b.innerHTML = '<div class="tool-flow"></div><div class="answer"></div>';
@@ -2290,7 +2307,7 @@ async function submit(){
        rafId = 0; rafOn = false;
        if(!answerEl || paintDone) return;
        answerEl.innerHTML = renderMarkdown(rafText) + '<span class="stream-caret"></span>';
-       if(answerFollow && !autoReadActive) alignAnswerTop();
+       if(answerFollow){ if(autoReadEnabled){ if(!autoReadActive) alignAnswerTop(); } else chatScrollBottom(); }
      });
    }, 30);
  }
@@ -2358,7 +2375,7 @@ async function submit(){
         if(answerEl) answerEl.innerHTML = '';
         if(flowEl && ev.step){ toolFlowAdd(flowEl, toolChip(ev.step)); }
         stepCount++;
-        if(answerFollow && !autoReadActive) alignAnswerTop();
+        if(answerFollow){ if(autoReadEnabled){ if(!autoReadActive) alignAnswerTop(); } else chatScrollBottom(); }
       } else if(ev.type === 'mcp_propose'){
         ensureBot();
         try { addMcpProposalCard(ev.proposal, flowEl); } catch(e){}
@@ -2394,10 +2411,14 @@ async function submit(){
     showMsgFoot(botMsg);   /* кнопка копировать + модель/токены — только теперь, когда ответ дописан */
     msgCount++;
     if(answerFollow && !autoReadActive){
-      /* если авто-чтение ещё не стартовало (ответ короче паузы) — держим начало наверху и планируем его;
-         если уже идёт (стартовало через 3 с после подводки к верху) — не трогаем, оно само дойдёт до конца */
-      alignAnswerTop();
-      if(!autoReadTimer) scheduleAutoRead(botMsg);
+      if(autoReadEnabled){
+        /* если авто-чтение ещё не стартовало (ответ короче паузы) — держим начало наверху и планируем его;
+           если уже идёт (стартовало через 3 с после подводки к верху) — не трогаем, оно само дойдёт до конца */
+        alignAnswerTop();
+        if(!autoReadTimer) scheduleAutoRead(botMsg);
+      } else {
+        chatScrollBottom();   /* авто-чтение выключено — обычная стриминговая печать с прокруткой к низу */
+      }
     }
   }
   loadChats();
@@ -5199,6 +5220,7 @@ async function renderGeneral(){
   try { cfg = await (await fetch('/api/settings')).json(); } catch(e){}
   const ctxLim = (cfg.context_limit === undefined || cfg.context_limit === null) ? 2 : cfg.context_limit;
   const arVal = (cfg.autoread === undefined || cfg.autoread === null) ? 1 : Number(cfg.autoread);
+  const fgVal = (cfg.field_glow === undefined || cfg.field_glow === null) ? true : !!cfg.field_glow;
   const ctxOpts = [[0, t('settings.ctxOff')], [1, '1'], [2, '2'], [4, '4'], [8, '8'], [16, '16'], [32, '32'], [64, '64'], [128, '128'], [-1, t('settings.ctxFull')]]
     .map(function(o){ return '<option value="' + o[0] + '"' + (Number(ctxLim) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
   body.innerHTML = '<div class="set-form">'
@@ -5272,10 +5294,15 @@ async function renderGeneral(){
     + '</select></div></div>'
     + '<div class="set-hint">' + t('settings.ctxHint') + '</div>'
     + '<div class="set-row"><label>' + t('settings.autoread') + '</label><select id="sgAutoread">'
-    + [['0', t('settings.arOff')], ['1', t('settings.ar1')], ['1.5', t('settings.ar15')], ['2', t('settings.ar2')]]
+    + [['0', t('settings.arOff')], ['1', t('settings.ar1')], ['1.5', t('settings.ar15')], ['2', t('settings.ar2')], ['3', t('settings.ar3')], ['4', t('settings.ar4')]]
       .map(function(o){ return '<option value="' + o[0] + '"' + (arVal === Number(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('')
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.autoreadHint') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.fieldGlow') + '</label><select id="sgFieldGlow">'
+    + '<option value="1"' + (fgVal ? ' selected' : '') + '>' + t('settings.on') + '</option>'
+    + '<option value="0"' + (!fgVal ? ' selected' : '') + '>' + t('settings.off') + '</option>'
+    + '</select></div>'
+    + '<div class="set-hint">' + t('settings.fieldGlowHint') + '</div>'
     + '<div class="set-sub">' + t('settings.server') + '</div>'
     + '<div class="set-hint">' + t('settings.serverHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn danger" onclick="askServerRestart()">' + t('settings.restartServer') + '</button></div>'
@@ -5313,6 +5340,7 @@ async function saveGeneral(){
     context_limit: parseInt((document.getElementById('sgCtxLimit') || {}).value || '2', 10),
     context_scope: ((document.getElementById('sgCtxScope') || {}).value || 'all'),
     autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
+    field_glow: ((document.getElementById('sgFieldGlow') || {}).value || '1') === '1',
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim(),
     telegram_bot_token: ((document.getElementById('sgTgToken') || {}).value || '').trim(),
@@ -5324,6 +5352,7 @@ async function saveGeneral(){
     const d = await r.json();
     if(r.ok){
       try { applyAutoReadSetting(payload.autoread); } catch(e){}   /* скорость/вкл автопрокрутки применяется сразу */
+      try { applyFieldGlowSetting(payload.field_glow); } catch(e){} /* подсветка рамки поля — сразу */
       setStatus(t('settings.savedSettings'), 'ok');
     } else setStatus(d.error || 'error', 'err');
   }catch(e){ setStatus('' + e, 'err'); }
