@@ -979,6 +979,76 @@ def _llm_chat_safe(messages, log=print, timeout: int = 180, usage_out=None):
         return _llm_chat(messages, timeout=timeout, model=fb, usage_out=usage_out), fb, True
 
 
+def _parse_xml_tool_calls(raw: str) -> list:
+    """Некоторые модели (DeepSeek/Go, Hermes-стиль и др.) присылают вызов инструмента XML-разметкой
+    вместо JSON, например:
+        <tool_calls><invoke name="shell">
+          <parameter name="args" string="true">{"command": "ls"}</parameter>
+          <parameter name="thought" string="true">зачем</parameter>
+        </invoke></tool_calls>
+    или <tool_call>{"name": "shell", "arguments": {...}}</tool_call>.
+    Возвращаем список решений вида {"tool": ..., "args": {...}, "thought": ...}."""
+    out = []
+    if not raw:
+        return out
+    _skip = ("thought", "reasoning", "args", "arguments", "parameters", "params", "input", "name")
+    # 1) <invoke name="..."> … </invoke>: <parameter name="args">JSON</parameter> или <args>JSON</args>
+    for m in re.finditer(r"<invoke\s+name=[\"']?([^\"'>\s]+)[\"']?\s*>(.*?)</invoke>", raw, re.DOTALL):
+        name = m.group(1).strip()
+        body = m.group(2)
+        params = {}
+        for pm in re.finditer(r"<parameter\s+name=[\"']?([^\"'>\s]+)[\"']?[^>]*>\s*(.*?)\s*</parameter>", body, re.DOTALL):
+            params[pm.group(1).strip()] = pm.group(2).strip()
+        am = re.search(r"<(?:args|arguments|parameters|params|input)[^>]*>\s*(.*?)\s*</(?:args|arguments|parameters|params|input)>",
+                       body, re.DOTALL)
+        raw_args = params.get("args") or params.get("arguments") or params.get("parameters") or params.get("params") \
+            or params.get("input") or (am.group(1).strip() if am else "")
+        args = {}
+        if raw_args:
+            try:
+                args = json.loads(raw_args, strict=False)
+            except Exception:
+                try:
+                    args = json.loads(raw_args.replace("&quot;", '"').replace("&amp;", "&")
+                                       .replace("&lt;", "<").replace("&gt;", ">"), strict=False)
+                except Exception:
+                    args = {}
+        if not isinstance(args, dict):
+            args = {}
+        # аргументы как отдельные <parameter name="command">…</parameter>
+        if not args and params:
+            args = {k: v for k, v in params.items() if k not in _skip}
+        thought = params.get("thought") or params.get("reasoning")
+        tm = re.search(r"<thought>\s*(.*?)\s*</thought>", body, re.DOTALL)
+        if not thought and tm:
+            thought = tm.group(1).strip()
+        dec = {"tool": name, "args": args}
+        if thought:
+            dec["thought"] = thought
+        if name:
+            out.append(dec)
+    if out:
+        return out
+    # 2) <tool_call>{"name": "...", "arguments": {...}}</tool_call>
+    for m in re.finditer(r"<tool_call>\s*(.*?)\s*</tool_call>", raw, re.DOTALL):
+        txt = m.group(1).strip()
+        try:
+            obj = json.loads(txt, strict=False)
+        except Exception:
+            continue
+        if isinstance(obj, dict):
+            nm = obj.get("name") or obj.get("tool")
+            ag = obj.get("arguments") if obj.get("arguments") is not None else (obj.get("args") or obj.get("parameters") or {})
+            if isinstance(ag, str):
+                try:
+                    ag = json.loads(ag, strict=False)
+                except Exception:
+                    ag = {}
+            if nm:
+                out.append({"tool": nm, "args": ag if isinstance(ag, dict) else {}})
+    return out
+
+
 def _is_decision(obj) -> bool:
     """Решение агента — объект с ключом tool или final (а не любая JSON-цитата внутри текста)."""
     return isinstance(obj, dict) and ("tool" in obj or "final" in obj)
@@ -990,6 +1060,9 @@ def _parse_decisions(raw: str) -> list:
     а не только первый, чтобы вызовы инструментов не терялись."""
     if not raw:
         return []
+    _xml = _parse_xml_tool_calls(raw)
+    if _xml:
+        return _xml
     s = raw.strip()
     m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.DOTALL)
     if m:
@@ -1021,6 +1094,9 @@ def _parse_decisions(raw: str) -> list:
 
 def _parse_json(raw: str) -> dict:
     raw = raw.strip()
+    _xml = _parse_xml_tool_calls(raw)
+    if _xml:
+        return _xml[0]
     m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw, re.DOTALL)
     if m:
         raw = m.group(1)
