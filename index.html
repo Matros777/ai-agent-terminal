@@ -61,7 +61,7 @@
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261223b">
+<link rel="stylesheet" href="css/style.css?v=20261224a">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -299,7 +299,11 @@ let composerUserLit = false;
 let composerBusyLit = false;
 function applyComposerGlow(){
   const b = document.getElementById('composerBox');
-  if (b) b.classList.toggle('user-glow', !!(composerUserLit || composerBusyLit));
+  if (!b) return;
+  /* поле светится только когда пользователь сам печатает в нём; пока агент отвечает (busy) —
+     свечение переносится на САМИ кнопки Stop и микрофон (класс busy-glow, см. CSS) */
+  b.classList.toggle('user-glow', !!composerUserLit);
+  b.classList.toggle('busy-glow', !!composerBusyLit);
 }
 function setComposerGlow(on){
   composerUserLit = !!on;
@@ -565,6 +569,12 @@ const I18N = {
     "settings.ctxScopeAll": "All chats (shared history)",
     "settings.ctxScopeChat": "Current chat only",
     "settings.ctxHint": "Last N messages from the selected history are sent to the model as dialog context. 0 — no history at all (fast with weak local models like Ollama). 2 — default. Full — every message without compression: a model with a big window handles it, but it burns a lot of tokens — your choice. The chat_history tool still lets the agent search older messages.",
+    "settings.autoread": "Auto-read scroll",
+    "settings.arOff": "Off - no auto-scroll",
+    "settings.ar1": "On - 1x (3 s pause, as now)",
+    "settings.ar15": "On - 1.5x faster",
+    "settings.ar2": "On - 2x faster",
+    "settings.autoreadHint": "After the answer is aligned at the top: a 3 s pause, then a slow smooth scroll to the end of the message (22 px/s at 1x, 33 px/s at 1.5x, 44 px/s at 2x). Off - no auto-scroll at all.",
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
     "settings.serverHint": "Restarts the server process: fresh code and settings, caches cleared. The page reconnects automatically in a few seconds. Do not use if the code has errors.",
@@ -954,6 +964,12 @@ const I18N = {
     "settings.ctxScopeAll": "Все чаты (общая история)",
     "settings.ctxScopeChat": "Только текущий чат",
     "settings.ctxHint": "В модель как контекст диалога уходят последние N сообщений из выбранного источника. 0 — история не грузится вообще (быстро для слабой локальной Ollama). 2 — по умолчанию. Полный — все сообщения без сжатия: модель с большим окном справится, но это съест много токенов — решаешь ты. Инструмент chat_history по-прежнему позволяет агенту искать старые сообщения.",
+    "settings.autoread": "Автопрокрутка ответа (авто-чтение)",
+    "settings.arOff": "Выкл — без автопрокрутки",
+    "settings.ar1": "Вкл — 1× (пауза 3 с, как сейчас)",
+    "settings.ar15": "Вкл — 1.5× быстрее",
+    "settings.ar2": "Вкл — 2× быстрее",
+    "settings.autoreadHint": "После подводки начала ответа к верху: пауза 3 с, затем медленная плавная прокрутка до конца сообщения (22 px/с при 1×, 33 px/с при 1.5×, 44 px/с при 2×). Выкл — автопрокрутки нет.",
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
     "settings.serverHint": "Перезапуск процесса сервера: свежий код и настройки, кэши очищаются. Страница сама переподключится через несколько секунд. Не жми, если в коде есть ошибки.",
@@ -1564,8 +1580,23 @@ chat.addEventListener('touchmove', ()=>{ if(busy) answerFollow = false; stopAuto
    СООБЩЕНИЯ ВСТАЛО НАВЕРХ, и идёт вслед за растущим текстом (цель каждый кадр — текущий конец сообщения).
    Когда агент дописал и конец сообщения достигнут — останавливается сама. --- */
 const AUTO_READ_DELAY = 3000;   // пауза после подводки начала ответа к верху, мс
-const AUTO_READ_SPEED = 22;     // px/сек (~1 строка в секунду) — беглое чтение, не быстро и плавно
+const AUTO_READ_SPEED = 22;     // px/сек (~1 строка в секунду) — беглое чтение, не быстро и плавно (множитель 1×)
+/* настройка Settings → General (autoread): 0 = выкл, 1 = как сейчас (1×), 1.5 = в 1.5 раза быстрее, 2 = в 2 раза быстрее */
+let autoReadEnabled = true, autoReadSpeed = AUTO_READ_SPEED;
 let autoReadTimer = 0, autoReadRaf = 0, autoReadLast = 0, autoReadActive = false;
+function applyAutoReadSetting(v){
+  var n = Number(v);
+  if(!isFinite(n)) n = 1;
+  if(n <= 0){ autoReadEnabled = false; autoReadSpeed = AUTO_READ_SPEED; try { stopAutoRead(); } catch(e){} return; }
+  autoReadEnabled = true;
+  autoReadSpeed = AUTO_READ_SPEED * Math.min(3, Math.max(0.25, n));
+}
+/* подтягиваем значение из настроек при загрузке страницы (по умолчанию — как раньше: 1×) */
+try {
+  fetch('/api/settings', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
+    try { if(d && d.autoread !== undefined) applyAutoReadSetting(d.autoread); } catch(e){}
+  }).catch(function(){});
+} catch(e){}
 function stopAutoRead(){
   if(autoReadTimer){ try{ clearTimeout(autoReadTimer); }catch(e){} autoReadTimer = 0; }
   if(autoReadRaf){ try{ cancelAnimationFrame(autoReadRaf); }catch(e){} autoReadRaf = 0; }
@@ -1575,7 +1606,7 @@ function stopAutoRead(){
 function scheduleAutoRead(msgEl){
   try {
     stopAutoRead();
-    if(!msgEl) return;
+    if(!msgEl || !autoReadEnabled) return;
     autoReadTimer = setTimeout(function(){
       autoReadTimer = 0;
       try { startAutoRead(msgEl); } catch(e){}
@@ -1583,7 +1614,7 @@ function scheduleAutoRead(msgEl){
   } catch(e){}
 }
 function startAutoRead(msgEl){
-  if(!msgEl || !msgEl.isConnected) return;
+  if(!msgEl || !msgEl.isConnected || !autoReadEnabled) return;
   autoReadLast = performance.now();
   autoReadActive = true;
   chat.style.scrollBehavior = 'auto';   // без CSS smooth: иначе каждое присваивание scrollTop перезапускает анимацию
@@ -1610,7 +1641,7 @@ function startAutoRead(msgEl){
       autoReadRaf = requestAnimationFrame(step);
       return;
     }
-    pos += AUTO_READ_SPEED * dt;
+    pos += autoReadSpeed * dt;
     if(pos >= end) pos = end;
     chat.scrollTop = pos;
     autoReadRaf = requestAnimationFrame(step);
@@ -5167,6 +5198,7 @@ async function renderGeneral(){
   let cfg = {};
   try { cfg = await (await fetch('/api/settings')).json(); } catch(e){}
   const ctxLim = (cfg.context_limit === undefined || cfg.context_limit === null) ? 2 : cfg.context_limit;
+  const arVal = (cfg.autoread === undefined || cfg.autoread === null) ? 1 : Number(cfg.autoread);
   const ctxOpts = [[0, t('settings.ctxOff')], [1, '1'], [2, '2'], [4, '4'], [8, '8'], [16, '16'], [32, '32'], [64, '64'], [128, '128'], [-1, t('settings.ctxFull')]]
     .map(function(o){ return '<option value="' + o[0] + '"' + (Number(ctxLim) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
   body.innerHTML = '<div class="set-form">'
@@ -5239,6 +5271,11 @@ async function renderGeneral(){
     + '<option value="chat"' + (cfg.context_scope === 'chat' ? ' selected' : '') + '>' + t('settings.ctxScopeChat') + '</option>'
     + '</select></div></div>'
     + '<div class="set-hint">' + t('settings.ctxHint') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.autoread') + '</label><select id="sgAutoread">'
+    + [['0', t('settings.arOff')], ['1', t('settings.ar1')], ['1.5', t('settings.ar15')], ['2', t('settings.ar2')]]
+      .map(function(o){ return '<option value="' + o[0] + '"' + (arVal === Number(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('')
+    + '</select></div>'
+    + '<div class="set-hint">' + t('settings.autoreadHint') + '</div>'
     + '<div class="set-sub">' + t('settings.server') + '</div>'
     + '<div class="set-hint">' + t('settings.serverHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn danger" onclick="askServerRestart()">' + t('settings.restartServer') + '</button></div>'
@@ -5275,6 +5312,7 @@ async function saveGeneral(){
     full_access: ((document.getElementById('sgFullAccess') || {}).value || '0') === '1',
     context_limit: parseInt((document.getElementById('sgCtxLimit') || {}).value || '2', 10),
     context_scope: ((document.getElementById('sgCtxScope') || {}).value || 'all'),
+    autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim(),
     telegram_bot_token: ((document.getElementById('sgTgToken') || {}).value || '').trim(),
@@ -5284,7 +5322,10 @@ async function saveGeneral(){
   try{
     const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
     const d = await r.json();
-    if(r.ok) setStatus(t('settings.savedSettings'), 'ok'); else setStatus(d.error || 'error', 'err');
+    if(r.ok){
+      try { applyAutoReadSetting(payload.autoread); } catch(e){}   /* скорость/вкл автопрокрутки применяется сразу */
+      setStatus(t('settings.savedSettings'), 'ok');
+    } else setStatus(d.error || 'error', 'err');
   }catch(e){ setStatus('' + e, 'err'); }
 }
 

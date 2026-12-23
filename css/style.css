@@ -4100,3 +4100,26 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 /* 23.12.2026: отключаем scroll anchoring в чате — браузер сам двигал scrollTop при перерисовке
    ответа на каждом кадре стрима и боролся с нашим авто-подводом (дрожание текста) */
 .chat { overflow-anchor: none; }
+
+/* 24.12.2026: пока агент отвечает — светятся САМИ кнопки (Stop и микрофон), а не поле под ними;
+   свечение чуть мягче, чем было у рамки поля (0 0 20px rgba(205,187,164,.2)) */
+.box.busy-glow .send,
+.box.busy-glow .mic-btn:not(.recording) {
+  opacity: 1;
+  color: #efe2cd;
+  border-color: rgba(205, 187, 164, 0.45);
+  box-shadow: 0 0 10px rgba(205, 187, 164, 0.22), 0 0 20px rgba(205, 187, 164, 0.10);
+  animation: btnBusyGlow 2.2s ease-in-out infinite;
+}
+.box.busy-glow .send:hover,
+.box.busy-glow .mic-btn:not(.recording):hover {
+  box-shadow: 0 0 13px rgba(205, 187, 164, 0.30), 0 0 26px rgba(205, 187, 164, 0.14);
+}
+@keyframes btnBusyGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(205, 187, 164, 0.16), 0 0 16px rgba(205, 187, 164, 0.07); }
+  50%      { box-shadow: 0 0 13px rgba(205, 187, 164, 0.26), 0 0 26px rgba(205, 187, 164, 0.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .box.busy-glow .send,
+  .box.busy-glow .mic-btn:not(.recording) { animation: none; }
+}
