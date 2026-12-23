@@ -4123,3 +4123,12 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   .box.busy-glow .send,
   .box.busy-glow .mic-btn:not(.recording) { animation: none; }
 }
+
+/* 24.12.2026: вернуть видимое свечение РАМКИ поля ввода (user-glow).
+   Раньше его перебивало позднее правило «.box:focus-within { border-color:#1f1f1f; box-shadow:none }»
+   (та же специфичность 0,2,0, но ниже по файлу) — поэтому при фокусе в поле/во время ответа свечения не было. */
+.box.user-glow,
+.box.user-glow:focus-within {
+  border-color: var(--neon-pink);
+  box-shadow: 0 0 20px rgba(205, 187, 164, 0.2);
+}
