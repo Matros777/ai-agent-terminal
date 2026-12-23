@@ -315,10 +315,11 @@ def hello():
 
 === ЛОКАЛЬНЫЕ HTML-СТРАНИЦЫ (ОБЯЗАТЕЛЬНО) ===
 - НИКОГДА не открывай локальные файлы через file:// в Playwright — протокол заблокирован (ошибка «Access to "file:" protocol is blocked»).
-- Чтобы открыть/проверить/сделать скриншот локальной HTML-страницы:
-  1. Подними локальный сервер: shell → `cd <папка> && python3 -m http.server 8020 &` (или `npx serve -p 8020`).
-  2. Открой через mcp_playwright_browser_navigate → `http://localhost:8020/<файл>.html`.
-  3. После проверки останови сервер: `kill %1` или `pkill -f http.server`.
+- Чтобы открыть/проверить/сделать скриншот локальной HTML-страницы (только для себя, через Playwright):
+  1. Подними локальный сервер на СВОБОДНОМ порту 8099. НЕ используй порт 8020 — его занимает само приложение (будет «OSError: [Errno 98] Address already in use»). Команда: shell → `cd <папка> && python3 -m http.server 8099 --bind 127.0.0.1 &` (или `npx serve -p 8099`).
+  2. Открой через mcp_playwright_browser_navigate → `http://localhost:8099/<файл>.html`.
+  3. После проверки ОБЯЗАТЕЛЬНО останови сервер: `kill %1` или `pkill -f "http.server 8099"` — иначе он останется висеть и займёт порт.
+- Для пользователя ссылки на http://localhost/... НЕ давай: localhost — это его компьютер, а не контейнер, порты 80xx наружу не проброшены. В чате давай ссылку от корня проекта: `[имя.html](workspace/visuals/имя.html)` — она открывается во встроенном просмотре (Live preview) приложения.
 - Это правило действует всегда, без исключений — даже для быстрой проверки одной страницы.
 
 === ЖИВЫЕ ВИЗУАЛИЗАЦИИ (HTML / GIF / MP4) ===
@@ -447,10 +448,11 @@ IMPORTANT: generate_image does NOT generate GIFs or video — always a single st
 
 === LOCAL HTML PAGES (MANDATORY) ===
 - NEVER open local files via file:// in Playwright — the protocol is blocked (error “Access to "file:" protocol is blocked”).
-- To open/check/screenshot a local HTML page:
-  1. Start a local server: shell → `cd <folder> && python3 -m http.server 8020 &` (or `npx serve -p 8020`).
-  2. Open via mcp_playwright_browser_navigate → `http://localhost:8020/<file>.html`.
-  3. After checking, stop the server: `kill %1` or `pkill -f http.server`.
+- To open/check/screenshot a local HTML page (for yourself, via Playwright):
+  1. Start a local server on a FREE port 8099. Do NOT use port 8020 — the app itself listens on it ("OSError: [Errno 98] Address already in use"). Command: shell → `cd <folder> && python3 -m http.server 8099 --bind 127.0.0.1 &` (or `npx serve -p 8099`).
+  2. Open via mcp_playwright_browser_navigate → `http://localhost:8099/<file>.html`.
+  3. After checking, ALWAYS stop the server: `kill %1` or `pkill -f "http.server 8099"` — otherwise it keeps running and holds the port.
+- NEVER give the user http://localhost/... links: localhost is their computer, not the container, and ports 80xx are not published. In chat give a link from the project root: `[name.html](workspace/visuals/name.html)` — it opens in the app's built-in viewer (Live preview).
 - This rule always applies, no exceptions — even for a quick check of a single page.
 
 === LIVE VISUALIZATIONS (HTML / GIF / MP4) ===
