@@ -1556,8 +1556,61 @@ chat.addEventListener('touchmove', ()=>{ if(activeStreamMsg) streamFollow = fals
 
 // SSE-ответ: держим НАЧАЛО ответа агента у верха чата, пока пользователь не прокрутил сам
 let answerFollow = true;
-chat.addEventListener('wheel', ()=>{ if(busy) answerFollow = false; }, {passive:true});
-chat.addEventListener('touchmove', ()=>{ if(busy) answerFollow = false; }, {passive:true});
+chat.addEventListener('wheel', ()=>{ if(busy) answerFollow = false; stopAutoRead(); }, {passive:true});
+chat.addEventListener('touchmove', ()=>{ if(busy) answerFollow = false; stopAutoRead(); }, {passive:true});
+
+/* --- АВТО-ЧТЕНИЕ ОТВЕТА: начало ответа подведено к верху → пауза 3 с → медленная плавная прокрутка до конца сообщения (темп беглого чтения) --- */
+const AUTO_READ_DELAY = 3000;   // пауза после подводки начала ответа к верху, мс
+const AUTO_READ_SPEED = 22;     // px/сек (~1 строка в секунду) — беглое чтение, не быстро и плавно
+let autoReadTimer = 0, autoReadRaf = 0, autoReadLast = 0, autoReadTarget = 0, autoReadActive = false;
+function stopAutoRead(){
+  if(autoReadTimer){ try{ clearTimeout(autoReadTimer); }catch(e){} autoReadTimer = 0; }
+  if(autoReadRaf){ try{ cancelAnimationFrame(autoReadRaf); }catch(e){} autoReadRaf = 0; }
+  if(autoReadActive){ try{ chat.style.scrollBehavior = ''; }catch(e){} }
+  autoReadActive = false;
+}
+function scheduleAutoRead(msgEl){
+  try {
+    stopAutoRead();
+    if(!msgEl) return;
+    autoReadTimer = setTimeout(function(){
+      autoReadTimer = 0;
+      try { startAutoRead(msgEl); } catch(e){}
+    }, AUTO_READ_DELAY);
+  } catch(e){}
+}
+function startAutoRead(msgEl){
+  if(!msgEl || !msgEl.isConnected) return;
+  const chatRect = chat.getBoundingClientRect();
+  const r = msgEl.getBoundingClientRect();
+  const msgBottom = r.bottom - chatRect.top + chat.scrollTop;
+  const cur = chat.scrollTop;
+  const maxS = Math.max(0, chat.scrollHeight - chat.clientHeight);
+  let target = Math.round(msgBottom - chat.clientHeight + 16);   // низ сообщения встаёт к низу окна (с отступом)
+  target = Math.max(0, Math.min(maxS, target));
+  if(target - cur < 24) return;   // всё уже видно — прокручивать нечего
+  autoReadTarget = target;
+  autoReadLast = performance.now();
+  autoReadActive = true;
+  chat.style.scrollBehavior = 'auto';   // без CSS smooth: иначе каждое присваивание scrollTop перезапускает анимацию
+  let pos = cur;
+  (function step(now){
+    if(!autoReadActive) return;
+    autoReadRaf = 0;
+    const dt = Math.min(0.1, Math.max(0, (now - autoReadLast) / 1000));
+    autoReadLast = now;
+    pos += AUTO_READ_SPEED * dt;
+    const end = Math.min(autoReadTarget, chat.scrollHeight - chat.clientHeight);
+    if(pos >= end - 0.5){
+      chat.scrollTop = Math.max(0, end);
+      autoReadActive = false;
+      chat.style.scrollBehavior = '';
+      return;
+    }
+    chat.scrollTop = pos;
+    autoReadRaf = requestAnimationFrame(step);
+  })(performance.now());
+}
 
 function streamText(msg,el,markdown,done){
   return new Promise(resolve=>{
@@ -1978,6 +2031,7 @@ function submitOrStop(){
 }
 function stopRequest(){
   activeBotMsg = null;
+  stopAutoRead();
   // 0) сообщаем серверу об отмене: без этого он продолжает крутить шаги и инструменты после обрыва SSE
   try {
     if (currentChatId){
@@ -2010,6 +2064,7 @@ function stats(){
 }
 async function ask(chip){input.value=chip.textContent;submit();}
 async function submit(){
+ stopAutoRead();
  if(voiceOn) stopVoice();
  const atts=pendingAttachments.slice();
  let text=input.value.trim();
@@ -2206,7 +2261,10 @@ async function submit(){
     if(flowEl) toolFlowWorking(flowEl, false);
     finalRender(finalText || (gotFinal ? '' : ''));
     msgCount++;
-    if(answerFollow) alignAnswerTop();
+    if(answerFollow){
+      alignAnswerTop();
+      scheduleAutoRead(botMsg);   // пауза 3 с → медленная плавная прокрутка до конца сообщения (беглое чтение)
+    }
   }
   loadChats();
  }catch(e){
@@ -2231,6 +2289,7 @@ async function submit(){
 }
 
 async function submitFollowUp(){
+ stopAutoRead();
  if(voiceOn) stopVoice();
  const atts=pendingAttachments.slice();
  let text=input.value.trim();
@@ -3992,6 +4051,7 @@ async function loadChats(){
 }
 
 async function newChat(){
+  stopAutoRead();
   currentChatId = null;
   pendingAttachments = [];
   renderAttachChips();
@@ -4023,6 +4083,7 @@ function hideWelcome(){
 }
 
 async function openChat(id){
+  stopAutoRead();
   currentChatId = id;
   pendingAttachments = [];
   renderAttachChips();
