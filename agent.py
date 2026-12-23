@@ -120,9 +120,15 @@ def _provider_config(model_id: str) -> dict:
     # пользовательский провайдер (добавлен в настройках)
     prov, real_model = providers.find_by_model(model_id)
     if prov:
-        return {"baseUrl": (prov.get("base_url") or "").rstrip("/"),
+        _pbase = (prov.get("base_url") or "").rstrip("/")
+        # Ollama (порт 11434): отключаем «размышления» у thinking-моделей (Qwen 3.5 и т.п.):
+        # в OpenAI-совместимом /v1/chat/completions Ollama понимает reasoning_effort:"none"
+        # (проверено на 0.40.21: поле reasoning в ответе пропадает, ответ быстрее и чище),
+        # а "think": false этот эндпоинт игнорирует.
+        _extra = {"reasoning_effort": "none"} if ":11434" in _pbase else {}
+        return {"baseUrl": _pbase,
                 "apiKey": prov.get("api_key") or "",
-                "maxTokens": 4000, "extraBody": {},
+                "maxTokens": 4000, "extraBody": _extra,
                 "model": real_model or model_id}
 
     m = _MODEL_INDEX.get(model_id, {})
