@@ -4094,3 +4094,7 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   .tool-flow.working .tf-ic::before { animation: none; }
   .tf-work-label { animation: none; }
 }
+
+/* 23.12.2026: отключаем scroll anchoring в чате — браузер сам двигал scrollTop при перерисовке
+   ответа на каждом кадре стрима и боролся с нашим авто-подводом (дрожание текста) */
+.chat { overflow-anchor: none; }

@@ -61,7 +61,7 @@
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261222c">
+<link rel="stylesheet" href="css/style.css?v=20261223a">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -291,6 +291,7 @@
 
 <script>
 const chat=document.getElementById('chat'),input=document.getElementById('input'),send=document.getElementById('send');
+let smoothScrollUntil = 0;   /* до какого времени идёт плавная подводка к сообщению — alignAnswerTop её не прерывает */
 
 /* Рамка поля ввода: загорается при клике/тапе в поле И горит, пока агент пишет ответ;
    гаснет, когда агент закончил печатать (или при Стоп) */
@@ -1924,8 +1925,10 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  if(anchorTop){
   // Плавно подводим НАЧАЛО сообщения к верху чата — удобно читать с первой строки
   // Скроллим только ленту чата (не страницу) — на мобильном футер/поле ввода не сдвигаются
-  const _top = m.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
-  try { chat.scrollTo({ top: Math.max(0, _top), behavior: 'smooth' }); } catch(e){ chat.scrollTop = Math.max(0, _top); }
+  // Смещение -4 — такое же, как в alignAnswerTop: после анимации доводка не нужна
+  const _top = Math.max(0, Math.round(m.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop) - 4);
+  smoothScrollUntil = performance.now() + 450;
+  try { chat.scrollTo({ top: _top, behavior: 'smooth' }); } catch(e){ chat.scrollTop = _top; }
  }else{
   chat.scrollTop=chat.scrollHeight;
  }
@@ -1986,6 +1989,8 @@ function stopRequest(){
   }
   typing(false);
   setBusy(false);
+  /* страховка: убираем курсор печати, даже если стрим-цикл не успел обработать abort */
+  try { document.querySelectorAll('#chat .stream-caret').forEach(function(c){ c.remove(); }); } catch(e){}
   bubble('bot','bot-who',t('who.system'), t('msg.stopped'), false, null, 'who.system');
   currentController = null;
   try { setComposerGlow(false); if(document.activeElement === input) input.blur(); } catch(e){}
@@ -2050,13 +2055,24 @@ async function submit(){
  }
  currentController = new AbortController();
  const ctrl = currentController;
- let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false, rafId=0;
+ let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false, rafId=0, paintTimer=0;
  answerFollow = true;
 
- function alignAnswerTop(){
+ function alignAnswerTop(smooth){
    if(!botMsg) return;
-   const top = botMsg.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop;
-   chat.scrollTop = Math.max(0, top - 4);
+   const top = Math.round(botMsg.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop);
+   const want = Math.max(0, top - 4);
+   if(Math.abs(chat.scrollTop - want) < 1) return;   /* уже на месте — не трогаем (иначе дрожит на каждом кадре) */
+   if(smooth){
+     try { chat.scrollTo({top: want, behavior: 'smooth'}); } catch(e){ chat.scrollTop = want; }
+     return;
+   }
+   if(performance.now() < smoothScrollUntil) return;   /* идёт плавная подводка к началу сообщения — не прерываем её */
+   /* без smooth: при scroll-behavior:smooth каждое присваивание scrollTop запускает анимацию заново → дрожь */
+   const prev = chat.style.scrollBehavior;
+   chat.style.scrollBehavior = 'auto';
+   chat.scrollTop = want;
+   chat.style.scrollBehavior = prev;
  }
 
  function ensureBot(){
@@ -2071,14 +2087,19 @@ async function submit(){
  }
  function paint(text){
    rafText = text || '';
-   if(rafOn) return;
-   rafOn = true;
-   rafId = requestAnimationFrame(function(){
-     rafId = 0; rafOn = false;
-     if(!answerEl || paintDone) return;
-     answerEl.innerHTML = renderMarkdown(rafText) + '<span class="stream-caret"></span>';
-     if(answerFollow) alignAnswerTop();
-   });
+   if(rafOn || paintTimer) return;
+   /* троттлинг ~30 мс: полная перегенерация markdown на каждый чанк Ollama (десятки в секунду) давала дрожь */
+   paintTimer = setTimeout(function(){
+     paintTimer = 0;
+     if(rafOn) return;
+     rafOn = true;
+     rafId = requestAnimationFrame(function(){
+       rafId = 0; rafOn = false;
+       if(!answerEl || paintDone) return;
+       answerEl.innerHTML = renderMarkdown(rafText) + '<span class="stream-caret"></span>';
+       if(answerFollow) alignAnswerTop();
+     });
+   }, 30);
  }
  function finalRender(text){
    paintDone = true;
@@ -2180,7 +2201,13 @@ async function submit(){
  }catch(e){
     typing(false);
     if(e && e.name==='AbortError'){
-      // остановлено пользователем — stopRequest уже показал сообщение
+      // остановлено пользователем — stopRequest уже показал сообщение;
+      // гасим печать: отменяем отложенный рендер, убираем курсор и фиксируем напечатанный текст
+      try { if(paintTimer){ clearTimeout(paintTimer); paintTimer = 0; } } catch(e2){}
+      try { if(rafId) cancelAnimationFrame(rafId); } catch(e2){}
+      rafId = 0; rafOn = false;
+      try { if(botMsg){ const c = botMsg.querySelector('.stream-caret'); if(c) c.remove(); } } catch(e2){}
+      try { if(botMsg && rafText){ finalRender(rafText); } else { paintDone = true; } } catch(e2){}
     }else{
       const m=bubble('bot','bot-who',t('who.agent'),'⚠ CONNECTION LOST: '+e,false,null,'who.agent');
       m.querySelector('.bubble').classList.add('err-b');
