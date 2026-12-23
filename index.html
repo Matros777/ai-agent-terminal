@@ -1632,6 +1632,78 @@ function chatScrollBottom(){
   } catch(e){}
 }
 
+/* === SCREEN WAKE LOCK: экран не гаснет, пока агент отвечает (телефон не уходит в сон → поток не рвётся) === */
+let wakeLock = null;
+async function acquireWakeLock(){
+  try {
+    if(!('wakeLock' in navigator)) return;
+    if(document.visibilityState !== 'visible') return;
+    if(wakeLock) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    try { wakeLock.addEventListener('release', function(){ wakeLock = null; }); } catch(e){}
+  } catch(e){ wakeLock = null; }
+}
+function releaseWakeLock(){
+  try { if(wakeLock){ const w = wakeLock; wakeLock = null; w.release(); } } catch(e){}
+}
+
+/* === АВТО-ПОДХВАТ ОТВЕТА после сна телефона / фона / CONNECTION LOST: сверяемся с сервером ===
+   Сервер не знает об обрыве SSE и доводит ответ до конца, сохраняя его в историю чата.
+   Раз в 4 с смотрим последнее сообщение чата: если на сервере ответ ассистента уже готов,
+   а в ленте его нет — перерисовываем чат из БД (openChat) и подхватываем дописанный ответ. */
+let resumeWatchTimer = 0, resumeWatchBusy = false;
+function stopResumeWatch(){
+  if(resumeWatchTimer){ try{ clearTimeout(resumeWatchTimer); }catch(e){} resumeWatchTimer = 0; }
+  resumeWatchBusy = false;
+}
+async function resumeCheckOnce(){
+  try {
+    if(!currentChatId) return false;
+    const r = await fetch('/api/chats/messages?chat_id=' + encodeURIComponent(currentChatId), {cache:'no-store'});
+    if(!r.ok) return false;
+    const d = await r.json();
+    const msgs = (d && d.messages) || [];
+    if(!msgs.length) return false;
+    const last = msgs[msgs.length - 1];
+    if(!last || last.role !== 'assistant' || !last.id) return false;   /* сервер ещё не дописал ответ */
+    if(chat.querySelector('.msg[data-mid="' + String(last.id) + '"]')) return true;  /* уже в ленте */
+    /* на сервере ответ готов, а в ленте его нет — подхватываем */
+    stopAutoRead();
+    try { const c = currentController; currentController = null; if(c) c.abort(); } catch(e){}
+    typing(false);
+    setBusy(false);
+    await openChat(currentChatId);
+    return true;
+  } catch(e){ return false; }
+}
+function startResumeWatch(maxMs){
+  try {
+    stopResumeWatch();
+    if(!currentChatId) return;
+    const until = Date.now() + (maxMs || 180000);
+    resumeWatchBusy = true;
+    const tick = async function(){
+      if(!resumeWatchBusy) return;
+      const done = await resumeCheckOnce();
+      if(done || !resumeWatchBusy || Date.now() > until){ stopResumeWatch(); return; }
+      resumeWatchTimer = setTimeout(tick, 4000);
+    };
+    resumeWatchTimer = setTimeout(tick, 4000);
+  } catch(e){}
+}
+/* Вернулись во вкладку (разблокировали телефон): если агент ещё «busy» — переспрашиваем Wake Lock
+   и страхуемся сверкой с сервером (поток мог умереть во сне) */
+try {
+  document.addEventListener('visibilitychange', function(){
+    try {
+      if(document.visibilityState === 'visible' && busy){
+        acquireWakeLock();
+        startResumeWatch(180000);
+      }
+    } catch(e){}
+  });
+} catch(e){}
+
 function streamText(msg,el,markdown,done){
   return new Promise(resolve=>{
     let i=0;
@@ -2037,6 +2109,8 @@ function refreshSendButton(){
 }
 function setBusy(on){
   busy = !!on;
+  /* пока агент отвечает — держим экран включённым (Screen Wake Lock), освобождаем при завершении/Stop */
+  try { if(busy) acquireWakeLock(); else releaseWakeLock(); } catch(e){}
   try { setComposerBusyGlow(busy); } catch(e){}
   refreshSendButton();
 }
@@ -2052,6 +2126,7 @@ function submitOrStop(){
 function stopRequest(){
   activeBotMsg = null;
   stopAutoRead();
+  stopResumeWatch();
   // 0) сообщаем серверу об отмене: без этого он продолжает крутить шаги и инструменты после обрыва SSE
   try {
     if (currentChatId){
@@ -2085,6 +2160,7 @@ function stats(){
 async function ask(chip){input.value=chip.textContent;submit();}
 async function submit(){
  stopAutoRead();
+ stopResumeWatch();
  if(voiceOn) stopVoice();
  const atts=pendingAttachments.slice();
  let text=input.value.trim();
@@ -2308,6 +2384,9 @@ async function submit(){
     }else{
       const m=bubble('bot','bot-who',t('who.agent'),'⚠ CONNECTION LOST: '+e,false,null,'who.agent');
       m.querySelector('.bubble').classList.add('err-b');
+      /* обрыв (сеть / сон телефона): сервер, скорее всего, дописывает ответ — сверяемся с ним раз в 4 с
+         и подхватываем готовый ответ, когда он появится в истории чата */
+      try { startResumeWatch(180000); } catch(e2){}
     }
  }
  currentController=null;activeBotMsg=null;setBusy(false);
@@ -4079,6 +4158,7 @@ async function loadChats(){
 
 async function newChat(){
   stopAutoRead();
+  stopResumeWatch();
   currentChatId = null;
   pendingAttachments = [];
   renderAttachChips();
@@ -4111,6 +4191,7 @@ function hideWelcome(){
 
 async function openChat(id){
   stopAutoRead();
+  stopResumeWatch();
   currentChatId = id;
   pendingAttachments = [];
   renderAttachChips();
