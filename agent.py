@@ -1146,6 +1146,14 @@ def _steer_has(steer) -> bool:
         return False
 
 
+def _steer_cancelled(steer) -> bool:
+    """True, если пользователь нажал Stop (сервер пометил прогон отменённым)."""
+    try:
+        return bool(steer and steer.is_cancelled())
+    except Exception:
+        return False
+
+
 def _steer_drain(steer, messages, emit=None) -> list:
     """Доп. сообщения пользователя, отправленные во время ответа: подмешиваем в текущий диалог."""
     if steer is None:
@@ -1206,7 +1214,11 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     seen = {}
     _steps = int(settings.load().get('steps_limit') or 10)
     decisions_q = []   # очередь вызовов, если модель прислала несколько JSON-решений в одном ответе
+    cancelled = False  # Stop в UI: сервер пометил прогон отменённым (_RunSteer.cancel)
     for step_i in range(1, _steps + 1):
+        if _steer_cancelled(steer):
+            cancelled = True
+            break
         _steer_drain(steer, messages, emit)
         if decisions_q:
             decision = decisions_q.pop(0)
@@ -1216,14 +1228,45 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                 _u = {}
                 if emit is not None:
                     raw = ""
-                    for _chunk in _llm_chat_stream(messages, usage_out=_u):
+                    _gen = _llm_chat_stream(messages, usage_out=_u)
+                    for _chunk in _gen:
+                        if _steer_cancelled(steer):
+                            cancelled = True
+                            try:
+                                _gen.close()
+                            except Exception:
+                                pass
+                            break
                         raw += _chunk
                         _pf = _partial_final(raw)
                         if _pf is not None:
                             emit({"type": "text", "text": _pf})
+                    if cancelled:
+                        # Stop: обрываем чтение стрима и выходим из цикла шагов;
+                        # что успело напечататься — сохраняем как частичный финальный текст
+                        try:
+                            _usage_merge(usage_total, _u)
+                        except Exception:
+                            pass
+                        _pfx = None
+                        try:
+                            _pfx = _partial_final(raw)
+                        except Exception:
+                            _pfx = None
+                        final = (_pfx or "").strip() or None
+                        log("  ⏹ прогон отменён пользователем (Stop)")
+                        break
                     used_model, fell_back = get_model(), False
                 else:
                     raw, used_model, fell_back = _llm_chat_safe(messages, log, usage_out=_u)
+                    if _steer_cancelled(steer):
+                        cancelled = True
+                        try:
+                            _usage_merge(usage_total, _u)
+                        except Exception:
+                            pass
+                        log("  ⏹ прогон отменён пользователем (Stop)")
+                        break
                 _usage_merge(usage_total, _u)
                 try:
                     if used_model and used_model not in models_used:
@@ -1322,6 +1365,10 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             final = decision["final"]
             break
         tool, args = decision.get("tool", ""), decision.get("args", {})
+        if _steer_cancelled(steer):
+            cancelled = True
+            log("  ⏹ прогон отменён пользователем (Stop) — инструмент не запускается: %s" % tool)
+            break
         log(f"  🔧 {tool}({json.dumps(args, ensure_ascii=False)})")
 
         # модель иногда зовёт «final» как инструмент — это не вызов, а финальный ответ
@@ -1413,7 +1460,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         messages.append({"role": "user",
                          "content": f"РЕЗУЛЬТАТ {tool}:\n{result}\n\nПродолжай: следующий инструмент или финальный ответ {hint}"})
 
-    if not final:
+    if not final and not cancelled:
         # шаги кончились — просим финальный ответ без инструментов
         try:
             messages.append({"role": "user", "content":
@@ -1442,7 +1489,10 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         except Exception:
             final = ""
     _step_msg = (f"Step limit ({_steps}) reached." if _en else f"Лимит шагов ({_steps}) исчерпан.")
-    result_final = final or _step_msg
+    if cancelled:
+        result_final = final or ""   # отменено пользователем: без «Лимит шагов» и без пустого ответа
+    else:
+        result_final = final or _step_msg
     if mcp_images:
         _add = [lnk for lnk in mcp_images if lnk not in result_final]
         if _add:
@@ -1466,7 +1516,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             pass
     if emit is not None:
         emit({"type": "final", "text": result_final, "tokens": _tok})
-    return {"steps": steps, "final": result_final, "proposals": proposals, "tokens": _tok}
+    return {"steps": steps, "final": result_final, "proposals": proposals, "tokens": _tok, "cancelled": bool(cancelled)}
 
 
 def run_agent(user_message: str, log=print, attachments=None, history=None, lang="en") -> dict:

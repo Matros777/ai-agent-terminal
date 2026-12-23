@@ -61,6 +61,7 @@ class _RunSteer:
     def __init__(self):
         self._lock = threading.Lock()
         self._q = []
+        self._cancelled = False
 
     def push(self, text: str):
         with self._lock:
@@ -77,6 +78,15 @@ class _RunSteer:
     def has_pending(self) -> bool:
         with self._lock:
             return bool(self._q)
+
+    def cancel(self):
+        """Отменить прогон: агент досрочно выходит из цикла (Stop в UI)."""
+        with self._lock:
+            self._cancelled = True
+
+    def is_cancelled(self) -> bool:
+        with self._lock:
+            return bool(self._cancelled)
 
 # Живой предпросмотр HTML в sandbox-iframe: доступ по краткоживущему токену в пути
 # (sandbox-iframe имеет opaque origin и не отправляет SameSite=Strict cookie сессии).
@@ -1995,13 +2005,36 @@ class Handler(SimpleHTTPRequestHandler):
                     with _ACTIVE_RUNS_LOCK:
                         if _ACTIVE_RUNS.get(chat_id) is steer:
                             _ACTIVE_RUNS.pop(chat_id, None)
+                _cancel = bool(result.get("cancelled")) or steer.is_cancelled()
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
-                asst_mid = chat_store.add_message(chat_id, "assistant", final, steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))
-                sse({"type": "done", "chat_id": chat_id, "assistant_mid": asst_mid, "final": final, "tokens": result.get("tokens")})
+                if _cancel and not final.strip():
+                    # Stop: прогон отменён, текста ещё не было — не пишем пустое сообщение ассистента
+                    sse({"type": "cancelled", "chat_id": chat_id})
+                else:
+                    asst_mid = chat_store.add_message(chat_id, "assistant", final, steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))
+                    sse({"type": "done", "chat_id": chat_id, "assistant_mid": asst_mid, "final": final, "tokens": result.get("tokens")})
             except Exception as e:
                 sse({"type": "error", "message": str(e)})
             return
+
+        if self.path == "/api/agent/stop":
+            data = self._body()
+            chat_id = (data.get("chat_id") or "").strip()
+            with _ACTIVE_RUNS_LOCK:
+                if chat_id:
+                    steer = _ACTIVE_RUNS.get(chat_id)
+                    steers = [steer] if steer is not None else []
+                else:
+                    steers = list(_ACTIVE_RUNS.values())
+            if not steers:
+                return self._json({"ok": False, "error": "no active run"}, 409)
+            for _s in steers:
+                try:
+                    _s.cancel()
+                except Exception:
+                    pass
+            return self._json({"ok": True, "chat_id": chat_id, "cancelled": len(steers)})
 
         if self.path == "/api/agent/inject":
             data = self._body()

@@ -1978,6 +1978,13 @@ function submitOrStop(){
 }
 function stopRequest(){
   activeBotMsg = null;
+  // 0) сообщаем серверу об отмене: без этого он продолжает крутить шаги и инструменты после обрыва SSE
+  try {
+    if (currentChatId){
+      fetch('/api/agent/stop', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({chat_id: currentChatId}), keepalive:true}).catch(function(){});
+    }
+  } catch(e){}
   // 1) если текст уже печатается — останавливаем печать, оставляя напечатанное
   if (streamState){
     try { streamState.stop(); } catch(e){}
@@ -1991,6 +1998,8 @@ function stopRequest(){
   setBusy(false);
   /* страховка: убираем курсор печати, даже если стрим-цикл не успел обработать abort */
   try { document.querySelectorAll('#chat .stream-caret').forEach(function(c){ c.remove(); }); } catch(e){}
+  /* страховка: гасим «Working…» у незавершённых блоков инструментов (иначе кажется, что агент всё ещё думает) */
+  try { document.querySelectorAll('#chat .tool-flow.working').forEach(function(f){ f.classList.remove('working'); }); } catch(e){}
   bubble('bot','bot-who',t('who.system'), t('msg.stopped'), false, null, 'who.system');
   currentController = null;
   try { setComposerGlow(false); if(document.activeElement === input) input.blur(); } catch(e){}
@@ -2113,6 +2122,8 @@ async function submit(){
  function freezeForSteer(){
    try { if (rafId) cancelAnimationFrame(rafId); } catch(e){}
    rafId = 0; rafOn = false;
+   /* старый блок больше не «работает»: «Working…» должен уйти наверх, а не висеть рядом с новым */
+   try { if (flowEl) toolFlowWorking(flowEl, false); } catch(e){}
    if (botMsg){
      const hasText = !!(rafText && rafText.trim()) || !!(answerEl && answerEl.innerText && answerEl.innerText.trim());
      const hasFlow = !!(flowEl && flowEl.children.length);
@@ -2207,6 +2218,7 @@ async function submit(){
       try { if(rafId) cancelAnimationFrame(rafId); } catch(e2){}
       rafId = 0; rafOn = false;
       try { if(botMsg){ const c = botMsg.querySelector('.stream-caret'); if(c) c.remove(); } } catch(e2){}
+      try { if(flowEl) toolFlowWorking(flowEl, false); } catch(e2){}
       try { if(botMsg && rafText){ finalRender(rafText); } else { paintDone = true; } } catch(e2){}
     }else{
       const m=bubble('bot','bot-who',t('who.agent'),'⚠ CONNECTION LOST: '+e,false,null,'who.agent');
