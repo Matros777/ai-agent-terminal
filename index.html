@@ -1559,10 +1559,13 @@ let answerFollow = true;
 chat.addEventListener('wheel', ()=>{ if(busy) answerFollow = false; stopAutoRead(); }, {passive:true});
 chat.addEventListener('touchmove', ()=>{ if(busy) answerFollow = false; stopAutoRead(); }, {passive:true});
 
-/* --- АВТО-ЧТЕНИЕ ОТВЕТА: начало ответа подведено к верху → пауза 3 с → медленная плавная прокрутка до конца сообщения (темп беглого чтения) --- */
+/* --- АВТО-ЧТЕНИЕ ОТВЕТА: начало ответа подведено к верху → пауза 3 с → медленная плавная прокрутка вниз
+   (темп беглого чтения). НЕ ждём окончания ответа: прокрутка стартует через 3 с ПОСЛЕ ТОГО, КАК НАЧАЛО
+   СООБЩЕНИЯ ВСТАЛО НАВЕРХ, и идёт вслед за растущим текстом (цель каждый кадр — текущий конец сообщения).
+   Когда агент дописал и конец сообщения достигнут — останавливается сама. --- */
 const AUTO_READ_DELAY = 3000;   // пауза после подводки начала ответа к верху, мс
 const AUTO_READ_SPEED = 22;     // px/сек (~1 строка в секунду) — беглое чтение, не быстро и плавно
-let autoReadTimer = 0, autoReadRaf = 0, autoReadLast = 0, autoReadTarget = 0, autoReadActive = false;
+let autoReadTimer = 0, autoReadRaf = 0, autoReadLast = 0, autoReadActive = false;
 function stopAutoRead(){
   if(autoReadTimer){ try{ clearTimeout(autoReadTimer); }catch(e){} autoReadTimer = 0; }
   if(autoReadRaf){ try{ cancelAnimationFrame(autoReadRaf); }catch(e){} autoReadRaf = 0; }
@@ -1581,32 +1584,34 @@ function scheduleAutoRead(msgEl){
 }
 function startAutoRead(msgEl){
   if(!msgEl || !msgEl.isConnected) return;
-  const chatRect = chat.getBoundingClientRect();
-  const r = msgEl.getBoundingClientRect();
-  const msgBottom = r.bottom - chatRect.top + chat.scrollTop;
-  const cur = chat.scrollTop;
-  const maxS = Math.max(0, chat.scrollHeight - chat.clientHeight);
-  let target = Math.round(msgBottom - chat.clientHeight + 16);   // низ сообщения встаёт к низу окна (с отступом)
-  target = Math.max(0, Math.min(maxS, target));
-  if(target - cur < 24) return;   // всё уже видно — прокручивать нечего
-  autoReadTarget = target;
   autoReadLast = performance.now();
   autoReadActive = true;
   chat.style.scrollBehavior = 'auto';   // без CSS smooth: иначе каждое присваивание scrollTop перезапускает анимацию
-  let pos = cur;
+  let pos = chat.scrollTop;
+  let lastEnd = -1, idleSince = performance.now();
   (function step(now){
     if(!autoReadActive) return;
     autoReadRaf = 0;
+    if(!msgEl.isConnected){ stopAutoRead(); return; }
     const dt = Math.min(0.1, Math.max(0, (now - autoReadLast) / 1000));
     autoReadLast = now;
-    pos += AUTO_READ_SPEED * dt;
-    const end = Math.min(autoReadTarget, chat.scrollHeight - chat.clientHeight);
-    if(pos >= end - 0.5){
-      chat.scrollTop = Math.max(0, end);
-      autoReadActive = false;
-      chat.style.scrollBehavior = '';
+    /* цель каждый кадр — текущий низ сообщения у нижнего края окна (+16px): следует за растущим ответом */
+    const chatRect = chat.getBoundingClientRect();
+    const r = msgEl.getBoundingClientRect();
+    const msgBottom = r.bottom - chatRect.top + chat.scrollTop;
+    const maxS = Math.max(0, chat.scrollHeight - chat.clientHeight);
+    const end = Math.max(0, Math.min(maxS, Math.round(msgBottom - chat.clientHeight + 16)));
+    if(end - pos < 1){
+      // всё, что уже написано, видно — ждём, пока ответ растёт (агент ещё печатает/вызывает инструменты)
+      pos = Math.min(pos, end);
+      chat.scrollTop = pos;
+      if(end !== lastEnd){ lastEnd = end; idleSince = now; }
+      if(!busy && (now - idleSince) > 1500){ stopAutoRead(); return; }   // ответ дописан и всё прочитано
+      autoReadRaf = requestAnimationFrame(step);
       return;
     }
+    pos += AUTO_READ_SPEED * dt;
+    if(pos >= end) pos = end;
     chat.scrollTop = pos;
     autoReadRaf = requestAnimationFrame(step);
   })(performance.now());
@@ -2163,6 +2168,8 @@ async function submit(){
    b.innerHTML = '<div class="tool-flow"></div><div class="answer"></div>';
    flowEl = b.querySelector('.tool-flow');
    answerEl = b.querySelector('.answer');
+   /* начало ответа подведено к верху → через 3 с стартует авто-чтение (даже если агент ещё печатает) */
+   if(answerFollow) scheduleAutoRead(botMsg);
  }
  function paint(text){
    rafText = text || '';
@@ -2176,7 +2183,7 @@ async function submit(){
        rafId = 0; rafOn = false;
        if(!answerEl || paintDone) return;
        answerEl.innerHTML = renderMarkdown(rafText) + '<span class="stream-caret"></span>';
-       if(answerFollow) alignAnswerTop();
+       if(answerFollow && !autoReadActive) alignAnswerTop();
      });
    }, 30);
  }
@@ -2208,6 +2215,7 @@ async function submit(){
    botMsg = null; flowEl = null; answerEl = null;
    rafText = ''; finalText = ''; gotFinal = false; paintDone = false; rafOn = false;
    activeBotMsg = null;
+   stopAutoRead();   /* новый блок (после steer) получит свою подводку к верху и своё авто-чтение */
    typing(false); typing(true);
    chatScrollBottom();
    stats();
@@ -2243,7 +2251,7 @@ async function submit(){
         if(answerEl) answerEl.innerHTML = '';
         if(flowEl && ev.step){ toolFlowAdd(flowEl, toolChip(ev.step)); }
         stepCount++;
-        if(answerFollow) alignAnswerTop();
+        if(answerFollow && !autoReadActive) alignAnswerTop();
       } else if(ev.type === 'mcp_propose'){
         ensureBot();
         try { addMcpProposalCard(ev.proposal, flowEl); } catch(e){}
@@ -2278,9 +2286,11 @@ async function submit(){
     finalRender(finalText || (gotFinal ? '' : ''));
     showMsgFoot(botMsg);   /* кнопка копировать + модель/токены — только теперь, когда ответ дописан */
     msgCount++;
-    if(answerFollow){
+    if(answerFollow && !autoReadActive){
+      /* если авто-чтение ещё не стартовало (ответ короче паузы) — держим начало наверху и планируем его;
+         если уже идёт (стартовало через 3 с после подводки к верху) — не трогаем, оно само дойдёт до конца */
       alignAnswerTop();
-      scheduleAutoRead(botMsg);   // пауза 3 с → медленная плавная прокрутка до конца сообщения (беглое чтение)
+      if(!autoReadTimer) scheduleAutoRead(botMsg);
     }
   }
   loadChats();
