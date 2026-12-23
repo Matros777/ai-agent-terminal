@@ -61,7 +61,7 @@
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261223a">
+<link rel="stylesheet" href="css/style.css?v=20261223b">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -1612,6 +1612,21 @@ function startAutoRead(msgEl){
   })(performance.now());
 }
 
+/* Показать подвал сообщения (кнопка копировать + модель/токены) — только когда ответ готов */
+function showMsgFoot(el){
+  try { const f = el && el.querySelector('.msg-foot'); if (f) f.hidden = false; } catch(e){}
+}
+/* Прокрутить ленту чата в самый низ БЕЗ плавной анимации (CSS smooth здесь только мешает:
+   индикатор «Working…» должен сразу вставать над полем ввода, а не «доезжать») */
+function chatScrollBottom(){
+  try {
+    const prev = chat.style.scrollBehavior;
+    chat.style.scrollBehavior = 'auto';
+    chat.scrollTop = chat.scrollHeight;
+    chat.style.scrollBehavior = prev;
+  } catch(e){}
+}
+
 function streamText(msg,el,markdown,done){
   return new Promise(resolve=>{
     let i=0;
@@ -1972,7 +1987,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
    (sys ? '' : `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`) +
    `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
    `</span></div><div class="bubble"></div>`+
-   (cls === 'user' || sys ? '' : `<div class="msg-foot"><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`);
+   (cls === 'user' || sys ? '' : `<div class="msg-foot" hidden><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`);
  m.querySelector('.bubble').textContent=text;
  chat.appendChild(m);
  if(anchorTop){
@@ -1983,14 +1998,14 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
   smoothScrollUntil = performance.now() + 450;
   try { chat.scrollTo({ top: _top, behavior: 'smooth' }); } catch(e){ chat.scrollTop = _top; }
  }else{
-  chat.scrollTop=chat.scrollHeight;
+  chatScrollBottom();
  }
  return m;
 }
 function typing(on){
  if(on){const box=document.createElement('div');box.className='msg bot';box.id='typing';box.dataset.whoKey='who.agent';
   box.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><span class="orb" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span><span class="typing-label" data-i18n="status.working">'+t('status.working')+'</span></div>';
-  chat.appendChild(box);chat.scrollTop=chat.scrollHeight;}
+  chat.appendChild(box);chatScrollBottom();}
  else document.getElementById('typing')?.remove();
 }
 
@@ -2194,7 +2209,7 @@ async function submit(){
    rafText = ''; finalText = ''; gotFinal = false; paintDone = false; rafOn = false;
    activeBotMsg = null;
    typing(false); typing(true);
-   try { chat.scrollTop = chat.scrollHeight; } catch(e){}
+   chatScrollBottom();
    stats();
  }
 
@@ -2252,6 +2267,7 @@ async function submit(){
         if(ev.chat_id) currentChatId = ev.chat_id;
         if(ev.assistant_mid && botMsg) botMsg.dataset.mid = ev.assistant_mid;
         if(ev.tokens && botMsg){ try{ renderMsgTokens(botMsg, ev.tokens); }catch(e){} }
+        if(botMsg) showMsgFoot(botMsg);
         if(ev.final) { finalText = ev.final; gotFinal = true; }
       }
     }
@@ -2260,6 +2276,7 @@ async function submit(){
   if(botMsg){
     if(flowEl) toolFlowWorking(flowEl, false);
     finalRender(finalText || (gotFinal ? '' : ''));
+    showMsgFoot(botMsg);   /* кнопка копировать + модель/токены — только теперь, когда ответ дописан */
     msgCount++;
     if(answerFollow){
       alignAnswerTop();
@@ -2306,7 +2323,7 @@ async function submitFollowUp(){
  // индикатор «Работает…», если он ещё показан, уходит под новое сообщение
  try{ const ty=document.getElementById('typing'); if(ty && ty.parentNode===chat && ty!==chat.lastElementChild) chat.appendChild(ty); }catch(e){}
  msgCount++; stats();
- try{ chat.scrollTop=chat.scrollHeight; }catch(e){}
+ chatScrollBottom();
  try{
   const r=await fetch('/api/agent/inject',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({chat_id:cid, message:text, attachments:atts.map(function(a){return {path:a.path,name:a.name};})})});
@@ -3560,7 +3577,7 @@ function memFilesPreview(path){
         root.classList.add('kb-open');
       }
       const chat = document.getElementById('chat');
-      if(chat && vv.height < window.innerHeight - 80) chat.scrollTop = chat.scrollHeight;
+      if(chat && vv.height < window.innerHeight - 80) chatScrollBottom();
     }
 
     if(vv){
@@ -4117,7 +4134,8 @@ async function openChat(id){
           try { decoratePastedDocs(bub); } catch(e){}
       if (!isUser) { try { renderMsgTokens(el, m.tokens); } catch(e){} }
     }
-    chat.scrollTop = chat.scrollHeight;
+    try { chat.querySelectorAll('.msg-foot[hidden]').forEach(function(f){ f.hidden = false; }); } catch(e){}
+    chatScrollBottom();
   }catch(e){}
   try { checkUpdates(false); } catch(e){}   /* проверка обновлений при загрузке чата (через кэш сервера 180 с) */
   loadChats();
@@ -5351,7 +5369,7 @@ function addMcpProposalCard(p, container){
   }
   el.innerHTML = html;
   if(container) container.appendChild(el); else chat.appendChild(el);
-  try{ chat.scrollTop = chat.scrollHeight; }catch(e){}
+  chatScrollBottom();
 }
 function mcpErrText(d){
   const code = (d && d.error_code) || '';

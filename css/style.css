@@ -1254,6 +1254,8 @@ pre.code-live {
 
 /* === BOTTOM COPY BUTTON + TOKEN USAGE === */
 .msg-foot { display: flex; align-items: center; gap: 7px; margin: 5px 4px 0; min-height: 18px; }
+/* 23.12.2026: подвал сообщения (кнопка копировать + модель/токены) скрыт, пока ответ не готов */
+.msg-foot[hidden] { display: none !important; }
 .msg-copy-btn {
   width: 20px; height: 20px; border-radius: 5px; cursor: pointer; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
