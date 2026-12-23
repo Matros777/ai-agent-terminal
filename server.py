@@ -36,7 +36,7 @@ from pathlib import Path
 from datetime import datetime
 import sys
 
-from agent import run_agent, run_agent_stream, get_models_list, set_model, get_model
+from agent import run_agent, run_agent_stream, get_models_list, set_model, get_model, set_llm_session
 from real_tools import TOOLS, load_chat_log, _load_memory, _save_memory, GENERATED_DIR
 import chats as chat_store
 from domino import DominoGame
@@ -2000,6 +2000,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if _lang not in ("ru", "en"):
                     _lang = "en"
                 try:
+                    set_llm_session(chat_id)   # x-opencode-session для OpenCode Go = id чата
                     result = run_agent_stream(msg, sse, attachments=att, history=history, lang=_lang, steer=steer)
                 finally:
                     with _ACTIVE_RUNS_LOCK:
@@ -2074,6 +2075,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _lang = str(data.get("lang") or "en").lower()
                 if _lang not in ("ru", "en"):
                     _lang = "en"
+                set_llm_session(chat_id)   # x-opencode-session для OpenCode Go = id чата
                 result = run_agent(msg, attachments=att, history=history, lang=_lang)
                 result["final"] = _autosave_svg(result.get("final") or "")
                 asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "", steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))

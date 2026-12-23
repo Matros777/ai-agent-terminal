@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.request
 import urllib.error
@@ -46,6 +47,48 @@ def _load_dotenv():
 
 
 _load_dotenv()
+
+
+# === Заголовки LLM-запросов ===
+def _app_version() -> str:
+    try:
+        from pathlib import Path
+        return (Path(__file__).resolve().parent / "VERSION").read_text(encoding="utf-8").strip() or "dev"
+    except Exception:
+        return "dev"
+
+
+APP_USER_AGENT = "ai-agent-terminal/" + _app_version()
+_SESSION_LOCAL = threading.local()
+
+
+def set_llm_session(session_id):
+    """Запомнить id диалога (chat_id) для заголовка x-opencode-session (OpenCode Go)."""
+    try:
+        _SESSION_LOCAL.value = (session_id or "").strip()
+    except Exception:
+        pass
+
+
+def _llm_session() -> str:
+    try:
+        return str(getattr(_SESSION_LOCAL, "value", "") or "")
+    except Exception:
+        return ""
+
+
+def _llm_headers(cfg: dict, base_headers=None, session: str = None) -> dict:
+    """Заголовки для LLM-запроса:
+    - User-Agent приложения: Cloudflare у OpenCode режет запросы без своего UA (Error 1010);
+    - x-opencode-session — только для OpenCode Go (…/inference/go/…): без него 400 MissingSessionID.
+      Значение — chat_id диалога, иначе запасное 'ai-agent-terminal' (кроны и фоновые запуски)."""
+    h = dict(base_headers or {})
+    h.setdefault("User-Agent", APP_USER_AGENT)
+    _bu = (cfg.get("baseUrl") or "").lower()
+    if "opencode.ai/inference/go" in _bu:
+        h["x-opencode-session"] = str(session or _llm_session() or "ai-agent-terminal")
+    return h
+
 
 # === Провайдер 1: ASI1 ===
 ASI1_BASE_URL = (os.environ.get("LLM_BASE_URL") or "https://api.asi1.ai/v1").strip().rstrip("/")
@@ -167,6 +210,7 @@ def llm_chat_as(model_id: str, messages, timeout: int = 120) -> str:
     headers = {"Content-Type": "application/json"}
     if cfg["apiKey"]:
         headers["Authorization"] = f"Bearer {cfg['apiKey']}"
+    headers = _llm_headers(cfg, headers)
     req = urllib.request.Request(cfg["baseUrl"] + "/chat/completions", data=body,
                                 headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -728,6 +772,7 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
     headers = {"Content-Type": "application/json"}
     if cfg["apiKey"]:
         headers["Authorization"] = f"Bearer {cfg['apiKey']}"
+    headers = _llm_headers(cfg, headers)
 
     last = None
     for attempt in range(1, retries + 1):
@@ -786,6 +831,7 @@ def _llm_chat_stream(messages, timeout: int = 180, model: str = None, usage_out=
     headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
     if cfg["apiKey"]:
         headers["Authorization"] = f"Bearer {cfg['apiKey']}"
+    headers = _llm_headers(cfg, headers)
     _mt = int(settings.load().get("max_tokens") or 0)
     payload = {
         "model": cfg.get("model") or model_id,
@@ -1077,7 +1123,7 @@ def _llm_available() -> bool:
     cfg = _provider_config(get_model())
     if not cfg["baseUrl"]:
         return False
-    headers = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg["apiKey"] else {}
+    headers = _llm_headers(cfg, {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg["apiKey"] else {})
 
     # 1) ??????? ???????? /models ? ??? ???????, ????????? ?????? ?? ??????? ????????
     for attempt in (1, 2):
