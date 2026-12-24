@@ -2858,7 +2858,7 @@ def tool_cronjob_manage(args: dict) -> str:
     import cronjobs
     a = args or {}
     action = str(a.get("action") or "list").strip().lower()
-    if action in ("list", "ls", "show"):
+    if action in ("list", "ls"):
         jobs = cronjobs.list_jobs()
         if not jobs:
             return "Задач пока нет. Создай: cronjob_manage action=create, name, schedule, prompt, telegram=true."
@@ -2874,7 +2874,29 @@ def tool_cronjob_manage(args: dict) -> str:
                     (" | последний статус: " + str(j.get("last_status"))) if j.get("last_status") else "",
                 )
             )
+            pr = str(j.get("prompt") or "")
+            if pr:
+                lines.append("  prompt: " + pr.replace("\n", "\n  "))
         return "\n".join(lines)
+    if action in ("show", "get", "view"):
+        jid = str(a.get("id") or a.get("name") or "").strip()
+        job = cronjobs.get_job(jid) if jid else None
+        if not job and jid:
+            for j in cronjobs.list_jobs():
+                if (j.get("name") or "").lower() == jid.lower():
+                    job = j
+                    break
+        if not job:
+            return "ОШИБКА: задача %s не найдена (смотри action=list)" % (jid or "—")
+        return ("Задача [%s] %s | расписание: %s | след. запуск: %s | %s | telegram: %s | chat_id: %s%s\nPROMPT:\n%s" % (
+            job.get("id"), job.get("name"), job.get("schedule"),
+            job.get("next_run_iso") or "выкл",
+            "вкл" if job.get("enabled", True) else "пауза",
+            "да" if job.get("telegram", True) else "нет",
+            job.get("chat_id") or "",
+            (" | последний статус: " + str(job.get("last_status"))) if job.get("last_status") else "",
+            str(job.get("prompt") or ""),
+        ))
     if action in ("create", "add", "update", "edit"):
         tg = a.get("telegram", True)
         if isinstance(tg, str):
@@ -2936,7 +2958,7 @@ def tool_cronjob_manage(args: dict) -> str:
     if action in ("run", "run_now", "now"):
         res = cronjobs.run_job_now(a.get("id") or "")
         return "OK: задача запущена сейчас" if res.get("ok") else "ОШИБКА: " + str(res.get("error"))
-    return "ОШИБКА: неизвестное action «%s». Доступны: list, create, update, delete, pause, resume, run." % action
+    return "ОШИБКА: неизвестное action «%s». Доступны: list, show, create, update, delete, pause, resume, run." % action
 
 
 TOOLS["skills_list"] = {
@@ -2955,8 +2977,9 @@ TOOLS["cronjob_manage"] = {
                    "Расписание — cron из 5 полей: минута час день месяц день_недели ('0 9 * * *' = каждый день 09:00, "
                    "по часовому поясу из настроек cron_tz). У каждой задачи свой prompt-текст; отчёт сохраняется "
                    "в отдельный чат и отправляется в Telegram (нужны токен бота в настройках и chat_id). "
-                   "Действия: list, create, update, delete, pause, resume, run."),
-    "args": ('{"action": "create|list|update|delete|pause|resume|run", "id": "c_...", "name": "утренний BTC-отчёт", '
+                   "Действия: list (список задач вместе с их prompt-текстом), show (одна задача целиком: prompt, "
+                   "chat_id, статус), create, update, delete, pause, resume, run."),
+    "args": ('{"action": "create|list|show|update|delete|pause|resume|run", "id": "c_...", "name": "утренний BTC-отчёт", '
              '"schedule": "0 9 * * *", "prompt": "текст задания агенту", "telegram": true, "chat_id": "123456789"}'),
 }
 

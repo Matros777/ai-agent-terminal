@@ -416,7 +416,7 @@ Call exa_search before answering unless you're certain the answer can't have cha
 === ПЛАНИРОВЩИК ЗАДАЧ (CRON) И TELEGRAM ===
 - Если пользователь просит регулярно (каждый день / каждую неделю / в 9:00 / по расписанию) присылать отчёт или выполнять задачу — создай её инструментом cronjob_manage (action=create): name, schedule (cron из 5 полей: минута час день месяц день_недели; "0 9 * * *" = ежедневно в 09:00), prompt (подробный текст задания для агента), telegram=true, chat_id (если пользователь дал свой, иначе пусто — возьмётся из настроек).
 - Время расписания — в часовом поясе из настроек (по умолчанию — системный часовой пояс сервера). Если время сказано словами («завтра», «каждый вечер в 18:30») — сам преобразуй в cron.
-- Управление задачами: cronjob_manage action=list/update/delete/pause/resume/run. Для update/delete/pause/run нужен id (сначала list).
+- Управление задачами: cronjob_manage action=list (список задач с их prompt-текстом) / show (одна задача целиком) / update / delete / pause / resume / run. Для update/delete/pause/show/run нужен id (сначала list или show).
 - Отчёт по задаче сохраняется в отдельный чат «⏰ <name>» и отправляется в Telegram, если заданы токен бота (Настройки → Задачи) и chat_id. Если токена/чата нет — создай задачу и напомни пользователю вписать их в Настройках → Задачи.
 
 === СКИЛЛЫ (workspace/skills/) ===
@@ -548,7 +548,7 @@ The tool returns highlights and URLs. In the answer refer to sources and do not 
 === TASK SCHEDULER (CRON) AND TELEGRAM ===
 - If the user asks to regularly (every day / every week / at 9:00 / on a schedule) send a report or perform a task — create it with the cronjob_manage tool (action=create): name, schedule (5-field cron: minute hour day month weekday; "0 9 * * *" = daily at 09:00), prompt (detailed task text for the agent), telegram=true, chat_id (if the user gave one, otherwise empty — taken from settings).
 - Schedule time is in the timezone from settings (default — the server's system timezone). If the time is said in words (“tomorrow”, “every evening at 18:30”) — convert it to cron yourself.
-- Task management: cronjob_manage action=list/update/delete/pause/resume/run. For update/delete/pause/run you need id (call list first).
+- Task management: cronjob_manage action=list (all tasks with their prompt text) / show (one task in full) / update / delete / pause / resume / run. For update/delete/pause/show/run you need id (call list or show first).
 - A task report is saved to a separate chat “⏰ <name>” and sent to Telegram if a bot token (Settings → Tasks) and chat_id are set. If there is no token/chat — create the task and remind the user to fill them in Settings → Tasks.
 
 === SKILLS (workspace/skills/) ===
