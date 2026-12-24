@@ -225,6 +225,13 @@ def _sandbox_argv_env(argv, extra_env=None):
         "LANG": "C.UTF-8",
         "LC_ALL": "C.UTF-8",
     }
+    env = dict(base_env)
+    # переменные из env сервера (ключи и т.п.): в окружение процесса и отдельно для `env K=V`
+    extra = []
+    for k, v in (extra_env or {}).items():
+        if k:
+            env[str(k)] = str(v)
+            extra.append("%s=%s" % (str(k), str(v)))
     if iso and os.name == "posix":
         user = os.environ.get("SANDBOX_USER", "sandbox")
         import pwd
@@ -238,17 +245,14 @@ def _sandbox_argv_env(argv, extra_env=None):
                 raise RuntimeError("sandbox недоступен: " + (r.stderr or b"").decode("utf-8", "replace").strip()[:160])
         except FileNotFoundError:
             raise RuntimeError("изоляция shell включена, но sudo не установлен")
-        base_env["HOME"] = ent.pw_dir
-        base_env["USER"] = user
-        base_env["LOGNAME"] = user
-        full_argv = ["sudo", "-n", "-H", "-u", user, "--"] + list(argv)
+        env["HOME"] = ent.pw_dir
+        env["USER"] = user
+        env["LOGNAME"] = user
+        # sudo сбрасывает окружение (env_reset) — переменные из env сервера передаём явно через `env K=V`
+        full_argv = ["sudo", "-n", "-H", "-u", user, "--"] + (["env"] + extra if extra else []) + list(argv)
     else:
-        base_env["HOME"] = os.path.expanduser("~")
+        env["HOME"] = os.path.expanduser("~")
         full_argv = list(argv)
-    env = dict(base_env)
-    for k, v in (extra_env or {}).items():
-        if k:
-            env[str(k)] = str(v)
     return full_argv, env
 
 
