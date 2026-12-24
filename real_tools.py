@@ -54,6 +54,9 @@ SKIP_DIRS = {".git", ".secrets", "node_modules", "__pycache__", ".venv", "venv",
              "dist", "build", ".mypy_cache", ".pytest_cache"}
 # Секреты (SSH-ключи, токены) — запрещены для всех файловых инструментов.
 DENY_PATH_PARTS = {".secrets"}
+# Лимиты чтения больших файлов (общие для file_info и search_text)
+TEXT_HEAD_LIMIT = 2 * 1024 * 1024   # file_info: сколько байт читать для статистики текста
+SEARCH_FILE_MAX = 2_000_000         # search_text: файлы больше этого размера пропускаются
 
 
 def _in_skip_dir(root: Path, p: Path) -> bool:
@@ -63,6 +66,50 @@ def _in_skip_dir(root: Path, p: Path) -> bool:
     except Exception:
         parts = p.parts[:-1]
     return any(part in SKIP_DIRS for part in parts)
+
+
+def _glob_to_regex(pattern: str):
+    """Glob-маска (*, ?, [...], **) → regex для пути относительно корня (как в Path.glob)."""
+    i, n, res = 0, len(pattern), []
+    while i < n:
+        c = pattern[i]
+        if c == "*":
+            if pattern[i:i + 3] == "**/":
+                res.append("(?:.*/)?")
+                i += 3
+                continue
+            if pattern[i:i + 2] == "**":
+                res.append(".*")
+                i += 2
+                continue
+            res.append("[^/]*")
+            i += 1
+            continue
+        if c == "?":
+            res.append("[^/]")
+            i += 1
+            continue
+        if c == "[":
+            j = i + 1
+            if j < n and pattern[j] in "!^":
+                j += 1
+            if j < n and pattern[j] == "]":
+                j += 1
+            while j < n and pattern[j] != "]":
+                j += 1
+            if j < n:
+                stuff = pattern[i + 1:j]
+                if stuff[:1] in ("!", "^"):
+                    stuff = "^" + stuff[1:]
+                res.append("[" + stuff + "]")
+                i = j + 1
+                continue
+            res.append(r"\[")
+            i += 1
+            continue
+        res.append(re.escape(c))
+        i += 1
+    return re.compile("^" + "".join(res) + "$")
 
 
 def _setting_flag(key: str, default: bool) -> bool:
@@ -89,12 +136,16 @@ def _isolate_shell_on() -> bool:
     return _setting_flag("isolate_shell", True)
 
 
+def _deny_secret_msg(raw: str) -> str:
+    return ("ОШИБКА: доступ запрещён — папка .secrets содержит ключи и токены "
+            "и не доступна файловым инструментам: " + raw)
+
+
 def _guard_path(raw: str, base: Path = None):
     """Путь с учётом настройки «Только рабочая папка». → (Path, None) или (None, 'ОШИБКА...')."""
     raw = (raw or "").strip()
     if raw and any(part in DENY_PATH_PARTS for part in Path(raw.replace("\\", "/")).parts):
-        return None, ("ОШИБКА: доступ запрещён — папка .secrets содержит ключи и токены "
-                      "и не доступна файловым инструментам: " + raw)
+        return None, _deny_secret_msg(raw)
     if _workspace_only():
         if raw:
             p = Path(raw).expanduser()
@@ -108,6 +159,9 @@ def _guard_path(raw: str, base: Path = None):
             try:
                 root = WORKSPACE_DIR.resolve()
                 rp = p.resolve()
+                # симлинк внутри workspace может вести в .secrets — проверяем и разрешённый путь
+                if any(part in DENY_PATH_PARTS for part in rp.parts):
+                    return None, _deny_secret_msg(raw)
                 if rp != root and root not in rp.parents:
                     return None, ("ОШИБКА: доступ запрещён настройкой «Только рабочая папка» — "
                                   f"можно работать только внутри workspace ({root}). Путь: {raw}")
@@ -119,6 +173,11 @@ def _guard_path(raw: str, base: Path = None):
     p = Path(raw).expanduser() if raw else Path(b)
     if not p.is_absolute():
         p = b / p
+    try:
+        if any(part in DENY_PATH_PARTS for part in p.resolve().parts):
+            return None, _deny_secret_msg(raw)
+    except Exception:
+        pass
     return p, None
 
 
@@ -939,7 +998,7 @@ def tool_list_dir(args: dict) -> str:
     try:
         entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
         if not show_hidden:
-            entries = [e for e in entries if not e.name.startswith(".")]
+            entries = [e for e in entries if not e.name.startswith(".") and e.name not in SKIP_DIRS]
         if not entries:
             return "(каталог пуст)"
         lines = []
@@ -989,7 +1048,7 @@ def tool_search_text(args: dict) -> str:
     try:
         for p in candidates:
             try:
-                if not p.is_file() or p.stat().st_size > 2_000_000:
+                if not p.is_file() or p.stat().st_size > SEARCH_FILE_MAX:
                     continue
                 with open(p, "rb") as f:
                     if b"\x00" in f.read(4096):
@@ -2273,16 +2332,16 @@ def tool_file_info(args: dict) -> str:
             if b"\x00" in head:
                 out.append("тип: бинарный (не текст)")
             else:
-                # статистику текста считаем по первым 2 МБ — большие файлы не читаем целиком
-                TEXT_HEAD_LIMIT = 2 * 1024 * 1024
+                # статистику текста считаем по первым TEXT_HEAD_LIMIT байт — большие файлы не читаем целиком
                 partial = st.st_size > TEXT_HEAD_LIMIT
                 with open(path, "rb") as f:
                     raw_head = f.read(TEXT_HEAD_LIMIT)
                 txt, enc = _decode_text_auto(raw_head, partial=partial)
                 nl = txt.count("\n") + (1 if txt and not txt.endswith("\n") else 0)
                 if partial:
+                    _mb = TEXT_HEAD_LIMIT // (1024 * 1024)
                     out.append(f"текст: первые {TEXT_HEAD_LIMIT} байт — {len(txt)} символов, {nl} строк, "
-                               f"кодировка {enc} (файл больше 2 МБ: оценка по первым 2 МБ)")
+                               f"кодировка {enc} (файл больше {_mb} МБ: оценка по первым {_mb} МБ)")
                 else:
                     out.append(f"текст: {len(txt)} символов, {nl} строк, кодировка {enc}")
         except Exception:
@@ -2306,12 +2365,17 @@ def tool_glob(args: dict) -> str:
         return f"ОШИБКА: папки нет: {root}"
     files = []
     try:
-        for p in root.glob(pattern):
-            if not p.is_file():
-                continue
-            if _in_skip_dir(root, p):
-                continue
-            files.append(str(p.relative_to(root)))
+        pat = pattern.replace("\\", "/")
+        rx = _glob_to_regex(pat)
+        # если маска явно указывает на служебную папку (например node_modules/**) — туда заходим
+        explicit = {seg for seg in pat.split("/") if seg in SKIP_DIRS}
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS or d in explicit)
+            d = Path(dirpath)
+            for fn in sorted(filenames):
+                rel = (d / fn).relative_to(root).as_posix()
+                if rx.match(rel):
+                    files.append(rel)
     except Exception as e:
         return f"ОШИБКА: {e}"
     if not files:

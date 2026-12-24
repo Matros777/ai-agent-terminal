@@ -997,33 +997,59 @@ def _parse_xml_tool_calls(raw: str) -> list:
     if "DSML" in raw:
         raw = re.sub(r"<(/?)[\uff5c|]DSML[\uff5c|][ \t]*", r"<\1", raw)
     _skip = ("thought", "reasoning", "args", "arguments", "parameters", "params", "input", "name")
-    # 1) <invoke name="..."> … </invoke>: <parameter name="args">JSON</parameter> или <args>JSON</args>
-    for m in re.finditer(r"<invoke\s+name=[\"']?([^\"'>\s]+)[\"']?\s*>(.*?)</invoke>", raw, re.DOTALL):
+
+    def _lenient_obj(s: str):
+        """JSON-объект из строки: сначала целиком, затем первый объект с начала — модель может
+        дописать мусор после закрывающей скобки (например }, "thought": "..."}). → dict или None."""
+        s = (s or "").strip()
+        if not s:
+            return None
+        variants = [s, s.replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")]
+        for cand in variants:
+            try:
+                obj = json.loads(cand, strict=False)
+                if isinstance(obj, dict):
+                    return obj
+            except Exception:
+                pass
+            i = cand.find("{")
+            if i != -1:
+                try:
+                    obj, _end = json.JSONDecoder(strict=False).raw_decode(cand[i:])
+                    if isinstance(obj, dict):
+                        return obj
+                except Exception:
+                    pass
+        return None
+
+    def _json_str_field(s: str, field: str):
+        """Строковое поле "field": "..." из почти-JSON (например thought, застрявший после args)."""
+        m = re.search(r'"%s"\s*:\s*"((?:\\.|[^"\\])*)"' % re.escape(field), s or "")
+        if not m:
+            return None
+        try:
+            return json.loads('"' + m.group(1) + '"')
+        except Exception:
+            return m.group(1)
+
+    # 1) <invoke name="..."> … </invoke> — закрывающего тега может не быть (ответ обрезан по лимиту
+    #    токенов): тогда телом считается остаток текста.
+    for m in re.finditer(r"<invoke\s+name=[\"']?([^\"'>\s]+)[\"']?\s*>(.*?)(?:</invoke>|$)", raw, re.DOTALL):
         name = m.group(1).strip()
         body = m.group(2)
         params = {}
-        for pm in re.finditer(r"<parameter\s+name=[\"']?([^\"'>\s]+)[\"']?[^>]*>\s*(.*?)\s*</parameter>", body, re.DOTALL):
+        pat = re.compile(r"<parameter\s+name=[\"']?([^\"'>\s]+)[\"']?[^>]*>\s*(.*?)\s*"
+                         r"(?:</parameter>|(?=<parameter\s+name=|</invoke>|$))", re.DOTALL)
+        for pm in pat.finditer(body):
             params[pm.group(1).strip()] = pm.group(2).strip()
-        am = re.search(r"<(?:args|arguments|parameters|params|input)[^>]*>\s*(.*?)\s*</(?:args|arguments|parameters|params|input)>",
-                       body, re.DOTALL)
+        am = re.search(r"<(args|arguments|parameters|params|input)[^>]*>\s*(.*?)\s*(?:</\1>|$)", body, re.DOTALL)
         raw_args = params.get("args") or params.get("arguments") or params.get("parameters") or params.get("params") \
-            or params.get("input") or (am.group(1).strip() if am else "")
-        args = {}
-        if raw_args:
-            try:
-                args = json.loads(raw_args, strict=False)
-            except Exception:
-                try:
-                    args = json.loads(raw_args.replace("&quot;", '"').replace("&amp;", "&")
-                                       .replace("&lt;", "<").replace("&gt;", ">"), strict=False)
-                except Exception:
-                    args = {}
-        if not isinstance(args, dict):
-            args = {}
+            or params.get("input") or (am.group(2).strip() if am else "")
+        args = _lenient_obj(raw_args) or {}
         # аргументы как отдельные <parameter name="command">…</parameter>
         if not args and params:
             args = {k: v for k, v in params.items() if k not in _skip}
-        thought = params.get("thought") or params.get("reasoning")
+        thought = params.get("thought") or params.get("reasoning") or _json_str_field(raw_args, "thought")
         tm = re.search(r"<thought>\s*(.*?)\s*</thought>", body, re.DOTALL)
         if not thought and tm:
             thought = tm.group(1).strip()
