@@ -991,6 +991,11 @@ def _parse_xml_tool_calls(raw: str) -> list:
     out = []
     if not raw:
         return out
+    # DeepSeek DSML-разметка: маркеры вида <\uff5cDSML\uff5c calls>, <\uff5cDSML\uff5c invoke name="...">,
+    # </\uff5cDSML\uff5c invoke> (и ASCII-вариант <|DSML| ...>). Убираем маркер, оставляя обычные
+    # угловые теги — дальше их разбирает код ниже. Для обычных JSON/текста строка не меняется.
+    if "DSML" in raw:
+        raw = re.sub(r"<(/?)[\uff5c|]DSML[\uff5c|][ \t]*", r"<\1", raw)
     _skip = ("thought", "reasoning", "args", "arguments", "parameters", "params", "input", "name")
     # 1) <invoke name="..."> … </invoke>: <parameter name="args">JSON</parameter> или <args>JSON</args>
     for m in re.finditer(r"<invoke\s+name=[\"']?([^\"'>\s]+)[\"']?\s*>(.*?)</invoke>", raw, re.DOTALL):
