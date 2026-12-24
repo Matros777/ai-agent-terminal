@@ -741,6 +741,9 @@ const I18N = {
     "settings.rulesDeleteTitle": "Delete rule?",
     "settings.rulesDeleteText": "File data/rules/{name} will be deleted. This cannot be undone.",
     "settings.rulesChars": "{n} chars",
+    "settings.rulesNewTitle": "New rule file (data/rules/...)",
+    "settings.rulesNameHint": "File name, e.g. RULES.md - letters, digits, . _ - ; .md is added automatically if you skip it.",
+    "settings.rulesNameRequired": "Enter a rule file name first",
     "settings.rulesClose": "Close",
     "settings.promptExtraHint": "Extra instructions appended to the very END of the prompt.",
     "settings.promptFinalHint": "Exact text sent to the model: global rules, built-in prompt, tool list, skills, MCP block, your additions and final instructions.",
@@ -1177,6 +1180,9 @@ const I18N = {
     "settings.rulesDeleteTitle": "Удалить правило?",
     "settings.rulesDeleteText": "Файл data/rules/{name} будет удалён. Отменить нельзя.",
     "settings.rulesChars": "{n} символов",
+    "settings.rulesNewTitle": "Новый файл правила (data/rules/...)",
+    "settings.rulesNameHint": "Имя файла, например RULES.md — буквы, цифры, . _ - ; .md добавится сам, если не укажешь",
+    "settings.rulesNameRequired": "Сначала укажи имя файла правила",
     "settings.rulesClose": "Закрыть",
     "settings.promptExtraHint": "Дополнение в самый КОНЕЦ промпта.",
     "settings.promptFinalHint": "Точный текст, который уходит модели: глобальные правила, встроенный промпт, список инструментов, скиллы, MCP, твои дополнения и финальные инструкции.",
@@ -6102,6 +6108,8 @@ async function renderPrompt(){
     + '</div>'
     + '<div id="ruleEditor" style="display:none; margin-top:10px;">'
     + '<div class="set-row"><label id="ruleEditorLabel"></label>'
+    + '<input id="ruleName" type="text" autocomplete="off" spellcheck="false" maxlength="64" style="display:none" placeholder="' + t('settings.rulesNamePh') + '">'
+    + '<div class="set-hint" id="ruleNameHint" style="display:none">' + t('settings.rulesNameHint') + '</div>'
     + '<textarea id="ruleText" rows="12"></textarea></div>'
     + '<div class="set-actions">'
     + '<button class="set-btn primary" onclick="saveRule()">' + t('settings.rulesSave') + '</button>'
@@ -6134,6 +6142,8 @@ function closeRuleEditor(){
   ruleCurrent = '';
   const ed = document.getElementById('ruleEditor');
   if(ed) ed.style.display = 'none';
+  const ni = document.getElementById('ruleName'); if(ni) ni.style.display = 'none';
+  const nh = document.getElementById('ruleNameHint'); if(nh) nh.style.display = 'none';
 }
 
 async function openRule(nameEnc){
@@ -6143,6 +6153,8 @@ async function openRule(nameEnc){
     const d = await r.json();
     if(!r.ok || !d.ok){ setStatus(d.error || 'error', 'err'); return; }
     ruleCurrent = d.name;
+    const ni = document.getElementById('ruleName'); if(ni) ni.style.display = 'none';
+    const nh = document.getElementById('ruleNameHint'); if(nh) nh.style.display = 'none';
     const lab = document.getElementById('ruleEditorLabel'); if(lab) lab.textContent = 'data/rules/' + d.name;
     const ta = document.getElementById('ruleText'); if(ta) ta.value = d.text || '';
     const ed = document.getElementById('ruleEditor'); if(ed) ed.style.display = '';
@@ -6150,24 +6162,36 @@ async function openRule(nameEnc){
   }catch(e){ setStatus('' + e, 'err'); }
 }
 
-async function addRule(){
-  let nm = await askPrompt({title: t('settings.rulesNameTitle'), placeholder: t('settings.rulesNamePh'), ok: t('settings.rulesSave'), cancel: t('common.cancel')});
-  if(nm === null) return;
-  nm = String(nm || '').trim();
-  if(!nm) return;
-  if(!/\.md$/i.test(nm)) nm += '.md';
-  try{
-    const r = await fetch('/api/rules/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: nm, text: ''})});
-    const d = await r.json();
-    if(!r.ok || !d.ok){ setStatus(d.error || 'error', 'err'); return; }
-    await renderPrompt();
-    openRule(encodeURIComponent(d.name));
-  }catch(e){ setStatus('' + e, 'err'); }
+function addRule(){
+  ruleCurrent = '';
+  const ed = document.getElementById('ruleEditor');
+  if(!ed) return;
+  const lab = document.getElementById('ruleEditorLabel');
+  if(lab) lab.textContent = t('settings.rulesNewTitle');
+  const ni = document.getElementById('ruleName');
+  if(ni){ ni.style.display = ''; ni.value = ''; }
+  const nh = document.getElementById('ruleNameHint');
+  if(nh) nh.style.display = '';
+  const ta = document.getElementById('ruleText');
+  if(ta) ta.value = '';
+  ed.style.display = '';
+  try{ (ni || ta).focus(); }catch(e){}
+  try{ ed.scrollIntoView({block: 'nearest'}); }catch(e){}
+  setStatus('', '');
 }
 
 async function saveRule(){
-  const nm = ruleCurrent;
-  if(!nm) return;
+  let nm = ruleCurrent;
+  if(!nm){
+    const ni = document.getElementById('ruleName');
+    nm = String((ni && ni.value) || '').trim();
+    if(!nm){
+      setStatus(t('settings.rulesNameRequired'), 'err');
+      try{ if(ni) ni.focus(); }catch(e){}
+      return;
+    }
+    if(!/\.md$/i.test(nm)) nm += '.md';
+  }
   const ta = document.getElementById('ruleText');
   const text = ta ? ta.value : '';
   setStatus(t('settings.saving'));
@@ -6175,8 +6199,9 @@ async function saveRule(){
     const r = await fetch('/api/rules/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: nm, text: text})});
     const d = await r.json();
     if(r.ok && d.ok){
+      ruleCurrent = (d && d.name) || nm;
       await renderPrompt();
-      openRule(encodeURIComponent(nm));
+      openRule(encodeURIComponent((d && d.name) || nm));
       setStatus(t('settings.rulesSaved'), 'ok');
     } else setStatus(d.error || 'error', 'err');
   }catch(e){ setStatus('' + e, 'err'); }
