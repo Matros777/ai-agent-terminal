@@ -192,6 +192,7 @@ def status() -> dict:
         "running": False,
         "browser": "",
         "profile": "",
+        "instance": "",
     }
     if mode == "bridge":
         code, st = _request(base, "/_aat/status", timeout=3.0)
@@ -199,6 +200,7 @@ def status() -> dict:
             out["running"] = bool(st.get("running"))
             out["browser"] = str(st.get("browser") or "")
             out["profile"] = str(st.get("profile") or "")
+            out["instance"] = str(st.get("instance") or "")
     elif mode == "direct":
         out["running"] = True
         out["browser"] = str(info.get("Browser") or "")
@@ -299,6 +301,45 @@ def autostart() -> None:
         except Exception:
             pass
         time.sleep(5)
+
+
+WATCH_INTERVAL = 2.5
+
+
+def watcher() -> None:
+    """Фон: если браузер включён, а мост перезапустился (или появился) — окно поднимается само.
+
+    Смена instance моста = мост остановили и снова запустили (systemctl restart/stop+start,
+    перезагрузка компьютера): окно и вкладки Chrome умерли вместе с мостом — открываем окно заново,
+    профиль (куки/логины) остаётся на диске. Ручное закрытие окна (крестиком) не трогаем:
+    instance тот же, running=false — окно не открываем.
+    """
+    last_instance = None
+    while True:
+        try:
+            time.sleep(WATCH_INTERVAL)
+            try:
+                cfg = settings.load() or {}
+            except Exception:
+                cfg = {}
+            if not cfg.get("chrome_cdp_enabled"):
+                last_instance = None
+                continue
+            st = status()
+            if not st.get("bridge"):
+                last_instance = None
+                continue
+            inst = str(st.get("instance") or "")
+            if last_instance is not None and inst != last_instance and not st.get("running"):
+                r = launch()
+                if r.get("ok"):
+                    print("   CDP браузер: мост перезапущен — окно открыто (%s)" % (r.get("base") or ""))
+            last_instance = inst
+        except Exception:
+            try:
+                time.sleep(2.0)
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------------------

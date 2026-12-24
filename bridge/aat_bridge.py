@@ -191,6 +191,8 @@ class Bridge:
         self.proc = None
         self.spawned_pid = None
         self.lock = threading.Lock()
+        # уникальный id этого запуска моста (приложение замечает перезапуск моста и поднимает окно)
+        self.instance = "%d-%d" % (os.getpid(), int(time.time()))
 
     # ---------------- управление браузером ----------------
 
@@ -215,7 +217,8 @@ class Bridge:
                 args += shlex.split(self.extra_args)
             except Exception:
                 args += self.extra_args.split()
-        args.append(url or "about:blank")
+        if url:
+            args.append(url)   # без URL Chrome/Edge откроет обычную новую вкладку
         return args
 
     def status(self) -> dict:
@@ -230,6 +233,7 @@ class Bridge:
         return {
             "ok": True,
             "bridge": True,
+            "instance": self.instance,
             "platform": platform.system().lower(),
             "running": running,
             "pid": pid or 0,
@@ -383,8 +387,8 @@ class Bridge:
     def _control(self, conn, path: str, body: bytes):
         name = path[len("/_aat/"):]
         if name == "ping":
-            respond(conn, 200, {"ok": True, "bridge": True, "platform": platform.system().lower(),
-                                "port": self.chrome_port})
+            respond(conn, 200, {"ok": True, "bridge": True, "instance": self.instance,
+                                "platform": platform.system().lower(), "port": self.chrome_port})
         elif name == "status":
             respond(conn, 200, self.status())
         elif name == "launch":

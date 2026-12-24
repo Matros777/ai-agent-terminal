@@ -658,14 +658,20 @@ const I18N = {
     "cdp.checking": "Checking…",
     "cdp.stopped": "Off",
     "cdp.running": "On · {url}",
-    "cdp.offline": "Host bridge is not reachable — run the app on the computer where the browser window should open",
+    "cdp.offline": "Host bridge is not reachable — install it on this computer (commands below), then press Turn on",
     "cdp.turnOn": "Turn on",
     "cdp.turnOff": "Turn off",
     "cdp.working": "Working…",
     "cdp.urlLabel": "Bridge address (optional)",
     "cdp.urlPh": "auto: host.docker.internal / docker gateway :9222",
     "cdp.urlHint": "Leave empty to auto-detect. Set it only if the bridge runs at another address, e.g. http://192.168.1.10:9222",
-    "cdp.hint": "A real Chrome/Edge window on this computer with the DevTools Protocol (same scheme as a desktop browser driven by the agent). Turn on — the window opens on the desktop; sign in to sites in that window once and the agent keeps working in the same session (cookies are kept). The agent can also turn it on by itself: a command from a phone or a scheduled task opens the browser on this PC. Requires the host bridge (installed with the app on this computer and started at sign-in).",
+    "cdp.hint": "A real Chrome/Edge window on this computer with the DevTools Protocol (same scheme as a desktop browser driven by the agent). Turn on — the window opens on the desktop; sign in to sites in that window once and the agent keeps working in the same session (the profile, cookies and logins are kept on disk). The agent can also turn it on by itself: a command from a phone or a scheduled task opens the browser on this PC. Requires the host bridge: on Windows it is installed by AI-Agent-Terminal-Setup.exe (AAT-Bridge.exe, starts at sign-in); on Linux/WSL by install.sh (aat-bridge.service).",
+    "cdp.installTitle": "Install the host bridge (one line, no reinstall)",
+    "cdp.installWin": "Windows (PowerShell):",
+    "cdp.installLinux": "Linux / WSL:",
+    "cdp.installNote": "The bridge lets the container open a Chrome/Edge window on this computer. After installing, press Turn on. Already installed? Run the app installer again: AI-Agent-Terminal-Setup.exe (Windows) or ./install.sh (Linux/WSL).",
+    "cdp.copy": "Copy",
+    "cdp.copied": "Copied",
     "cron.tgTitle": "Telegram bot (for reports)",
     "cron.tgToken": "Bot token",
     "cron.tgChat": "Default chat ID",
@@ -1070,14 +1076,20 @@ const I18N = {
     "cdp.checking": "Проверяю…",
     "cdp.stopped": "Выключен",
     "cdp.running": "Включён · {url}",
-    "cdp.offline": "Хост-мост недоступен — запусти приложение на компьютере, где должно открываться окно браузера",
+    "cdp.offline": "Хост-мост недоступен — установи его на этом компьютере (команды ниже) и нажми «Включить»",
     "cdp.turnOn": "Включить",
     "cdp.turnOff": "Выключить",
     "cdp.working": "Выполняю…",
     "cdp.urlLabel": "Адрес моста (необязательно)",
     "cdp.urlPh": "авто: host.docker.internal / docker-шлюз :9222",
     "cdp.urlHint": "Пусто — определяется автоматически. Указывай только если мост на другом адресе, напр. http://192.168.1.10:9222",
-    "cdp.hint": "Настоящее окно Chrome/Edge на этом компьютере с протоколом DevTools (та же схема, что у обычного браузера на десктопе). Нажми «Включить» — окно откроется на рабочем столе; войди в нужные сайты один раз, и агент дальше работает в той же сессии (куки сохраняются). Агент может включить браузер и сам: команда с телефона или задача по расписанию откроет окно на этом компьютере. Нужен хост-мост (ставится вместе с приложением на этот компьютер и запускается при входе в систему).",
+    "cdp.hint": "Настоящее окно Chrome/Edge на этом компьютере с протоколом DevTools (та же схема, что у обычного браузера на десктопе). Нажми «Включить» — окно откроется на рабочем столе; войди в нужные сайты один раз, и агент дальше работает в той же сессии (профиль, куки и логины сохраняются на диске). Агент может включить браузер и сам: команда с телефона или задача по расписанию откроет окно на этом компьютере. Нужен хост-мост: Windows — ставит AI-Agent-Terminal-Setup.exe (AAT-Bridge.exe, автозапуск при входе); Linux/WSL — ставит install.sh (aat-bridge.service).",
+    "cdp.installTitle": "Установить хост-мост (одна строка, без переустановки)",
+    "cdp.installWin": "Windows (PowerShell):",
+    "cdp.installLinux": "Linux / WSL:",
+    "cdp.installNote": "Мост позволяет контейнеру открывать окно Chrome/Edge на этом компьютере. После установки нажми «Включить». Уже ставил? Запусти установщик приложения ещё раз: AI-Agent-Terminal-Setup.exe (Windows) или ./install.sh (Linux/WSL).",
+    "cdp.copy": "Копировать",
+    "cdp.copied": "Скопировано",
     "cron.tgTitle": "Telegram-бот (для отчётов)",
     "cron.tgToken": "Токен бота",
     "cron.tgChat": "Chat ID по умолчанию",
@@ -5338,6 +5350,12 @@ async function renderGeneral(){
     + '<div class="set-hint">' + t('cdp.hint') + '</div>'
     + '<div class="set-hint">' + t('cdp.urlHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn primary" id="sgCdpBtn" type="button" onclick="toggleCdpBrowser()">' + t('cdp.turnOn') + '</button></div>'
+    + '<div id="sgCdpInstall" style="display:none">'
+    + '<div class="set-hint"><b>' + t('cdp.installTitle') + '</b></div>'
+    + '<div class="set-hint"><b>' + t('cdp.installWin') + '</b> <code id="sgCdpCmdWin">' + escapeHtml(CDP_INSTALL_WIN) + '</code> <button class="set-btn" type="button" onclick="copyCdpCmd(\'sgCdpCmdWin\', this)">' + t('cdp.copy') + '</button></div>'
+    + '<div class="set-hint"><b>' + t('cdp.installLinux') + '</b> <code id="sgCdpCmdLinux">' + escapeHtml(CDP_INSTALL_LINUX) + '</code> <button class="set-btn" type="button" onclick="copyCdpCmd(\'sgCdpCmdLinux\', this)">' + t('cdp.copy') + '</button></div>'
+    + '<div class="set-hint">' + t('cdp.installNote') + '</div>'
+    + '</div>'
     + '<div class="set-sub">' + t('settings.server') + '</div>'
     + '<div class="set-hint">' + t('settings.serverHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn danger" onclick="askServerRestart()">' + t('settings.restartServer') + '</button></div>'
@@ -5348,6 +5366,14 @@ async function renderGeneral(){
 }
 
 let cdpBusy = false;
+const CDP_INSTALL_WIN = 'irm https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/bridge/install-bridge.ps1 | iex';
+const CDP_INSTALL_LINUX = 'curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/bridge/install-bridge.sh | sh';
+function copyCdpCmd(id, btn){
+  const el = document.getElementById(id);
+  if(!el) return;
+  try { copyText(el.textContent || ''); } catch(e){}
+  if(btn){ const old = btn.textContent; btn.textContent = t('cdp.copied'); setTimeout(function(){ btn.textContent = old; }, 1500); }
+}
 async function refreshCdpState(){
   const st = document.getElementById('sgCdpState');
   const btn = document.getElementById('sgCdpBtn');
@@ -5355,6 +5381,8 @@ async function refreshCdpState(){
   let d = {};
   try { d = await (await fetch('/api/browser/status')).json(); } catch(e){ d = {}; }
   const on = !!d.running;
+  const inst = document.getElementById('sgCdpInstall');
+  if(inst) inst.style.display = (!d.bridge && !d.reachable) ? '' : 'none';
   let txt = t('cdp.stopped');
   if(!d.bridge && !d.reachable) txt = t('cdp.offline');
   else if(on) txt = t('cdp.running', {url: d.base || ''});

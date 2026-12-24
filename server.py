@@ -2375,6 +2375,7 @@ def main():
     try:
         if (settings.load() or {}).get("chrome_cdp_enabled"):
             threading.Thread(target=cdp_browser.autostart, daemon=True).start()
+        threading.Thread(target=cdp_browser.watcher, daemon=True).start()
     except Exception as e:
         print("[cdp] autostart error:", e, file=sys.stderr)
     server.serve_forever()

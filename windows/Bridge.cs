@@ -27,6 +27,9 @@ namespace AatBridge
         private static string _bind = "127.0.0.1";
         private static string _chrome = "";
         private static volatile Process _proc;
+        // уникальный id этого запуска моста (приложение замечает перезапуск моста и поднимает окно)
+        private static readonly string _instance = System.Diagnostics.Process.GetCurrentProcess().Id + "-" +
+            (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
 
         private static readonly object ChromeLock = new object();
         private static readonly Encoding Latin1 = Encoding.GetEncoding("ISO-8859-1");
@@ -193,6 +196,7 @@ namespace AatBridge
             var d = new Dictionary<string, object>();
             d["ok"] = true;
             d["bridge"] = true;
+            d["instance"] = _instance;
             d["platform"] = "windows";
             d["running"] = running;
             d["pid"] = pid;
@@ -217,8 +221,9 @@ namespace AatBridge
                 psi.Arguments = "--remote-debugging-port=" + _chromePort +
                     " --remote-debugging-address=127.0.0.1" +
                     " --user-data-dir=\"" + _profile + "\"" +
-                    " --no-first-run --no-default-browser-check --window-size=1500,950 " +
-                    (string.IsNullOrEmpty(url) ? "about:blank" : "\"" + url.Replace("\"", "") + "\"");
+                    " --no-first-run --no-default-browser-check --window-size=1500,950" +
+                    // без URL Chrome/Edge откроет обычную новую вкладку
+                    (string.IsNullOrEmpty(url) ? "" : " \"" + url.Replace("\"", "") + "\"");
                 psi.UseShellExecute = false;
                 try { _proc = Process.Start(psi); }
                 catch (Exception ex) { return Error("failed to start the browser: " + ex.Message); }
@@ -365,6 +370,7 @@ namespace AatBridge
                 res = new Dictionary<string, object>();
                 res["ok"] = true;
                 res["bridge"] = true;
+                res["instance"] = _instance;
                 res["platform"] = "windows";
                 res["port"] = _chromePort;
             }

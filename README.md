@@ -140,6 +140,29 @@ MCP servers add more tools on top (Playwright MCP alone brings 25: `browser_navi
 `browser_snapshot`, `browser_take_screenshot`, `browser_evaluate`, `browser_console_messages`,
 `browser_network_requests`, `browser_tabs` and more).
 
+### CDP browser (visible Chrome/Edge window on your computer)
+
+Besides the headless Playwright MCP inside the container, the agent can drive a **real visible browser window on the computer where the app runs** — for sites that need a normal desktop browser and your logins.
+
+**How it works.** The container cannot open a window by itself, so a small host program — **AAT Bridge** — runs on the host and listens on port `9222` (`127.0.0.1` and the docker gateway `172.17.0.1`). It starts Chrome/Edge with the DevTools port `9223` on `127.0.0.1`, proxies the DevTools protocol and rewrites `webSocketDebuggerUrl` to the bridge address, so the container connects through the docker gateway. The app finds the bridge automatically (`host.docker.internal` → docker gateway → `127.0.0.1`); set `chrome_cdp_url` in Settings or `AAT_CDP_BROWSER_URL` to override the address.
+
+**Installed for you:**
+- **Windows** — `AI-Agent-Terminal-Setup.exe` puts `AAT-Bridge.exe` into `%LOCALAPPDATA%\ai-agent-terminal\bridge`, adds autostart at sign-in (HKCU `Run\AAT-Bridge`) and starts it.
+- **Linux / WSL** — `install.sh` installs `~/.local/share/ai-agent-terminal/bridge/aat_bridge.py` and enables the user service `aat-bridge.service` (starts at sign-in).
+- Installed before v0.1.50? Run the app installer again or use the one-line bridge install below.
+
+**Using it:**
+1. Settings → General → **CDP browser** → **Turn on** — a Chrome window opens on the desktop with a normal new tab; the status shows `On · http://172.17.0.1:9222`.
+2. Sign in to the sites you need in that window once: the profile is stored on disk (`~/.aat-chrome-profile` on Linux/WSL, `%LOCALAPPDATA%\ai-agent-terminal\chrome-cdp-profile` on Windows), so cookies and logins survive restarts.
+3. Ask the agent in chat, or let it call the `browser` tool: `status`, `start`, `stop`, `open`, `tabs`, `text`, `eval`, `screenshot`, `click`, `type`, `key`. Any action except `status`/`stop` turns the window on by itself — a Telegram command or a cron task opens the browser on your PC.
+4. **Turn off** closes the window. If the browser is on, the window is reopened automatically after a server restart or a bridge restart.
+
+**One-line bridge install** (no reinstall of the app):
+- Windows (PowerShell): `irm https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/bridge/install-bridge.ps1 | iex`
+- Linux / WSL: `curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/bridge/install-bridge.sh | sh`
+
+**If Settings shows "Host bridge is not reachable":** the bridge is not running on this computer. Run the one-line install above (it also stops an old `chrome-cdp.service`/`cdp-proxy.py` that may occupy port 9222), or check by hand: `curl http://127.0.0.1:9222/_aat/ping` (Windows PowerShell: `curl.exe http://127.0.0.1:9222/_aat/ping`) must return `{"ok": true, "bridge": true, ...}`. Then press Turn on again.
+
 ![AI Agent Terminal — local AI agent in one Docker container](assets/og.png)
 
 ## Quick start (Docker)

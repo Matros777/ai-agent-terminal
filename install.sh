@@ -180,6 +180,13 @@ install_bridge() {
     say "Warning: $src not found - CDP browser bridge was not installed"
     return 0
   fi
+  # legacy manual CDP setup (chrome-cdp.service / cdp-proxy.py) occupied port 9222 - stop it
+  if command -v systemctl >/dev/null 2>&1 && systemctl --user list-unit-files 2>/dev/null | grep -q '^chrome-cdp.service'; then
+    systemctl --user disable --now chrome-cdp.service >/dev/null 2>&1 || true
+  fi
+  if command -v pkill >/dev/null 2>&1; then
+    pkill -f 'cdp-proxy.py' >/dev/null 2>&1 || true
+  fi
   local bdir="$HOME/.local/share/ai-agent-terminal/bridge"
   mkdir -p "$bdir"
   cp "$src" "$bdir/aat_bridge.py"
