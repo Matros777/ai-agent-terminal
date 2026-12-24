@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <title>AI Agent Terminal — Self-Hosted AI Agent in One Docker Container</title>
-<meta name="description" content="Self-hosted AI agent in one Docker container: 36 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
+<meta name="description" content="Self-hosted AI agent in one Docker container: 37 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
 <meta name="theme-color" content="#05070c">
 <link rel="manifest" href="/manifest.webmanifest?v=11">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=5">
@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AI Agent Terminal">
 <meta property="og:title" content="AI Agent Terminal — Self-Hosted AI Agent in One Docker Container">
-<meta property="og:description" content="Self-hosted AI agent in one Docker container: 36 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
+<meta property="og:description" content="Self-hosted AI agent in one Docker container: 37 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
 <meta property="og:url" content="{{BASE_URL}}/">
 <meta property="og:image" content="{{BASE_URL}}/assets/og-cover.jpg">
 <meta property="og:image:secure_url" content="{{BASE_URL}}/assets/og-cover.jpg">
@@ -29,7 +29,7 @@
 <!-- Twitter / X -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="AI Agent Terminal — Self-Hosted AI Agent in One Docker Container">
-<meta name="twitter:description" content="Self-hosted AI agent in one Docker container: 36 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
+<meta name="twitter:description" content="Self-hosted AI agent in one Docker container: 37 tools, MCP, Playwright, Telegram, cron. Runs on Ollama and weak local models. Install in 4 commands.">
 <meta name="twitter:image" content="{{BASE_URL}}/assets/og-cover.jpg">
 <meta name="twitter:image:alt" content="AI Agent Terminal — self-hosted AI agent in one Docker container">
 <link rel="preload" href="/assets/fonts/bebas-neue-400-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -164,7 +164,7 @@
       <div class="chat" id="chat">
         <div class="welcome">
           <h2>AI <span class="accent">AGENT</span> TERMINAL</h2>
-          <p data-i18n="welcome.sub">Local autonomous agent · 36 tools · long-term memory · markdown code</p>
+          <p data-i18n="welcome.sub">Local autonomous agent · 37 tools · long-term memory · markdown code</p>
           <div class="divider"></div>
         </div>
       </div>
@@ -347,7 +347,7 @@ const I18N = {
     "stat.facts": "In memory",
     "stat.msgs": "Messages",
     "stat.steps": "Operations",
-    "welcome.sub": "Local autonomous agent · 36 tools · long-term memory · markdown code",
+    "welcome.sub": "Local autonomous agent · 37 tools · long-term memory · markdown code",
     "input.ph": "Give the agent a task... (markdown code supported)",
     "btn.send": "Send",
     "btn.stop": "Stop request",
@@ -653,6 +653,19 @@ const I18N = {
     "guide.s15t": "15. Telegram bot — full agent in your messenger",
     "guide.s15b": "Settings → General → Telegram bot: paste the token from @BotFather and your Owner Chat ID (get it from @userinfobot after sending /start to the bot), press Save. The bot starts automatically — no restart needed. Write any task to the bot: it runs the same agent with all tools; tools are shown as a compact <b>🛠 Tools</b> summary (no raw args/results), the answer is sent with Markdown formatting, and images from image generation, Playwright screenshots and local files are sent as photos. You can send a photo to the bot — it is attached for vision models — and a voice message too: the bot recognizes speech (up to 3 minutes) and runs it as text. Every Telegram conversation is stored in the web History chat list with a <b>Telegram</b> badge (source = telegram). Commands: /start and /help — help, /new — start a new session, /id — show chat ID. Only the configured Chat ID is allowed to use the bot. Bot status messages are in English; the agent answers in the language of your message. The same token and chat ID are used for scheduled task reports in Settings → Tasks. Media and live pages: images are sent as photos, <b>.gif</b> as an inline animation, <b>.mp4/.webm/.mov</b> as an inline video (supports streaming), audio as audio; workspace paths (workspace/... or relative) and /api/files/raw links are resolved automatically. Markdown links to HTML/SVG files in workspace are turned into short-lived (2 h) live preview links — tap in Telegram and the page opens in your phone browser without login (the mobile equivalent of ▶ Live); if a preview link cannot be built, the HTML file is sent as a document to open in a browser.",
     "settings.cronTab": "Tasks",
+    "cdp.title": "CDP browser (window on this computer)",
+    "cdp.state": "State",
+    "cdp.checking": "Checking…",
+    "cdp.stopped": "Off",
+    "cdp.running": "On · {url}",
+    "cdp.offline": "Host bridge is not reachable — run the app on the computer where the browser window should open",
+    "cdp.turnOn": "Turn on",
+    "cdp.turnOff": "Turn off",
+    "cdp.working": "Working…",
+    "cdp.urlLabel": "Bridge address (optional)",
+    "cdp.urlPh": "auto: host.docker.internal / docker gateway :9222",
+    "cdp.urlHint": "Leave empty to auto-detect. Set it only if the bridge runs at another address, e.g. http://192.168.1.10:9222",
+    "cdp.hint": "A real Chrome/Edge window on this computer with the DevTools Protocol (same scheme as a desktop browser driven by the agent). Turn on — the window opens on the desktop; sign in to sites in that window once and the agent keeps working in the same session (cookies are kept). The agent can also turn it on by itself: a command from a phone or a scheduled task opens the browser on this PC. Requires the host bridge (installed with the app on this computer and started at sign-in).",
     "cron.tgTitle": "Telegram bot (for reports)",
     "cron.tgToken": "Bot token",
     "cron.tgChat": "Default chat ID",
@@ -746,7 +759,7 @@ const I18N = {
     "stat.facts": "В памяти",
     "stat.msgs": "Сообщений",
     "stat.steps": "Операций",
-    "welcome.sub": "Локальный автономный агент · 36 инструментов · долговременная память · markdown-код",
+    "welcome.sub": "Локальный автономный агент · 37 инструментов · долговременная память · markdown-код",
     "input.ph": "Передайте задачу агенту... (поддерживается markdown-код)",
     "btn.send": "Отправить",
     "btn.stop": "Остановить запрос",
@@ -1052,6 +1065,19 @@ const I18N = {
     "guide.s15t": "15. Telegram-бот — полноценный агент в мессенджере",
     "guide.s15b": "Настройки → Общие → Telegram-бот: вставь токен от @BotFather и Chat ID владельца (узнать в @userinfobot после /start боту), нажми «Сохранить». Бот запускается сам, перезапуск не нужен. Напиши боту любую задачу — работает тот же агент со всеми инструментами; инструменты показываются компактной сводкой <b>🛠 Tools</b> (без сырых args/result), ответ приходит с Markdown-форматированием, а картинки (генерация, скриншоты Playwright, локальные файлы) отправляются как фото. Боту можно прислать фото — оно прикрепится для vision-модели — и голосовое сообщение: бот распознает речь (до 3 минут) и выполнит её как текст. Каждый Telegram-диалог сохраняется в веб-Истории с пометкой <b>Telegram</b> (source = telegram). Команды: /start и /help — справка, /new — новая сессия, /id — показать chat ID. Пользоваться ботом может только указанный Chat ID. Статусные сообщения бота на английском; агент отвечает на языке твоего сообщения. Этот же токен и chat ID используются для отчётов задач в Настройки → Задачи. Медиа и живые страницы: картинки уходят фото, <b>.gif</b> — анимацией (крутится в чате), <b>.mp4/.webm/.mov</b> — встроенным видео (supports_streaming), аудио — аудио; пути workspace (workspace/... или относительные) и ссылки /api/files/raw понимаются автоматически. Markdown-ссылки на HTML/SVG-файлы из workspace превращаются в краткоживущие (2 ч) ссылки живого предпросмотра — тап в Telegram открывает страницу в браузере телефона без логина (аналог ▶ Live в веб-приложении); если ссылку-превью собрать не удалось, HTML-файл приходит документом — открой в браузере.",
     "settings.cronTab": "Задачи",
+    "cdp.title": "CDP-браузер (окно на компьютере)",
+    "cdp.state": "Состояние",
+    "cdp.checking": "Проверяю…",
+    "cdp.stopped": "Выключен",
+    "cdp.running": "Включён · {url}",
+    "cdp.offline": "Хост-мост недоступен — запусти приложение на компьютере, где должно открываться окно браузера",
+    "cdp.turnOn": "Включить",
+    "cdp.turnOff": "Выключить",
+    "cdp.working": "Выполняю…",
+    "cdp.urlLabel": "Адрес моста (необязательно)",
+    "cdp.urlPh": "авто: host.docker.internal / docker-шлюз :9222",
+    "cdp.urlHint": "Пусто — определяется автоматически. Указывай только если мост на другом адресе, напр. http://192.168.1.10:9222",
+    "cdp.hint": "Настоящее окно Chrome/Edge на этом компьютере с протоколом DevTools (та же схема, что у обычного браузера на десктопе). Нажми «Включить» — окно откроется на рабочем столе; войди в нужные сайты один раз, и агент дальше работает в той же сессии (куки сохраняются). Агент может включить браузер и сам: команда с телефона или задача по расписанию откроет окно на этом компьютере. Нужен хост-мост (ставится вместе с приложением на этот компьютер и запускается при входе в систему).",
     "cron.tgTitle": "Telegram-бот (для отчётов)",
     "cron.tgToken": "Токен бота",
     "cron.tgChat": "Chat ID по умолчанию",
@@ -1834,6 +1860,7 @@ const TOOL_META = {
   skills_list:  {i:'🧩', en:'Skills list',    ru:'Список скиллов'},
   skill_view:   {i:'🧩', en:'Read skill',     ru:'Читаю скилл'},
   cronjob_manage:{i:'⏰', en:'Scheduled task', ru:'Задача cron'},
+  browser:      {i:'🌐', en:'Browser (CDP)',  ru:'Браузер (CDP)'},
   propose_mcp:  {i:'🔌', en:'Propose MCP',    ru:'Предлагаю MCP'},
   remove_mcp:   {i:'🗑️', en:'Remove MCP',     ru:'Удаляю MCP'}
 };
@@ -1915,7 +1942,8 @@ const TOOL_DESC_EN = {
   git_commit: "git add -A and git commit -m (no push)",
   generate_image: "Generate a STATIC image (PNG) from a text prompt (ASI1); does NOT produce GIF/animation/video — use Pillow/ffmpeg for those",
   propose_mcp: "Propose connecting an MCP server to the user (preset filesystem/memory/sequential-thinking/everything/btc-observer or custom: name, transport, command, args, url, env, headers). Does NOT install by itself: a confirmation card with Connect/Cancel appears in chat (unless auto-install is enabled in MCP settings). Use when the user asks to install/connect an MCP server or give you access to an exchange/files via MCP.",
-  remove_mcp: "Propose removing a connected MCP server by name or id. Does NOT remove by itself: a confirmation card “Remove MCP server?” with Delete/Cancel appears in chat. Use when the user asks to delete/remove/disable an MCP server."
+  remove_mcp: "Propose removing a connected MCP server by name or id. Does NOT remove by itself: a confirmation card “Remove MCP server?” with Delete/Cancel appears in chat. Use when the user asks to delete/remove/disable an MCP server.",
+  browser: "CDP browser: a real visible Chrome/Edge window on the user's computer (open URL, tabs, page text, run JS, screenshot, click, type, key; turn the window on/off). Turns on by itself when needed"
 };
 function toolUiName(name){
   const m = TOOL_META[name];
@@ -5303,12 +5331,58 @@ async function renderGeneral(){
     + '<option value="0"' + (!fgVal ? ' selected' : '') + '>' + t('settings.off') + '</option>'
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.fieldGlowHint') + '</div>'
+    + '<div class="set-sub">' + t('cdp.title') + '</div>'
+    + '<div class="set-row"><label>' + t('cdp.state') + '</label><span id="sgCdpState">' + t('cdp.checking') + '</span></div>'
+    + '<div class="set-row"><label>' + t('cdp.urlLabel') + '</label>'
+    + '<input id="sgCdpUrl" placeholder="' + escapeHtml(t('cdp.urlPh')) + '" value="' + escapeHtml(cfg.chrome_cdp_url || '') + '"></div>'
+    + '<div class="set-hint">' + t('cdp.hint') + '</div>'
+    + '<div class="set-hint">' + t('cdp.urlHint') + '</div>'
+    + '<div class="set-actions"><button class="set-btn primary" id="sgCdpBtn" type="button" onclick="toggleCdpBrowser()">' + t('cdp.turnOn') + '</button></div>'
     + '<div class="set-sub">' + t('settings.server') + '</div>'
     + '<div class="set-hint">' + t('settings.serverHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn danger" onclick="askServerRestart()">' + t('settings.restartServer') + '</button></div>'
     + '<div class="set-actions"><button class="set-btn primary" onclick="saveGeneral()">' + t('settings.save') + '</button></div>'
     + '<div class="set-status" id="setStatus"></div></div>';
   syncFullAccessUI();
+  refreshCdpState();
+}
+
+let cdpBusy = false;
+async function refreshCdpState(){
+  const st = document.getElementById('sgCdpState');
+  const btn = document.getElementById('sgCdpBtn');
+  if(!st || !btn) return;
+  let d = {};
+  try { d = await (await fetch('/api/browser/status')).json(); } catch(e){ d = {}; }
+  const on = !!d.running;
+  let txt = t('cdp.stopped');
+  if(!d.bridge && !d.reachable) txt = t('cdp.offline');
+  else if(on) txt = t('cdp.running', {url: d.base || ''});
+  st.textContent = txt;
+  btn.textContent = on ? t('cdp.turnOff') : t('cdp.turnOn');
+  btn.classList.toggle('danger', on);
+  btn.classList.toggle('primary', !on);
+  btn.setAttribute('data-on', on ? '1' : '0');
+}
+
+async function toggleCdpBrowser(){
+  if(cdpBusy) return;
+  const btn = document.getElementById('sgCdpBtn');
+  const st = document.getElementById('sgCdpState');
+  const on = !!(btn && btn.getAttribute('data-on') === '1');
+  const url = ((document.getElementById('sgCdpUrl') || {}).value || '').trim();
+  cdpBusy = true;
+  if(st) st.textContent = t('cdp.working');
+  let errTxt = '';
+  try{
+    const r = await fetch('/api/browser/toggle', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({enabled: !on, url: url})});
+    const d = await r.json();
+    if(!d.ok) errTxt = d.error || 'error';
+  }catch(e){ errTxt = '' + e; }
+  cdpBusy = false;
+  await refreshCdpState();
+  if(errTxt && st) st.textContent = errTxt;
 }
 
 function syncFullAccessUI(){
@@ -5341,6 +5415,7 @@ async function saveGeneral(){
     context_scope: ((document.getElementById('sgCtxScope') || {}).value || 'all'),
     autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
     field_glow: ((document.getElementById('sgFieldGlow') || {}).value || '1') === '1',
+    chrome_cdp_url: ((document.getElementById('sgCdpUrl') || {}).value || '').trim(),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim(),
     telegram_bot_token: ((document.getElementById('sgTgToken') || {}).value || '').trim(),
@@ -5353,6 +5428,7 @@ async function saveGeneral(){
     if(r.ok){
       try { applyAutoReadSetting(payload.autoread); } catch(e){}   /* скорость/вкл автопрокрутки применяется сразу */
       try { applyFieldGlowSetting(payload.field_glow); } catch(e){} /* подсветка рамки поля — сразу */
+      try { refreshCdpState(); } catch(e){}
       setStatus(t('settings.savedSettings'), 'ok');
     } else setStatus(d.error || 'error', 'err');
   }catch(e){ setStatus('' + e, 'err'); }

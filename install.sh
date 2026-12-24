@@ -174,6 +174,48 @@ fi
 say "Building and starting the container (first run can take a few minutes)..."
 "${COMPOSE[@]}" up -d --build
 
+install_bridge() {
+  local src="bridge/aat_bridge.py"
+  if [ ! -f "$src" ]; then
+    say "Warning: $src not found - CDP browser bridge was not installed"
+    return 0
+  fi
+  local bdir="$HOME/.local/share/ai-agent-terminal/bridge"
+  mkdir -p "$bdir"
+  cp "$src" "$bdir/aat_bridge.py"
+  chmod +x "$bdir/aat_bridge.py"
+  say "CDP browser bridge installed: $bdir/aat_bridge.py"
+  if command -v systemctl >/dev/null 2>&1; then
+    mkdir -p "$HOME/.config/systemd/user"
+    cat > "$HOME/.config/systemd/user/aat-bridge.service" <<EOF
+[Unit]
+Description=AI Agent Terminal - CDP browser bridge
+After=default.target
+
+[Service]
+ExecStart=/usr/bin/env python3 $bdir/aat_bridge.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+EOF
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    systemctl --user enable aat-bridge.service >/dev/null 2>&1 || true
+    if systemctl --user restart aat-bridge.service >/dev/null 2>&1; then
+      say "CDP browser bridge service started (aat-bridge.service, user systemd)"
+    else
+      say "Warning: could not start aat-bridge.service; start it manually: systemctl --user enable --now aat-bridge"
+    fi
+  else
+    nohup python3 "$bdir/aat_bridge.py" >/dev/null 2>&1 &
+    say "CDP browser bridge started in background: python3 $bdir/aat_bridge.py"
+  fi
+}
+
+install_bridge
+
 say ""
 say "AI Agent Terminal is starting: http://localhost:${PORT}"
 say "Open Settings (gear icon) to add your provider key and models."
+say "CDP browser (visible Chrome window on this PC): Settings -> General -> CDP browser."

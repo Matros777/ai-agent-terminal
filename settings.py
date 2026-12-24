@@ -29,6 +29,8 @@ DEFAULTS = {
     "autoread": 1,            # автопрокрутка ответа (авто-чтение): 0 = выкл (стриминговая печать), 1 = 1×, 1.5, 2, 3, 4 = быстрее
     "field_glow": True,       # подсветка рамки поля ввода (по умолчанию включена; кнопки Stop/микрофон не зависят)
     "mcp_auto_install": False,  # True = модель может ставить MCP без подтверждения в чате
+    "chrome_cdp_enabled": False,  # CDP-браузер: видимое окно Chrome/Edge на компьютере (кнопка в Настройках → Общие)
+    "chrome_cdp_url": "",         # пусто = авто (host.docker.internal → docker-шлюз → 127.0.0.1, порт 9222)
     "exa_api_key": "",
     "image_api_key": "",
     "image_api_url": "",
@@ -186,6 +188,17 @@ def save(patch: dict) -> dict:
         cur["context_scope"] = "chat" if str(patch.get("context_scope")) == "chat" else "all"
     if "mcp_auto_install" in patch:
         cur["mcp_auto_install"] = bool(patch.get("mcp_auto_install"))
+    if "chrome_cdp_enabled" in patch:
+        cur["chrome_cdp_enabled"] = bool(patch.get("chrome_cdp_enabled"))
+    if "chrome_cdp_url" in patch:
+        _u = str(patch.get("chrome_cdp_url") or "").strip()[:300]
+        if _u.lower().startswith("ws://"):
+            _u = "http://" + _u[5:]
+        elif _u.lower().startswith("wss://"):
+            _u = "https://" + _u[6:]
+        elif _u and "://" not in _u:
+            _u = "http://" + _u
+        cur["chrome_cdp_url"] = _u
     if "context_limit" in patch:
         v = patch.get("context_limit")
         if str(v) == "-1" or str(v).lower() == "full":

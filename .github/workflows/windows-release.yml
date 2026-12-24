@@ -58,16 +58,19 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:TAG
           $exe = 'AI-Agent-Terminal-Setup.exe'
+          $bridge = 'AAT-Bridge.exe'
           $src = "AI-Agent-Terminal-$tag.tar.gz"
           $sumsFile = 'SHA256SUMS.txt'
           $hashExe = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          $hashBridge = (Get-FileHash $bridge -Algorithm SHA256).Hash.ToLower()
           $hashSrc = (Get-FileHash $src -Algorithm SHA256).Hash.ToLower()
           $utf8 = New-Object System.Text.UTF8Encoding($false)
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) $sumsFile), "$hashExe  $exe`n$hashSrc  $src`n", $utf8)
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) $sumsFile), "$hashExe  $exe`n$hashBridge  $bridge`n$hashSrc  $src`n", $utf8)
           Write-Host "SHA256 exe: $hashExe"
+          Write-Host "SHA256 bridge: $hashBridge"
           Write-Host "SHA256 src: $hashSrc"
 
-          gh release upload $tag $exe $src $sumsFile --clobber
+          gh release upload $tag $exe $bridge $src $sumsFile --clobber
 
           $body = (gh release view $tag --json body --jq .body | Out-String).TrimEnd()
           $marker = '### Verify download (optional)'
@@ -77,13 +80,15 @@ jobs:
           $section = @(
             '### Verify download (optional)',
             '',
-            '`SHA256SUMS.txt` is attached to this release (installer + source archive for the in-app self-update). In PowerShell:',
+            '`SHA256SUMS.txt` is attached to this release (installer + CDP browser bridge + source archive for the in-app self-update). In PowerShell:',
             '',
             '```powershell',
             '(Get-FileHash .\AI-Agent-Terminal-Setup.exe -Algorithm SHA256).Hash.ToLower()',
             '```',
             '',
             ('Expected SHA-256 for `AI-Agent-Terminal-Setup.exe`: `' + $hashExe + '`'),
+            '',
+            ('Expected SHA-256 for `' + $bridge + '`: `' + $hashBridge + '`'),
             '',
             ('Expected SHA-256 for `' + $src + '`: `' + $hashSrc + '`')
           ) -join "`n"

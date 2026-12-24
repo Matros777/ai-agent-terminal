@@ -913,7 +913,7 @@ TOOL_LABELS = {
     "art_search": ("🖼️", "Art search"), "ssh_tunnel": ("🔗", "SSH tunnel"), "git_status": ("🌿", "Git status"),
     "git_diff": ("📑", "Git diff"), "git_commit": ("💾", "Git commit"), "propose_mcp": ("🔌", "Propose MCP"),
     "remove_mcp": ("🗑️", "Remove MCP"), "skills_list": ("🧩", "Skills list"), "skill_view": ("🧩", "Read skill"),
-    "cronjob_manage": ("⏰", "Scheduled task"),
+    "cronjob_manage": ("⏰", "Scheduled task"), "browser": ("🌐", "Browser"),
 }
 MCP_ACTION_LABELS = {
     "navigate": ("🧭", "Open page"), "navigate_back": ("↩️", "Back"), "snapshot": ("🗺️", "DOM snapshot"),

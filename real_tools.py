@@ -2959,3 +2959,33 @@ TOOLS["cronjob_manage"] = {
     "args": ('{"action": "create|list|update|delete|pause|resume|run", "id": "c_...", "name": "утренний BTC-отчёт", '
              '"schedule": "0 9 * * *", "prompt": "текст задания агенту", "telegram": true, "chat_id": "123456789"}'),
 }
+
+
+# ----------------------------------------------------------------------------
+# CDP-браузер: видимое окно Chrome/Edge на компьютере пользователя
+# ----------------------------------------------------------------------------
+
+def tool_browser(args: dict) -> str:
+    """CDP-браузер (хост-мост AAT Bridge + окно Chrome/Edge на компьютере)."""
+    try:
+        import cdp_browser
+    except Exception as e:
+        return "ОШИБКА: модуль CDP-браузера недоступен (%s)" % e
+    return cdp_browser.run_action(args or {})
+
+
+TOOLS["browser"] = {
+    "fn": tool_browser,
+    "description": ("CDP-браузер: настоящее видимое окно Chrome/Edge на компьютере пользователя (управление по "
+                    "DevTools Protocol через хост-мост). Действия: status — состояние; start — включить (окно откроется "
+                    "на компьютере); stop — закрыть окно; open — открыть url в новой вкладке; tabs — список вкладок; "
+                    "text — текст страницы; eval — выполнить JS на странице; screenshot — скриншот страницы (картинка для "
+                    "чата); click — клик по selector или координатам x,y; type — ввести текст (selector — куда); "
+                    "key — нажать клавишу (Enter, Tab, Escape, Backspace...). Любое действие кроме status/stop само "
+                    "включает браузер, если он выключен. Пользователь может сам войти в сайты в окне на компьютере "
+                    "(пароль, 2FA) — агент дальше работает в той же сессии (куки сохраняются). target — id вкладки "
+                    "(необязательно; по умолчанию текущая вкладка агента)."),
+    "args": ('{"action": "status|start|stop|open|tabs|text|eval|screenshot|click|type|key", "url": "https://example.com", '
+             '"target": "id вкладки", "expression": "document.title", "selector": "button.submit", "text": "hello", '
+             '"x": 100, "y": 200, "key": "Enter", "limit": 6000}'),
+}

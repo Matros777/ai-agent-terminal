@@ -1,6 +1,6 @@
 # AI Agent Terminal
 
-**Self-hosted AI agent in one Docker container — 36 built-in tools, MCP servers, headless browser, cron reports to Telegram and reusable skills. Bring your own key, keep your data.**
+**Self-hosted AI agent in one Docker container — 37 built-in tools, MCP servers, headless browser, a visible CDP browser window on your computer, cron reports to Telegram and reusable skills. Bring your own key, keep your data.**
 
 🌐 **Website:** [aiagentterminal.space](https://aiagentterminal.space/) — guides (EN / RU), screenshots and downloads · [Русская версия](https://aiagentterminal.space/ru/)
 
@@ -119,7 +119,7 @@ Recommended: with **Docker** keep the defaults; when running **locally without D
 - Login is **optional** and off by default: it turns on only when an owner email and a Resend API key are set (Settings → General). With them you get email OTP + PIN login. On a free Resend account messages can be sent only to the address the account was registered with.
 - No telemetry. Outbound calls only to the model provider and the tools you enable (Exa, BTC observer, Telegram, MCP servers you add).
 
-## Tools (36 built-in)
+## Tools (37 built-in)
 
 | Category | Tools |
 | --- | --- |
@@ -131,6 +131,7 @@ Recommended: with **Docker** keep the defaults; when running **locally without D
 | Git & tunnel | `git_status`, `git_diff`, `git_commit`, `ssh_tunnel` (public tunnel to a local port) |
 | Utility | `datetime`, `calculate` |
 | MCP, skills & cron | `propose_mcp`, `remove_mcp`, `skills_list`, `skill_view`, `cronjob_manage` |
+| Browser (CDP) | `browser` — a real visible Chrome/Edge window on your computer (through the host bridge `AAT Bridge`): open pages, tabs, page text, JS, screenshots, clicks, typing, keys; on/off in Settings → General |
 
 Tools that need credentials say so honestly instead of failing silently: `exa_search` needs an Exa key
 (Settings → General), image generation uses your provider, BTC tools talk to a public observer worker.
@@ -152,7 +153,7 @@ docker compose up -d --build  # http://localhost:8020
 ```
 
 No config files to create: open `http://localhost:8020` and add a model key in
-**Settings → Providers** — the chat and all 36 tools work right away.
+**Settings → Providers** — the chat and all 37 tools work right away.
 
 Or use the installer:
 

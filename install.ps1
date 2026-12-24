@@ -249,12 +249,77 @@ function Open-Browser {
     try { Start-Process explorer.exe $AppUrl } catch { try { Start-Process $AppUrl } catch {} }
 }
 
+function Test-BridgeAlive {
+    try {
+        $r = Invoke-WebRequest -Uri 'http://127.0.0.1:9222/_aat/ping' -UseBasicParsing -TimeoutSec 2
+        return ($r.StatusCode -eq 200)
+    } catch { return $false }
+}
+
+function Stop-Bridge {
+    try { Get-Process -Name 'AAT-Bridge' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch {}
+    Start-Sleep -Milliseconds 400
+}
+
+function Install-Bridge {
+    Say-Step 'Installing CDP browser bridge (visible Chrome/Edge window on this PC)'
+    $dir = Join-Path $env:LOCALAPPDATA 'ai-agent-terminal\bridge'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $exe = Join-Path $dir 'AAT-Bridge.exe'
+    $tmp = Join-Path $dir 'AAT-Bridge.download.exe'
+    $url = 'https://github.com/Matros777/ai-agent-terminal/releases/latest/download/AAT-Bridge.exe'
+    $have = Test-Path $exe
+    $fresh = $false
+    for ($i = 0; $i -lt 3 -and -not $fresh; $i++) {
+        try {
+            if (Test-Path $tmp) { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+            Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 60
+            if ((Test-Path $tmp) -and ((Get-Item $tmp).Length -gt 4096)) { $fresh = $true }
+        } catch {
+            Start-Sleep -Seconds 5
+        }
+    }
+    if ($fresh) {
+        Stop-Bridge
+        try {
+            Move-Item -Path $tmp -Destination $exe -Force
+        } catch {
+            Say-Warn "Could not update AAT-Bridge.exe: $($_.Exception.Message)"
+        }
+        Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+    }
+    if (-not $have -and -not (Test-Path $exe)) {
+        Say-Warn 'Could not download AAT-Bridge.exe (the release may still be building).'
+        Say-Warn 'The CDP browser button will show "bridge is not reachable" until the bridge is installed.'
+        return
+    }
+    try {
+        $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        New-Item -Path $key -Force | Out-Null
+        Set-ItemProperty -Path $key -Name 'AAT-Bridge' -Value ('"' + $exe + '"')
+    } catch { Say-Warn "Could not set autostart: $($_.Exception.Message)" }
+    if (-not (Test-BridgeAlive)) {
+        try { Start-Process -FilePath $exe -WindowStyle Hidden } catch { Say-Warn "Could not start the bridge: $($_.Exception.Message)" }
+        for ($i = 0; $i -lt 10; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-BridgeAlive) { break }
+        }
+    }
+    if (Test-BridgeAlive) {
+        Say-Ok 'Bridge is running on 127.0.0.1:9222 and starts at sign-in.'
+        Say-Ok 'Browser button: Settings -> General -> CDP browser.'
+    } else {
+        Say-Warn 'Bridge was installed but is not responding yet (it will start at the next sign-in).'
+    }
+}
+
 function Main {
     Write-Host 'AI Agent Terminal - Windows setup' -ForegroundColor White
     $docker = Ensure-DockerDesktop
     Start-DockerEngine $docker
     Install-Project
     Ensure-EnvFile
+    Install-Bridge
     Start-Container $docker
     $ready = Wait-App
     Create-Launcher

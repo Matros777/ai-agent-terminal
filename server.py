@@ -43,6 +43,7 @@ from domino import DominoGame
 import cards as cardgames
 from agent import llm_chat_as
 import auth
+import cdp_browser
 import files as file_store
 import mcp_client
 import providers
@@ -1607,6 +1608,11 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/settings":
             _patch = self._body()
             _s_res = settings.save(_patch)
+            if isinstance(_patch, dict) and ("chrome_cdp_url" in _patch or "chrome_cdp_enabled" in _patch):
+                try:
+                    cdp_browser.reset_cache()
+                except Exception:
+                    pass
             if isinstance(_patch, dict) and "cron_tz" in _patch:
                 try:
                     cronjobs.recalc()
@@ -1686,6 +1692,13 @@ class Handler(SimpleHTTPRequestHandler):
             data = self._body()
             res = mcp_client.test_server(data)
             return self._json(res, 200 if res.get("ok") else 400)
+        if self.path == "/api/browser/toggle":
+            data = self._body()
+            try:
+                res = cdp_browser.toggle(bool(data.get("enabled")), data.get("url") if "url" in data else None)
+            except Exception as e:
+                res = {"ok": False, "error": str(e)}
+            return self._json(res)
         if self.path == "/api/git/key":
             data = self._body()
             import real_tools as _rt_git
@@ -2209,6 +2222,8 @@ class Handler(SimpleHTTPRequestHandler):
         if _path == "/api/git":
             import real_tools as _rt_git
             return self._json(_rt_git.git_key_status())
+        if _path == "/api/browser/status":
+            return self._json(cdp_browser.status())
 
         if _path == "/api/term/info":
             return self._json({"ok": True, "user": _term_current_user(), "host": _term_host()})
@@ -2357,6 +2372,11 @@ def main():
             threading.Thread(target=mcp_client.refresh_registry, daemon=True).start()
     except Exception as e:
         print("[mcp] ensure_defaults error:", e, file=sys.stderr)
+    try:
+        if (settings.load() or {}).get("chrome_cdp_enabled"):
+            threading.Thread(target=cdp_browser.autostart, daemon=True).start()
+    except Exception as e:
+        print("[cdp] autostart error:", e, file=sys.stderr)
     server.serve_forever()
 
 
