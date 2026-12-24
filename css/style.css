@@ -896,6 +896,8 @@ textarea::placeholder { color: var(--text-muted); }
   backdrop-filter: blur(6px);
 }
 .modal.show { display: flex; }
+/* окна ввода и подтверждения (переименование чата, имя правила, удаление) — всегда ПОВЕРХ окна настроек #setModal */
+#confirmModal, #promptModal { z-index: 10002; }
 .modal-box {
   width: min(900px, 92vw); max-height: 84vh;
   display: flex; flex-direction: column;
