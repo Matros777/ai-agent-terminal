@@ -54,6 +54,9 @@ SKIP_DIRS = {".git", ".secrets", "node_modules", "__pycache__", ".venv", "venv",
              "dist", "build", ".mypy_cache", ".pytest_cache"}
 # Секреты (SSH-ключи, токены) — запрещены для всех файловых инструментов.
 DENY_PATH_PARTS = {".secrets"}
+# Глобальные правила (data/rules/*.md) — читает и меняет только владелец в UI;
+# агенту файловые инструменты их не дают (даже при выключенном «Только рабочая папка»).
+GLOBAL_RULES_DIR = BASE_DIR / "data" / "rules"
 # Лимиты чтения больших файлов (общие для file_info и search_text)
 TEXT_HEAD_LIMIT = 2 * 1024 * 1024   # file_info: сколько байт читать для статистики текста
 SEARCH_FILE_MAX = 2_000_000         # search_text: файлы больше этого размера пропускаются
@@ -141,6 +144,20 @@ def _deny_secret_msg(raw: str) -> str:
             "и не доступна файловым инструментам: " + raw)
 
 
+def _is_global_rules_path(p: Path) -> bool:
+    try:
+        rp = p.resolve()
+        rd = GLOBAL_RULES_DIR.resolve()
+    except Exception:
+        return False
+    return rp == rd or rd in rp.parents
+
+
+def _deny_rules_msg(raw: str) -> str:
+    return ("ОШИБКА: доступ запрещён — глобальные правила (data/rules) агент не читает и не меняет "
+            "файловыми инструментами; их редактирует только владелец в Settings → Промпт → Глобальные правила: " + raw)
+
+
 def _guard_path(raw: str, base: Path = None):
     """Путь с учётом настройки «Только рабочая папка». → (Path, None) или (None, 'ОШИБКА...')."""
     raw = (raw or "").strip()
@@ -162,6 +179,8 @@ def _guard_path(raw: str, base: Path = None):
                 # симлинк внутри workspace может вести в .secrets — проверяем и разрешённый путь
                 if any(part in DENY_PATH_PARTS for part in rp.parts):
                     return None, _deny_secret_msg(raw)
+                if _is_global_rules_path(p):
+                    return None, _deny_rules_msg(raw)
                 if rp != root and root not in rp.parents:
                     return None, ("ОШИБКА: доступ запрещён настройкой «Только рабочая папка» — "
                                   f"можно работать только внутри workspace ({root}). Путь: {raw}")
@@ -178,6 +197,8 @@ def _guard_path(raw: str, base: Path = None):
             return None, _deny_secret_msg(raw)
     except Exception:
         pass
+    if _is_global_rules_path(p):
+        return None, _deny_rules_msg(raw)
     return p, None
 
 

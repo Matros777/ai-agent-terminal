@@ -722,12 +722,30 @@ const I18N = {
     "guide.s14b": "Settings → Tasks. Put your Telegram <b>bot token</b> (from @BotFather), default <b>chat ID</b> and timezone (empty = system time zone), press Save and Send test. Then create a task: name, cron schedule (5 fields: minute hour day month weekday, e.g. <b>0 9 * * *</b> = every day 09:00), the prompt for the agent, whether to send the report to Telegram and an optional per-task chat ID. The agent can create tasks itself: just ask in chat “every day at 9:00 send me a short BTC report to Telegram” — it calls the cronjob_manage tool. Every run saves the report in its own chat «⏰ name» (visible in the chat list) and sends it to Telegram. Buttons Run now / Pause / Edit / Delete are on each task card. Telegram is used for outgoing reports (sendMessage); the same bot also works in Telegram itself — see item 15.",
     "settings.promptField": "System prompt (addition to built-in)",
     "settings.promptPh": "Your additions to the built-in prompt — leave empty if not needed",
-    "settings.promptHint": "Your text is ADDED ON TOP of the built-in system prompt (it does not replace it): built-in rules, JSON format, tool list and MCP block stay in place. Put your lines here, e.g. about how to address you.",
+    "settings.promptHint": "Your text is placed ABOVE the built-in system prompt — right after the Global rules block and before the built-in prompt (it never replaces it: JSON format, tool list and MCP block stay). Put your lines here, e.g. about how to address you.",
     "settings.promptReset": "Reset",
     "settings.promptShow": "Show built-in",
     "settings.promptSaved": "Additions saved — they are appended to the built-in prompt",
     "settings.promptCleared": "Additions cleared — built-in prompt only",
     "settings.promptResetConfirm": "Clear your additions to the system prompt?",
+    "settings.rulesTitle": "Global rules (highest priority)",
+    "settings.rulesHint": "Files data/rules/*.md are injected at the very START of the system prompt for every chat with top priority. The agent can not read or change them with file or shell tools — only you, here in Settings. Details and long knowledge belong in skills (workspace/skills).",
+    "settings.rulesEmpty": "No global rules yet.",
+    "settings.rulesAdd": "＋ Add rule",
+    "settings.rulesEdit": "Open",
+    "settings.rulesNameTitle": "Rule file name (.md)",
+    "settings.rulesNamePh": "e.g. RULES.md",
+    "settings.rulesSave": "Save rule",
+    "settings.rulesSaved": "Rule saved — applies from the next message",
+    "settings.rulesDeleted": "Rule deleted",
+    "settings.rulesDeleteTitle": "Delete rule?",
+    "settings.rulesDeleteText": "File data/rules/{name} will be deleted. This cannot be undone.",
+    "settings.rulesChars": "{n} chars",
+    "settings.rulesClose": "Close",
+    "settings.promptExtraHint": "Extra instructions appended to the very END of the prompt.",
+    "settings.promptFinalHint": "Exact text sent to the model: global rules, built-in prompt, tool list, skills, MCP block, your additions and final instructions.",
+    "settings.promptFinal": "Show final prompt",
+    "settings.promptFinalHide": "Hide final prompt",
     "settings.authTitle": "Login (optional)",
     "settings.authEmail": "Owner email",
     "settings.resendKey": "Resend API key",
@@ -1140,12 +1158,30 @@ const I18N = {
     "guide.s14b": "Настройки → Задачи. Впиши <b>токен Telegram-бота</b> (от @BotFather), <b>chat ID</b> по умолчанию и часовой пояс (пусто = системный часовой пояс), нажми «Сохранить» и «Отправить тест». Потом создай задачу: название, расписание cron (5 полей: минута час день месяц день_недели, например <b>0 9 * * *</b> = каждый день 09:00), текст задания агенту, отправлять ли отчёт в Telegram и при желании свой chat ID для этой задачи. Агент может создавать задачи сам: просто попроси в чате «каждый день в 9:00 присылай в Telegram краткий BTC-отчёт» — он вызовет инструмент cronjob_manage. Каждый запуск сохраняет отчёт в отдельный чат «⏰ название» (видно в списке чатов) и отправляет его в Telegram. На карточке задачи кнопки «Запустить» / «Пауза» / «Изменить» / «Удалить». Telegram используется для отправки отчётов (sendMessage); этот же бот работает и в самом Telegram — см. п. 15.",
     "settings.promptField": "Системный промпт (дополнение к встроенному)",
     "settings.promptPh": "Твои дополнения к встроенному промпту — оставь пустым, если не нужно",
-    "settings.promptHint": "Твой текст ДОБАВЛЯЕТСЯ ПОВЕРХ встроенного системного промпта (не заменяет его): встроенные правила, JSON-формат, список инструментов и MCP остаются. Пиши сюда свои строки, например как к тебе обращаться.",
+    "settings.promptHint": "Твой текст ставится ПОВЕРХ встроенного системного промпта — сразу после блока «Глобальные правила» и до встроенного промпта (не заменяет его: JSON-формат, список инструментов и MCP остаются). Пиши сюда свои строки, например как к тебе обращаться.",
     "settings.promptReset": "Сбросить",
     "settings.promptShow": "Показать встроенный",
     "settings.promptSaved": "Дополнения сохранены — добавляются к встроенному промпту",
     "settings.promptCleared": "Дополнения очищены — остался только встроенный промпт",
     "settings.promptResetConfirm": "Очистить дополнения к системному промпту?",
+    "settings.rulesTitle": "Глобальные правила (высший приоритет)",
+    "settings.rulesHint": "Файлы data/rules/*.md подставляются в САМОЕ НАЧАЛО системного промпта в каждом чате с высшим приоритетом. Агент не может их читать и менять файловыми инструментами и shell — только ты, здесь в настройках. Детали и длинные знания — в скиллы (workspace/skills).",
+    "settings.rulesEmpty": "Глобальных правил пока нет.",
+    "settings.rulesAdd": "＋ Добавить правило",
+    "settings.rulesEdit": "Открыть",
+    "settings.rulesNameTitle": "Имя файла правила (.md)",
+    "settings.rulesNamePh": "например RULES.md",
+    "settings.rulesSave": "Сохранить правило",
+    "settings.rulesSaved": "Правило сохранено — подхватится со следующего сообщения",
+    "settings.rulesDeleted": "Правило удалено",
+    "settings.rulesDeleteTitle": "Удалить правило?",
+    "settings.rulesDeleteText": "Файл data/rules/{name} будет удалён. Отменить нельзя.",
+    "settings.rulesChars": "{n} символов",
+    "settings.rulesClose": "Закрыть",
+    "settings.promptExtraHint": "Дополнение в самый КОНЕЦ промпта.",
+    "settings.promptFinalHint": "Точный текст, который уходит модели: глобальные правила, встроенный промпт, список инструментов, скиллы, MCP, твои дополнения и финальные инструкции.",
+    "settings.promptFinal": "Показать итоговый промпт",
+    "settings.promptFinalHide": "Скрыть итоговый промпт",
     "settings.authTitle": "Вход (необязательно)",
     "settings.authEmail": "Почта владельца",
     "settings.resendKey": "Ключ Resend",
@@ -5264,8 +5300,6 @@ async function renderGeneral(){
   const ctxOpts = [[0, t('settings.ctxOff')], [1, '1'], [2, '2'], [4, '4'], [8, '8'], [16, '16'], [32, '32'], [64, '64'], [128, '128'], [-1, t('settings.ctxFull')]]
     .map(function(o){ return '<option value="' + o[0] + '"' + (Number(ctxLim) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
   body.innerHTML = '<div class="set-form">'
-    + '<div class="set-row"><label>' + t('settings.promptExtra') + '</label>'
-    + '<textarea id="sgPrompt" rows="4" placeholder="' + t('settings.promptExtraPh') + '"></textarea></div>'
     + '<div class="set-grid">'
     + '<div class="set-row"><label>' + t('settings.stepsLimit') + '</label>'
     + '<input id="sgSteps" type="number" min="1" max="30" value="' + (cfg.steps_limit || 10) + '"></div>'
@@ -5426,7 +5460,6 @@ function syncFullAccessUI(){
 
 async function saveGeneral(){
   const payload = {
-    prompt_extra: (document.getElementById('sgPrompt') || {}).value || '',
     steps_limit: parseInt((document.getElementById('sgSteps') || {}).value || '10', 10),
     timeout: parseInt((document.getElementById('sgTimeout') || {}).value || '180', 10),
     max_tokens: parseInt((document.getElementById('sgMaxTokens') || {}).value || '0', 10),
@@ -6041,33 +6074,133 @@ async function cronDeleteJob(id){
   }catch(e){ setStatus('' + e, 'err'); }
 }
 
+let ruleCurrent = '';
+
 async function renderPrompt(){
   const body = document.getElementById('setBody');
   body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
-  let cur = '', def = '', defEn = '';
-  try { cur = (await (await fetch('/api/settings')).json()).system_prompt || ''; } catch(e){}
+  let cur = '', extra = '', def = '', defEn = '', rules = [];
+  try { const sj = await (await fetch('/api/settings')).json(); cur = sj.system_prompt || ''; extra = sj.prompt_extra || ''; } catch(e){}
   try { const pj = await (await fetch('/api/prompt')).json(); def = pj.default || ''; defEn = pj.default_en || ''; } catch(e){}
+  try { const rj = await (await fetch('/api/rules')).json(); rules = (rj && rj.rules) || []; } catch(e){}
+  ruleCurrent = '';
+  const rulesHtml = rules.length
+    ? rules.map(function(r){
+        return '<div class="set-model"><span>' + escapeHtml(r.name)
+          + ' <span class="set-dim">' + escapeHtml(t('settings.rulesChars', {n: r.size})) + '</span></span><span class="set-model-acts">'
+          + '<button class="set-btn" onclick="openRule(\'' + encodeURIComponent(r.name) + '\')">' + t('settings.rulesEdit') + '</button>'
+          + '<button class="set-btn danger" onclick="deleteRule(\'' + encodeURIComponent(r.name) + '\')">' + t('settings.remove') + '</button>'
+          + '</span></div>';
+      }).join('')
+    : '<div class="set-hint">' + t('settings.rulesEmpty') + '</div>';
   body.innerHTML = '<div class="set-form">'
+    + '<div class="set-sub">' + t('settings.rulesTitle') + '</div>'
+    + '<div class="set-hint">' + t('settings.rulesHint') + '</div>'
+    + '<div class="set-models" id="rulesList">' + rulesHtml + '</div>'
+    + '<div class="set-actions">'
+    + '<button class="set-btn" onclick="addRule()">' + t('settings.rulesAdd') + '</button>'
+    + '</div>'
+    + '<div id="ruleEditor" style="display:none; margin-top:10px;">'
+    + '<div class="set-row"><label id="ruleEditorLabel"></label>'
+    + '<textarea id="ruleText" rows="12"></textarea></div>'
+    + '<div class="set-actions">'
+    + '<button class="set-btn primary" onclick="saveRule()">' + t('settings.rulesSave') + '</button>'
+    + '<button class="set-btn" onclick="closeRuleEditor()">' + t('settings.rulesClose') + '</button>'
+    + '</div></div>'
+    + '<hr style="border:none;border-top:1px solid rgba(255,255,255,0.08); margin:14px 0;">'
+    + '<div class="set-sub">' + t('settings.promptField') + '</div>'
     + '<div class="set-hint">' + t('settings.promptHint') + '</div>'
-    + '<div class="set-row"><label>' + t('settings.promptField') + '</label>'
-    + '<textarea id="spPrompt" rows="12" placeholder="' + t('settings.promptPh') + '"></textarea></div>'
+    + '<div class="set-row"><textarea id="spPrompt" rows="10" placeholder="' + t('settings.promptPh') + '"></textarea></div>'
+    + '<div class="set-sub">' + t('settings.promptExtra') + '</div>'
+    + '<div class="set-hint">' + t('settings.promptExtraHint') + '</div>'
+    + '<div class="set-row"><textarea id="spExtra" rows="4" placeholder="' + t('settings.promptExtraPh') + '"></textarea></div>'
     + '<div class="set-actions">'
     + '<button class="set-btn primary" onclick="savePrompt()">' + t('settings.save') + '</button>'
     + '<button class="set-btn" onclick="resetPrompt()">' + t('settings.promptReset') + '</button>'
     + '<button class="set-btn" onclick="toggleDefault()">' + t('settings.promptShow') + '</button>'
+    + '<button class="set-btn" onclick="toggleFinal()">' + t('settings.promptFinal') + '</button>'
     + '</div>'
-    + '<div class="set-status" id="setStatus"></div></div>'
-    + '<pre id="spDefault" class="sp-default" style="display:none"></pre>';
+    + '<div class="set-status" id="setStatus"></div>'
+    + '<div class="set-hint">' + t('settings.promptFinalHint') + '</div>'
+    + '<pre id="spFull" class="sp-default" style="display:none"></pre>'
+    + '<pre id="spDefault" class="sp-default" style="display:none"></pre>'
+    + '</div>';
   document.getElementById('spPrompt').value = cur;
+  document.getElementById('spExtra').value = extra;
   document.getElementById('spDefault').textContent = (LANG === 'ru') ? (def || defEn) : (defEn || def);
+}
+
+function closeRuleEditor(){
+  ruleCurrent = '';
+  const ed = document.getElementById('ruleEditor');
+  if(ed) ed.style.display = 'none';
+}
+
+async function openRule(nameEnc){
+  const name = decodeURIComponent(nameEnc);
+  try{
+    const r = await fetch('/api/rules/get?name=' + encodeURIComponent(name));
+    const d = await r.json();
+    if(!r.ok || !d.ok){ setStatus(d.error || 'error', 'err'); return; }
+    ruleCurrent = d.name;
+    const lab = document.getElementById('ruleEditorLabel'); if(lab) lab.textContent = 'data/rules/' + d.name;
+    const ta = document.getElementById('ruleText'); if(ta) ta.value = d.text || '';
+    const ed = document.getElementById('ruleEditor'); if(ed) ed.style.display = '';
+    if(ta){ try{ ta.focus(); }catch(e){} }
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function addRule(){
+  let nm = await askPrompt({title: t('settings.rulesNameTitle'), placeholder: t('settings.rulesNamePh'), ok: t('settings.rulesSave'), cancel: t('common.cancel')});
+  if(nm === null) return;
+  nm = String(nm || '').trim();
+  if(!nm) return;
+  if(!/\.md$/i.test(nm)) nm += '.md';
+  try{
+    const r = await fetch('/api/rules/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: nm, text: ''})});
+    const d = await r.json();
+    if(!r.ok || !d.ok){ setStatus(d.error || 'error', 'err'); return; }
+    await renderPrompt();
+    openRule(encodeURIComponent(d.name));
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function saveRule(){
+  const nm = ruleCurrent;
+  if(!nm) return;
+  const ta = document.getElementById('ruleText');
+  const text = ta ? ta.value : '';
+  setStatus(t('settings.saving'));
+  try{
+    const r = await fetch('/api/rules/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: nm, text: text})});
+    const d = await r.json();
+    if(r.ok && d.ok){
+      await renderPrompt();
+      openRule(encodeURIComponent(nm));
+      setStatus(t('settings.rulesSaved'), 'ok');
+    } else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
+}
+
+async function deleteRule(nameEnc){
+  const name = decodeURIComponent(nameEnc);
+  const ok = await askConfirm({title: t('settings.rulesDeleteTitle'), text: t('settings.rulesDeleteText', {name: name}), ok: t('settings.remove'), cancel: t('common.cancel')});
+  if(!ok) return;
+  try{
+    const r = await fetch('/api/rules/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: name})});
+    const d = await r.json();
+    if(r.ok && d.ok){ await renderPrompt(); setStatus(t('settings.rulesDeleted'), 'ok'); }
+    else setStatus(d.error || 'error', 'err');
+  }catch(e){ setStatus('' + e, 'err'); }
 }
 
 async function savePrompt(){
   const val = (document.getElementById('spPrompt') || {}).value || '';
+  const ext = (document.getElementById('spExtra') || {}).value || '';
   setStatus(t('settings.saving'));
   try{
     const r = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({system_prompt: val})});
+      body: JSON.stringify({system_prompt: val, prompt_extra: ext})});
     if(r.ok) setStatus(val.trim() ? t('settings.promptSaved') : t('settings.promptCleared'), 'ok');
     else setStatus('error', 'err');
   }catch(e){ setStatus('' + e, 'err'); }
@@ -6083,6 +6216,19 @@ function toggleDefault(){
   const el = document.getElementById('spDefault');
   if(!el) return;
   el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function toggleFinal(){
+  const el = document.getElementById('spFull');
+  if(!el) return;
+  if(el.style.display !== 'none'){ el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.textContent = t('settings.loading');
+  try{
+    const d = await (await fetch('/api/prompt/full')).json();
+    if(d && d.ok !== false){ el.textContent = d.text || ''; }
+    else el.textContent = (d && d.error) || 'error';
+  }catch(e){ el.textContent = '' + e; }
 }
 
 /* init language (EN by default) */

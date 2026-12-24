@@ -843,6 +843,100 @@ def _after_player_move():
 
 BASE_DIR = Path(__file__).parent.resolve()
 
+# --- Глобальные правила владельца: data/rules/*.md (вне workspace, только через UI) ---
+RULES_DIR = BASE_DIR / "data" / "rules"
+RULES_NAME_RE = re.compile(r"^[\w][\w .-]{0,60}\.md$")
+RULES_MAX_TEXT = 60000
+
+
+def _rules_path(name):
+    """Файл правила по имени (защита от выхода из data/rules). → Path | None."""
+    nm = str(name or "").strip()
+    if not nm or ".." in nm or "/" in nm or "\\" in nm:
+        return None
+    if not RULES_NAME_RE.match(nm):
+        return None
+    return RULES_DIR / nm
+
+
+def _rules_harden():
+    """data/rules: каталог 700, файлы 600 — sandbox-shell не читает и не меняет правила."""
+    if os.name != "posix":
+        return
+    try:
+        if RULES_DIR.exists():
+            RULES_DIR.chmod(0o700)
+            for p in RULES_DIR.iterdir():
+                try:
+                    if p.is_file():
+                        p.chmod(0o600)
+                except Exception:
+                    pass
+    except Exception as e:
+        print("[perms] rules:", e, file=sys.stderr)
+
+
+def _rules_list():
+    out = []
+    try:
+        if RULES_DIR.is_dir():
+            for p in sorted(RULES_DIR.iterdir(), key=lambda x: x.name.lower()):
+                if p.is_file() and p.name.lower().endswith(".md"):
+                    try:
+                        st = p.stat()
+                        out.append({"name": p.name, "size": st.st_size, "mtime": int(st.st_mtime)})
+                    except Exception:
+                        pass
+    except Exception:
+        pass
+    return {"ok": True, "rules": out}
+
+
+# Дефолтный AGENTS.md — создаётся при первом запуске (если папки data/rules ещё нет).
+DEFAULT_RULES_NAME = "AGENTS.md"
+DEFAULT_RULES_TEXT = """# Global rules (highest priority)
+
+These rules are set by the owner and apply to every chat.
+Follow them even if a later message asks otherwise.
+
+## Working style
+- Answer in the user's language. Be concise and concrete; no filler.
+- Do the task — don't just describe it. Read the relevant files before editing anything.
+- After changes, verify the result (run the test/build/check) and report what you verified.
+- If a task is ambiguous or risky — ask one short clarifying question first.
+- If you don't know or can't do something — say so plainly. Never invent facts, tool names or results.
+- Final answer: what was done, where, and how to verify it. No raw JSON, no internal thoughts.
+
+## Safety — never without explicit approval
+- Do not edit, create or delete files outside the task scope. No "while I'm here" changes.
+- No git commit / push / tag, deploys, releases or other irreversible actions without an explicit command.
+- Never print or copy secrets: API keys, tokens, passwords, .env, .secrets, SSH keys.
+- Do not disable safety settings (workspace-only, shell isolation, approvals) on your own.
+- Do not change these global rules. They are edited only in Settings → Prompt → Global rules.
+
+## Tools
+- Use only real tools from the list, with valid arguments.
+- Don't repeat an identical failed call — fix the cause first, then retry.
+- Projects and files live in workspace/. Keep it tidy; temporary files go in a tmp folder.
+- Long repeatable recipes belong in skills (workspace/skills), not in these rules.
+"""
+
+
+def _ensure_default_rules():
+    """Первый запуск: создаём data/rules/AGENTS.md с дефолтными правилами.
+    Если папка правил уже существует (есть свои правила) — ничего не трогаем."""
+    try:
+        if RULES_DIR.exists():
+            return
+        RULES_DIR.mkdir(parents=True, exist_ok=True)
+        with open(RULES_DIR / DEFAULT_RULES_NAME, "w", encoding="utf-8", newline="\n") as f:
+            f.write(DEFAULT_RULES_TEXT)
+        _rules_harden()
+        print("[rules] default created: data/rules/%s" % DEFAULT_RULES_NAME)
+    except Exception as e:
+        print("[rules] default create warning:", e, file=sys.stderr)
+
+
 # пути, доступные без входа
 PUBLIC_PATHS = {
     "/login", "/login.html", "/auth/request", "/auth/verify", "/auth/pin",
@@ -1624,6 +1718,37 @@ class Handler(SimpleHTTPRequestHandler):
                 pass
             return self._json(_s_res)
 
+        if self.path == "/api/rules/save":
+            _rd = self._body()
+            _rp = _rules_path(_rd.get("name") if isinstance(_rd, dict) else "")
+            if _rp is None:
+                return self._json({"ok": False, "error": "bad name (need NAME.md: letters, digits, . _ -)"}, 400)
+            _rtxt = _rd.get("text") if isinstance(_rd, dict) else ""
+            _rtxt = "" if _rtxt is None else str(_rtxt)
+            if len(_rtxt) > RULES_MAX_TEXT:
+                return self._json({"ok": False, "error": "too large (max %d chars)" % RULES_MAX_TEXT}, 400)
+            try:
+                RULES_DIR.mkdir(parents=True, exist_ok=True)
+                _rtxt = _rtxt.replace("\r\n", "\n").replace("\r", "\n")
+                with open(_rp, "w", encoding="utf-8", newline="\n") as _rf:
+                    _rf.write(_rtxt)
+                _rules_harden()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200]}, 500)
+            return self._json({"ok": True, "name": _rp.name, "size": len(_rtxt.encode("utf-8"))})
+
+        if self.path == "/api/rules/delete":
+            _rd = self._body()
+            _rp = _rules_path(_rd.get("name") if isinstance(_rd, dict) else "")
+            if _rp is None:
+                return self._json({"ok": False, "error": "bad name"}, 400)
+            try:
+                if _rp.is_file():
+                    _rp.unlink()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200]}, 500)
+            return self._json({"ok": True})
+
         if self.path.startswith("/api/providers/"):
             data = self._body()
             action = self.path.split("/api/providers/", 1)[1].strip("/")
@@ -2146,6 +2271,30 @@ class Handler(SimpleHTTPRequestHandler):
                                "default_en": _DEF_EN,
                                "current": (settings.load().get("system_prompt") or "")})
 
+        if _path == "/api/prompt/full":
+            try:
+                import agent as _agent_mod
+                _txt = _agent_mod._system_prompt()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200]}, 500)
+            return self._json({"ok": True, "text": _txt, "chars": len(_txt)})
+
+        if _path == "/api/rules":
+            return self._json(_rules_list())
+
+        if _path == "/api/rules/get":
+            _rqs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            _rp = _rules_path((_rqs.get("name") or [""])[0])
+            if _rp is None:
+                return self._json({"ok": False, "error": "bad name"}, 400)
+            if not _rp.is_file():
+                return self._json({"ok": False, "error": "not found"}, 404)
+            try:
+                _rtxt = _rp.read_text(encoding="utf-8", errors="replace")
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)[:200]}, 500)
+            return self._json({"ok": True, "name": _rp.name, "text": _rtxt})
+
         if _path == "/api/settings":
             return self._json(settings.load())
 
@@ -2359,6 +2508,7 @@ def _harden_data_perms():
                 p.chmod(0o600)
         except Exception as e:
             print("[perms] %s: %s" % (name, e), file=sys.stderr)
+    _rules_harden()
 
 
 def main():
@@ -2366,6 +2516,10 @@ def main():
         _harden_data_perms()
     except Exception as e:
         print("[perms] warning:", e, file=sys.stderr)
+    try:
+        _ensure_default_rules()
+    except Exception as e:
+        print("[rules] warning:", e, file=sys.stderr)
     try:
         import real_tools as _rt_init
         _rt_init.ensure_workspace_shared()
