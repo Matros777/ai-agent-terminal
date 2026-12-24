@@ -23,7 +23,7 @@ Most "AI agent" projects ship an empty chat and a configuration puzzle: MCP serv
 API keys, environment files. This one ships **working tools out of the box** and asks for one thing —
 your model provider key.
 
-- **36 built-in tools, already wired** — each with a description the model can use immediately
+- **37 built-in tools, already wired** — each with a description the model can use immediately
 - **MCP without config pain** — Settings → MCP (stdio + streamable HTTP, presets, per-tool toggles),
   or just ask the agent in chat to connect a server; it proposes a confirmation card first
 - **Playwright MCP preinstalled** — headless Chromium inside the container: open pages, read the DOM,
