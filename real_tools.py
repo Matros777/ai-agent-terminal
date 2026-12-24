@@ -48,6 +48,22 @@ WORKSPACE_DIR.mkdir(exist_ok=True)
 MEMORY_FILE = BASE_DIR / "memory.json"
 SANDBOX_USER = os.environ.get("SANDBOX_USER", "sandbox")
 
+# Служебные каталоги, в которые не заходим при рекурсивном обходе (search_text, glob).
+# Явно указанный path не ограничивается (исключение — .secrets, см. DENY_PATH_PARTS).
+SKIP_DIRS = {".git", ".secrets", "node_modules", "__pycache__", ".venv", "venv",
+             "dist", "build", ".mypy_cache", ".pytest_cache"}
+# Секреты (SSH-ключи, токены) — запрещены для всех файловых инструментов.
+DENY_PATH_PARTS = {".secrets"}
+
+
+def _in_skip_dir(root: Path, p: Path) -> bool:
+    """True, если файл лежит внутри служебной папки из SKIP_DIRS (относительно root)."""
+    try:
+        parts = p.relative_to(root).parts[:-1]
+    except Exception:
+        parts = p.parts[:-1]
+    return any(part in SKIP_DIRS for part in parts)
+
 
 def _setting_flag(key: str, default: bool) -> bool:
     try:
@@ -76,6 +92,9 @@ def _isolate_shell_on() -> bool:
 def _guard_path(raw: str, base: Path = None):
     """Путь с учётом настройки «Только рабочая папка». → (Path, None) или (None, 'ОШИБКА...')."""
     raw = (raw or "").strip()
+    if raw and any(part in DENY_PATH_PARTS for part in Path(raw.replace("\\", "/")).parts):
+        return None, ("ОШИБКА: доступ запрещён — папка .secrets содержит ключи и токены "
+                      "и не доступна файловым инструментам: " + raw)
     if _workspace_only():
         if raw:
             p = Path(raw).expanduser()
@@ -667,10 +686,21 @@ def _write_text_direct(path: Path, content: str, append: bool = False, enc: str 
         return False, e
 
 
-def _read_text_auto(path: Path):
-    """Прочитать текст с автоопределением кодировки (utf-8-sig / utf-8 / cp1251).
-    Переводы строк нормализуются к \n. → (text, encoding)."""
-    raw = path.read_bytes()
+def _decode_text_auto(raw: bytes, partial: bool = False):
+    """Декодировать байты с автоопределением кодировки (utf-8-sig / utf-8 / cp1251).
+    Переводы строк нормализуются к \n. → (text, encoding).
+    partial=True — байты прочитаны не целиком (обрезаны по лимиту): пробуем отбросить
+    до 3 байт в конце, чтобы не сломать многобайтовый символ UTF-8 на границе."""
+    if partial:
+        for cut in range(0, 4):
+            chunk = raw[:len(raw) - cut] if cut else raw
+            if not chunk:
+                break
+            try:
+                e = "utf-8-sig" if chunk.startswith(b"\xef\xbb\xbf") else "utf-8"
+                return chunk.decode(e).replace("\r\n", "\n").replace("\r", "\n"), e
+            except UnicodeDecodeError:
+                continue
     text, enc = None, "utf-8"
     if raw.startswith(b"\xef\xbb\xbf"):
         try:
@@ -687,6 +717,11 @@ def _read_text_auto(path: Path):
     if text is None:
         text, enc = raw.decode("utf-8", errors="replace"), "utf-8"
     return text.replace("\r\n", "\n").replace("\r", "\n"), enc
+
+
+def _read_text_auto(path: Path):
+    """Прочитать текст целиком с автоопределением кодировки. → (text, encoding)."""
+    return _decode_text_auto(path.read_bytes())
 
 
 def _write_text_shared(path: Path, content: str, append: bool = False, enc: str = "utf-8"):
@@ -897,16 +932,26 @@ def tool_list_dir(args: dict) -> str:
     if perr:
         return perr
     try:
+        limit = max(1, int(args.get("limit") or 200))
+    except Exception:
+        limit = 200
+    show_hidden = bool(args.get("hidden", False))
+    try:
         entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+        if not show_hidden:
+            entries = [e for e in entries if not e.name.startswith(".")]
         if not entries:
             return "(каталог пуст)"
         lines = []
-        for e in entries:
+        for e in entries[:limit]:
             if e.is_dir():
                 lines.append(f"  {e.name}/")
             else:
                 size = e.stat().st_size
                 lines.append(f"  {e.name}  ({size} байт)")
+        if len(entries) > limit:
+            lines.append(f"  …ещё объектов: {len(entries) - limit} (показано {limit} из {len(entries)}; "
+                         "увеличьте limit или смотрите подпапки)")
         return "\n".join(lines)
     except FileNotFoundError:
         return f"ОШИБКА: каталог не найден: {path}"
@@ -926,26 +971,47 @@ def tool_search_text(args: dict) -> str:
         return f"ОШИБКА regex: {e}"
     if not root.exists():
         return f"ОШИБКА: путь не найден: {root}"
+    try:
+        limit = max(1, int(args.get("limit") or 40))
+    except Exception:
+        limit = 40
     # path может быть как каталогом, так и отдельным файлом
-    candidates = [root] if root.is_file() else sorted(root.rglob("*"))
+    if root.is_file():
+        candidates = [root]
+    else:
+        candidates = []
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+            for fn in sorted(filenames):
+                candidates.append(Path(dirpath) / fn)
     hits = []
+    truncated = False
     try:
         for p in candidates:
             try:
                 if not p.is_file() or p.stat().st_size > 2_000_000:
                     continue
-                for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                with open(p, "rb") as f:
+                    if b"\x00" in f.read(4096):
+                        continue
+                txt, _enc = _read_text_auto(p)
+                for i, line in enumerate(txt.splitlines(), 1):
                     if rx.search(line):
                         hits.append(f"{p}:{i}: {line.strip()[:160]}")
-                        if len(hits) >= 40:
+                        if len(hits) >= limit:
+                            truncated = True
                             break
             except Exception:
                 continue
-            if len(hits) >= 40:
+            if truncated:
                 break
     except FileNotFoundError:
         return f"ОШИБКА: путь не найден: {root}"
-    return "\n".join(hits) if hits else "Ничего не найдено"
+    if not hits:
+        return "Ничего не найдено"
+    if truncated:
+        hits.append(f"…показано {limit} совпадений (лимит; увеличьте limit)")
+    return "\n".join(hits)
 
 
 def tool_http_get(args: dict) -> str:
@@ -2207,9 +2273,18 @@ def tool_file_info(args: dict) -> str:
             if b"\x00" in head:
                 out.append("тип: бинарный (не текст)")
             else:
-                txt, enc = _read_text_auto(path)
+                # статистику текста считаем по первым 2 МБ — большие файлы не читаем целиком
+                TEXT_HEAD_LIMIT = 2 * 1024 * 1024
+                partial = st.st_size > TEXT_HEAD_LIMIT
+                with open(path, "rb") as f:
+                    raw_head = f.read(TEXT_HEAD_LIMIT)
+                txt, enc = _decode_text_auto(raw_head, partial=partial)
                 nl = txt.count("\n") + (1 if txt and not txt.endswith("\n") else 0)
-                out.append(f"текст: {len(txt)} символов, {nl} строк, кодировка {enc}")
+                if partial:
+                    out.append(f"текст: первые {TEXT_HEAD_LIMIT} байт — {len(txt)} символов, {nl} строк, "
+                               f"кодировка {enc} (файл больше 2 МБ: оценка по первым 2 МБ)")
+                else:
+                    out.append(f"текст: {len(txt)} символов, {nl} строк, кодировка {enc}")
         except Exception:
             pass
         return "\n".join(out)
@@ -2232,15 +2307,20 @@ def tool_glob(args: dict) -> str:
     files = []
     try:
         for p in root.glob(pattern):
-            if p.is_file():
-                files.append(str(p.relative_to(root)))
-                if len(files) >= limit:
-                    break
+            if not p.is_file():
+                continue
+            if _in_skip_dir(root, p):
+                continue
+            files.append(str(p.relative_to(root)))
     except Exception as e:
         return f"ОШИБКА: {e}"
     if not files:
         return f"Ничего не найдено по маске {pattern} в {root}"
-    return f"{root}: найдено {len(files)} файлов\n" + "\n".join(sorted(files))
+    files.sort()
+    head = f"{root}: найдено {len(files)} файлов"
+    if len(files) > limit:
+        head += f", показаны первые {limit} (увеличьте limit)"
+    return head + "\n" + "\n".join(files[:limit])
 
 
 def tool_mcp_propose(args: dict) -> str:
@@ -2400,17 +2480,17 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "list_dir": {
         "fn": tool_list_dir,
-        "description": "Список файлов каталога",
-        "args": '{"path": "."}',
+        "description": "Список файлов каталога (limit — сколько показать, hidden=true — включая скрытые)",
+        "args": '{"path": ".", "limit": 200, "hidden": false}',
     },
     "search_text": {
         "fn": tool_search_text,
-        "description": "Найти текст/regex в файлах (path — папка или отдельный файл)",
-        "args": '{"pattern": "...", "path": "."}',
+        "description": "Найти текст/regex в файлах (path — папка или отдельный файл; служебные папки .git/.secrets/node_modules пропускаются, limit — лимит совпадений)",
+        "args": '{"pattern": "...", "path": ".", "limit": 40}',
     },
     "file_info": {
         "fn": tool_file_info,
-        "description": "Мета-информация о файле без чтения содержимого: размер, mime, sha256, для текста — кодировка/строки, для изображений — размеры, для PDF — страницы, для архивов — список файлов",
+        "description": "Мета-информация о файле без чтения содержимого целиком: размер, mime, sha256, для текста — кодировка/строки (для больших файлов — по первым 2 МБ), для изображений — размеры, для PDF — страницы, для архивов — список файлов",
         "args": '{"path": "..."}',
     },
     "http_get": {
