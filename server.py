@@ -2335,7 +2335,37 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json({"error": "not found"}, 404)
 
 
+def _harden_data_perms():
+    """Права на data/: вход без листинга (711), база chats.db — 644 (sandbox читает для бэкапа),
+    секреты (настройки, ключи, MCP, cron, Telegram, auth) — 600 (sandbox не читает)."""
+    if os.name != "posix":
+        return
+    d = BASE_DIR / "data"
+    try:
+        d.chmod(0o711)
+    except Exception as e:
+        print("[perms] data:", e, file=sys.stderr)
+    db = d / "chats.db"
+    try:
+        if db.exists():
+            db.chmod(0o644)
+    except Exception as e:
+        print("[perms] chats.db:", e, file=sys.stderr)
+    for name in ("auth.db", "settings.json", "mcp.json", "providers.json", "cron.json",
+                 "telegram_bot.json", "tunnel.json"):
+        try:
+            p = d / name
+            if p.exists():
+                p.chmod(0o600)
+        except Exception as e:
+            print("[perms] %s: %s" % (name, e), file=sys.stderr)
+
+
 def main():
+    try:
+        _harden_data_perms()
+    except Exception as e:
+        print("[perms] warning:", e, file=sys.stderr)
     try:
         import real_tools as _rt_init
         _rt_init.ensure_workspace_shared()

@@ -100,6 +100,10 @@ def init():
             CREATE INDEX IF NOT EXISTS idx_attempts ON attempts(kind, ip, ts);
             """
         )
+    try:
+        DB_PATH.chmod(0o600)   # auth.db (коды входа, сессии, PIN) — только владелец, sandbox не читает
+    except Exception:
+        pass
 
 
 # ---------- служебное ----------

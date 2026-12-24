@@ -33,11 +33,12 @@ WORKDIR /app
 COPY . .
 
 # workspace — единственный каталог, доступный sandbox-пользователю (shell)
-# data (база, настройки, ключи) и .env (через env_file, не копируется) sandbox не видит
+# data: вход без листинга (711) — sandbox может открыть только базу chats.db (644, бэкапы),
+# а настройки, ключи, MCP-env, cron, auth.db — 600 (server.py выставляет их на старте); .env (env_file) не копируется
 RUN mkdir -p /app/data /app/generated /app/workspace \
     && chown -R app:app /app \
     && chmod -R go-w /app \
-    && chmod 700 /app/data \
+    && chmod 711 /app/data \
     && chown -R app:sandbox /app/workspace \
     && chmod -R g+rwX /app/workspace \
     && find /app/workspace -type d -exec chmod g+s {} +
