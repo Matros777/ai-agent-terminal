@@ -2621,7 +2621,11 @@ pre::-webkit-scrollbar-thumb:hover { background: #4a4a4a; background-clip: paddi
   margin-right: -301px; transition: margin-right 0.28s ease;
 }
 body.files-open .files-panel { margin-right: 0; }
-.fp-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+/* 2026-12-25 (БОСС): шапка панели Files. Мобильная версия — как была (заголовок + кнопки Upload под ним).
+   На десктопе (>=861px) шапка 68px, как topbar: линия под ней идёт ровно в уровень с линией шапки
+   (от логотипа), а кнопки Upload file / Upload image помещаются ВНУТРИ шапки над линией. */
+.fp-head { display: flex; flex-direction: column; gap: 0; padding: 0; border-bottom: 0; box-sizing: border-box; }
+.fp-head-row { display: flex; align-items: center; gap: 6px; padding: 12px 10px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .fp-title { flex: 1; font-family: 'Orbitron', sans-serif; font-size: 10.5px; letter-spacing: 1.4px; color: #cdbba4; text-transform: uppercase; }
 .fp-btn {
   width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
@@ -2635,6 +2639,12 @@ body.files-open .files-panel { margin-right: 0; }
   padding: 6px 8px; border-radius: 7px; cursor: pointer;
   background: #141414; border: 1px solid rgba(255, 255, 255, 0.10); color: #d6c4ab;
   font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px;
+}
+@media (min-width: 861px) {
+  .fp-head { height: 68px; padding: 6px 10px; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  .fp-head-row { padding: 0; border-bottom: 0; }
+  .fp-tools { padding: 0; }
+  .fp-tools button { padding: 4px 8px; font-size: 10px; }
 }
 .fp-tools button:hover { background: #1c1c1c; border-color: rgba(205, 187, 164, 0.45); }
 .fp-path { padding: 8px 10px 4px; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
@@ -2926,7 +2936,7 @@ body.files-open .files-panel { margin-right: 0; }
 .fp-term-body { border-top: 1px solid rgba(255, 255, 255, 0.05); min-height: 0; }
 .fp-term.collapsed .fp-term-body { display: none; }
 .fp-term-screen {
-  height: 228px; max-height: 35dvh; overflow-y: auto; overscroll-behavior: contain;
+  height: 208px; max-height: 35dvh; overflow-y: auto; overscroll-behavior: contain;
   padding: 8px 10px; background: #030303;
   font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11px; line-height: 1.5; color: #d6d6d6;
   white-space: normal; word-break: break-word;
@@ -4076,6 +4086,7 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   box-shadow: inset 1px 0 0 rgba(255,255,255,.04), -2px 0 12px rgba(0,0,0,.9);
 }
 .fp-head { border-bottom-color: #141414; }
+.fp-head-row { border-bottom-color: #141414; }
 .fp-term-body { border-top-color: #111111; }
 
 /* 2026-12-22 (БОСС): фон — чистый чёрный (#000000, как у ChatGPT); топбар без серой полупрозрачности */
