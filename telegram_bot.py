@@ -68,6 +68,25 @@ def _save_state(st: dict) -> None:
     tmp.replace(STATE_FILE)
 
 
+def _remember_chat(tg_id_s: str) -> None:
+    """Запомнить chat id последнего написавшего боту — для кнопки «Узнать chat ID» в Настройках."""
+    try:
+        with _LOCK:
+            st = _load_state()
+            if str(st.get("last_chat") or "") != str(tg_id_s or ""):
+                st["last_chat"] = str(tg_id_s or "")
+                _save_state(st)
+    except Exception:
+        pass
+
+
+def last_seen_chat() -> str:
+    """Chat id последнего написавшего боту (пусто, если ещё никто не писал)."""
+    with _LOCK:
+        st = _load_state()
+        return str(st.get("last_chat") or "")
+
+
 # ----------------------------------------------------------------------------
 # Settings
 # ----------------------------------------------------------------------------
@@ -408,6 +427,7 @@ def _handle_callback(token: str, cb: dict) -> None:
     if tg_id is None:
         return
     tg_id_s = str(tg_id)
+    _remember_chat(tg_id_s)
     allowed = _allowed_chat()
     if not allowed or tg_id_s != allowed:
         return
@@ -535,7 +555,7 @@ def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) 
 # ----------------------------------------------------------------------------
 # Bot profile (description / short description / commands / avatar logo)
 # ----------------------------------------------------------------------------
-PROFILE_VERSION = "6"
+PROFILE_VERSION = "7"
 BOT_NAME = "AI Agent Terminal"
 BOT_SHORT_DESCRIPTION = (
     "Self-hosted AI agent: 37 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
@@ -547,7 +567,7 @@ BOT_UNIFIED_TEXT = (
     "🗂 Sessions are saved to History with a Telegram badge.\n"
     "⚙️ Token and chat ID are set in Settings → General, not in code; only your chat ID is allowed.\n"
     "🔒 Self-hosted: your keys and data stay on your machine.\n\n"
-    "Commands: /new · /model · /stop · /status · /compact · /id · /help"
+    "Commands: /new · /model · /stop · /status · /compact · /help"
 )
 BOT_DESCRIPTION = BOT_UNIFIED_TEXT
 BOT_COMMANDS = [
@@ -557,7 +577,6 @@ BOT_COMMANDS = [
     {"command": "stop", "description": "Stop the current answer"},
     {"command": "status", "description": "Current model and state"},
     {"command": "compact", "description": "Compact old messages into a summary"},
-    {"command": "id", "description": "Show this chat ID"},
     {"command": "help", "description": "How to use the bot"},
 ]
 
@@ -1348,6 +1367,7 @@ def _handle_update(token: str, update: dict) -> None:
     if tg_id is None:
         return
     tg_id_s = str(tg_id)
+    _remember_chat(tg_id_s)
     allowed = _allowed_chat()
     if not allowed:
         _send_raw(token, tg_id, "⚙ This bot is not configured yet. Add your Telegram chat ID in AI Agent Terminal → Settings → General.")
@@ -1361,8 +1381,6 @@ def _handle_update(token: str, update: dict) -> None:
         cmd = text.split()[0].split("@")[0].lower()
         if cmd in ("/start", "/help"):
             _send_welcome(token, tg_id)
-        elif cmd == "/id":
-            _send_raw(token, tg_id, "Chat ID: %s" % tg_id_s)
         elif cmd == "/new":
             _reset_session(tg_id_s)
             _send_raw(token, tg_id, "New session started. Your next message will create a new Telegram chat in history.")
@@ -1375,7 +1393,7 @@ def _handle_update(token: str, update: dict) -> None:
         elif cmd == "/compact":
             _cmd_compact(token, tg_id, tg_id_s)
         else:
-            _send_raw(token, tg_id, "Unknown command. Send a task as text, or use /new, /model, /stop, /status, /compact, /id, /help.")
+            _send_raw(token, tg_id, "Unknown command. Send a task as text, or use /new, /model, /stop, /status, /compact, /help.")
         return
 
     # voice / audio message → speech recognition (pydub + SpeechRecognition)

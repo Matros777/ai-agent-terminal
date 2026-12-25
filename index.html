@@ -655,7 +655,11 @@ const I18N = {
     "settings.promptTab": "Prompt",
     "settings.tgTitle": "Telegram bot",
     "settings.tgToken": "Bot token (@BotFather)",
-    "settings.tgChat": "Owner Chat ID (@userinfobot)",
+    "settings.tgChat": "Owner Chat ID",
+    "settings.tgDetect": "Detect chat ID",
+    "settings.tgDetecting": "Checking Telegram…",
+    "settings.tgFound": "Chat ID: {id} — press Save to apply.",
+    "settings.tgNotFound": "No messages yet — send /start to the bot in Telegram, then press again.",
     "settings.tgHint": "Set the bot token and your chat ID and save — the bot starts automatically (no restart) and sets its own name, description, commands and logo avatar. Write to the bot in Telegram: text, photos (vision) or voice messages (speech recognition) — the agent runs with all tools (Playwright, image generation, MCP, skills, crypto, SEO) and replies with formatted Markdown and images. Each Telegram session is saved in History with a Telegram badge. Only this chat ID can use the bot. Token and chat ID are stored in settings (data/settings.json), never in code. Bot status messages are in English.",
     "guide.s18t": "18. Mini terminal in the Files panel — run scripts and servers live",
     "guide.s18b": "The bottom of the <b>📁 Files</b> panel has a mini terminal window: a green prompt like <code>sandbox@open-terminal:~/x402-site$</code> and a single scrollable screen where both command output and the prompt live together (▾ in the TERMINAL header collapses it and gives the file list more room). It is a real shell: commands run inside the container as the unprivileged <b>sandbox</b> user with the working folder inside <b>workspace</b> (with Shell isolation ON); <code>cd folder</code>, <code>cd ..</code>, <code>cd folder &amp;&amp; command</code>, pipes (|), redirects (&gt;), &amp;&amp; and ↑ / ↓ history all work, Enter runs. Output is streamed live (SSE): for example <code>python3 -m http.server 8099 --bind 127.0.0.1</code> shows the server start line and request logs immediately; long commands display <b>… running…</b> and a red <b>■</b> button — press it to stop (kills the process and its children, <code>^C</code> + <code>[stopped]</code>, prompt returns with the current folder). Timeout is 30 minutes. Limitations: no TTY/stdin, so vim, nano, less, htop, password prompts and interactive input() do not work; there is no Ctrl+C (use ■) and no Tab completion; apt-get is unavailable (sandbox has no root), but <b>pip3 install --user</b>, a venv in workspace and local <b>npm install</b>/<b>npx</b> work — Python 3.12, Node 22, git, curl, jq, ffmpeg, ImageMagick, rsvg-convert, chromium and sqlite3 are preinstalled. With Approvals ON, dangerous commands (rm -rf, git push --force, curl | sh, chmod 777, etc.) are blocked. The server runs inside the container, so arbitrary ports are not exposed outside — use ▶ Live to preview HTML pages.",
@@ -1105,7 +1109,11 @@ const I18N = {
     "settings.promptTab": "Промпт",
     "settings.tgTitle": "Telegram-бот",
     "settings.tgToken": "Токен бота (@BotFather)",
-    "settings.tgChat": "Chat ID владельца (@userinfobot)",
+    "settings.tgChat": "Chat ID владельца",
+    "settings.tgDetect": "Узнать chat ID",
+    "settings.tgDetecting": "Проверяю Telegram…",
+    "settings.tgFound": "Chat ID: {id} — нажми «Сохранить».",
+    "settings.tgNotFound": "Сообщений ещё нет — напиши боту /start в Telegram и нажми ещё раз.",
     "settings.tgHint": "Укажи токен бота и свой chat ID и сохрани — бот запустится автоматически, без перезапуска и сам установит имя, описание, команды и аватар-логотип. Напиши боту в Telegram: текст, фото (vision) или голосовое сообщение (распознавание речи) — агент выполнит задачу со всеми инструментами (Playwright, генерация изображений, MCP, скиллы, крипта, SEO) и ответит с markdown-форматированием и картинками. Каждая Telegram-сессия сохраняется в Истории с пометкой Telegram. Пользоваться ботом может только указанный chat ID. Токен и chat ID хранятся в настройках (data/settings.json), а не в коде. Статусные сообщения бота — на английском.",
     "guide.s18t": "18. Мини-терминал в панели Файлы — запуск скриптов и серверов вживую",
     "guide.s18b": "Внизу панели <b>📁 Файлы</b> — окно мини-терминала: зелёный prompt вида <code>sandbox@open-terminal:~/x402-site$</code> и единый прокручиваемый экран, где вместе идут вывод команд и prompt (кнопка ▾ в шапке TERMINAL сворачивает его, освобождая место списку файлов). Это настоящий shell: команды выполняются в контейнере от непривилегированного пользователя <b>sandbox</b>, рабочий каталог — внутри <b>workspace</b> (при включённой «Изоляции shell»); работают <code>cd папка</code>, <code>cd ..</code>, <code>cd папка &amp;&amp; команда</code>, пайпы (|), редиректы (&gt;), &amp;&amp; и история команд ↑ / ↓, запуск — Enter. Вывод стримится в реальном времени (SSE): например, <code>python3 -m http.server 8099 --bind 127.0.0.1</code> сразу показывает строку старта и логи запросов; у долгих команд внизу <b>… running…</b> и красная кнопка <b>■</b> — нажатие останавливает процесс и его потомков (<code>^C</code> + <code>[stopped]</code>, prompt возвращается с текущей папкой). Таймаут — 30 минут. Ограничения: нет TTY/stdin — vim, nano, less, htop, ввод паролей и интерактивный input() не работают; нет Ctrl+C (используйте ■) и автодополнения Tab; apt-get недоступен (у sandbox нет root), но работают <b>pip3 install --user</b>, venv в workspace и локальные <b>npm install</b>/<b>npx</b> — Python 3.12, Node 22, git, curl, jq, ffmpeg, ImageMagick, rsvg-convert, chromium и sqlite3 уже стоят. При включённом Approvals опасные команды (rm -rf, git push --force, curl | sh, chmod 777 и т.п.) блокируются. Сервер запускается внутри контейнера, произвольные порты наружу не проброшены — для просмотра HTML используйте ▶ Live.",
@@ -5437,7 +5445,9 @@ async function renderGeneral(){
     + '<div class="set-row"><label>' + t('settings.tgToken') + '</label>'
     + '<input id="sgTgToken" type="password" placeholder="123456:ABC..." value="' + escapeHtml(cfg.telegram_bot_token || '') + '"></div>'
     + '<div class="set-row"><label>' + t('settings.tgChat') + '</label>'
-    + '<input id="sgTgChat" placeholder="123456789" value="' + escapeHtml(cfg.telegram_chat_id || '') + '"></div>'
+    + '<input id="sgTgChat" placeholder="123456789" value="' + escapeHtml(cfg.telegram_chat_id || '') + '">'
+    + '<button class="set-btn" type="button" onclick="detectTgChat()">' + t('settings.tgDetect') + '</button></div>'
+    + '<div class="set-hint" id="sgTgDetectHint"></div>'
     + '<div class="set-hint">' + t('settings.tgHint') + '</div>'
     + '<div class="set-sub">' + t('settings.authTitle') + '</div>'
     + '<div class="set-row"><label>' + t('settings.authEmail') + '</label>'
@@ -5571,6 +5581,25 @@ function syncFullAccessUI(){
   ws.disabled = on; iso.disabled = on;
   ws.style.opacity = on ? '.45' : '';
   iso.style.opacity = on ? '.45' : '';
+}
+
+/* Кнопка «Узнать chat ID»: берёт chat id последнего написавшего боту (нужно написать боту /start) */
+async function detectTgChat(){
+  const inp = document.getElementById('sgTgChat');
+  const hint = document.getElementById('sgTgDetectHint');
+  if (hint) hint.textContent = t('settings.tgDetecting');
+  try {
+    const r = await fetch('/api/telegram/detect_chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: '{}'});
+    const d = await r.json();
+    if (d.ok && d.chat_id) {
+      if (inp) inp.value = d.chat_id;
+      if (hint) hint.textContent = t('settings.tgFound', {id: d.chat_id});
+    } else {
+      if (hint) hint.textContent = d.error || t('settings.tgNotFound');
+    }
+  } catch(e) {
+    if (hint) hint.textContent = String(e);
+  }
 }
 
 async function saveGeneral(){

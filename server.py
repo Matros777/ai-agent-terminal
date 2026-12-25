@@ -1800,6 +1800,17 @@ class Handler(SimpleHTTPRequestHandler):
                                          chat_id=(data.get("chat_id") or "").strip() or None)
             return self._json(res, 200 if res.get("ok") else 400)
 
+        if self.path == "/api/telegram/detect_chat":
+            # Chat ID последнего, кто написал боту (нужно написать боту /start) — для кнопки «Узнать chat ID»
+            try:
+                cid = telegram_bot.last_seen_chat()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+            if cid:
+                return self._json({"ok": True, "chat_id": cid})
+            return self._json({"ok": False,
+                               "error": "No messages yet — send /start to the bot in Telegram, then press again."}, 404)
+
         if self.path == "/api/mcp/save":
             data = self._body()
             res = mcp_client.save_server(data)
