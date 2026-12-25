@@ -466,9 +466,9 @@ def _execute_job(job_id: str):
         _ch.add_message(cid, "assistant", final or ("⚠ " + err))
         try:
             import compactor
-            compactor.schedule(cid)
+            compactor.maybe_request(cid)
         except Exception as e:
-            print("[compact] schedule error:", e)
+            print("[compact] request error:", e)
         with _LOCK:
             obj = _load()
             for j in obj["jobs"]:

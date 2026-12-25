@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
 """
-compactor.py — автоматическое сжатие старой истории чата в блок-саммари.
+compactor.py — сжатие старой истории чата в блок-саммари ПО ПОДТВЕРЖДЕНИЮ пользователя.
 
-Как только в чате набирается COMPACT_BATCH (128) несжатых сообщений, ровно эти 128
-самых старых сообщений сжимаются текущей выбранной моделью в краткое саммари
-(таблица summaries в chats.db) и помечаются compacted=1 (в UI-чате не показываются,
-вместо них — полоска «сжато»). В контекст модели вместо сжатых сообщений уходит
-блок «СЖАТАЯ ИСТОРИЯ» (последнее саммари чата) + последние несжатые сообщения.
-Полные тексты остаются в базе и доступны агенту через chat_history.
+Как только в чате набирается COMPACT_BATCH (128) несжатых сообщений, сжатие НЕ запускается
+само: в чате появляется уведомление (флаг compact_pending в таблице chats) с кнопками
+«Сжать» / «Не сжимать». Если пользователь подтвердил — ровно 128 самых старых сообщений
+сжимаются текущей выбранной моделью в ОДНО саммари (таблица summaries в chats.db) и
+помечаются compacted=1 (в UI-чате не показываются, вместо них — полоска «сжато»).
+Если отказался — сжатия нет, спросим снова только когда наберётся ещё 128 сообщений.
+В контекст модели вместо сжатых сообщений уходит блок «СЖАТАЯ ИСТОРИЯ» (последнее саммари
+чата) + последние несжатые сообщения. Полные тексты остаются в базе (chat_history).
 """
 
 import sys
-import threading
 
 import chats
 
-COMPACT_BATCH = 128           # ровно столько сообщений сжимается за один проход (и порог запуска)
+COMPACT_BATCH = 128           # ровно столько сообщений сжимается за один проход (и порог уведомления)
 COMPACT_BATCH_CHARS = 40000   # максимум символов исходников в одном запросе к модели (128 сообщений могут дробиться)
 COMPACT_MSG_CHARS = 6000      # обрезка одного сообщения в запросе к модели
-
-_LOCK = threading.Lock()
-_RUNNING = set()
 
 
 def _log(msg):
@@ -69,67 +67,99 @@ def _chunks(batch):
     return out
 
 
+def maybe_request(chat_id):
+    """После ответа ассистента: если в чате >= 128 несжатых — поставить запрос на сжатие (уведомление в чате).
+
+    Само сжатие не запускается — ждём подтверждения пользователя («Сжать» / «Не сжимать»).
+    После отказа не спрашиваем, пока не наберётся ещё 128 сообщений.
+    """
+    cid = (chat_id or "").strip()
+    if not cid:
+        return False
+    try:
+        n = len(chats.uncompacted_messages(cid))
+        if n < COMPACT_BATCH:
+            return False
+        if chats.get_compact_pending(cid):
+            return True
+        declined = chats.get_compact_declined(cid)
+        if declined and n < declined + COMPACT_BATCH:
+            return False
+        chats.set_compact_pending(cid, True)
+        _log("чат %s: %d несжатых сообщений — ждём подтверждения сжатия" % (cid, n))
+        return True
+    except Exception as e:
+        _log("maybe_request error %s: %s" % (cid, e))
+        return False
+
+
+def cancel(chat_id):
+    """Пользователь отказался от сжатия: снять запрос, не спрашивать до следующих 128 сообщений."""
+    cid = (chat_id or "").strip()
+    if not cid:
+        return False
+    try:
+        n = len(chats.uncompacted_messages(cid))
+        chats.set_compact_declined(cid, n)
+        _log("чат %s: сжатие отменено пользователем (%d несжатых)" % (cid, n))
+        return True
+    except Exception as e:
+        _log("cancel error %s: %s" % (cid, e))
+        return False
+
+
 def compact_chat(chat_id, model=None, log=_log):
-    """Пока в чате >= 128 несжатых сообщений — сжимать ровно по 128 самых старых в саммари."""
+    """Сжать ровно 128 самых старых несжатых сообщений в ОДНО саммари (запускается по подтверждению)."""
     import agent
     stats = {"chat_id": chat_id, "compacted": 0, "summaries": 0, "left": 0, "error": ""}
+    chats.set_compact_pending(chat_id, False)
     msgs = chats.uncompacted_messages(chat_id)
     stats["left"] = len(msgs)
     if len(msgs) < COMPACT_BATCH:
         return stats
+    batch = msgs[:COMPACT_BATCH]
     model_id = model or agent.get_model()
-    while len(msgs) >= COMPACT_BATCH:
-        batch = msgs[:COMPACT_BATCH]
-        failed = False
-        for chunk in _chunks(batch):
-            prev = chats.get_summary(chat_id)
-            prev_text = (prev or {}).get("text") or ""
-            try:
-                text = agent._llm_chat(_summary_prompt(prev_text, chunk), timeout=240, model=model_id)
-            except Exception as e:
-                stats["error"] = "%s: %s" % (type(e).__name__, str(e)[:200])
-                log("ошибка сжатия чата %s: %s" % (chat_id, stats["error"]))
-                failed = True
-                break
-            text = (text or "").strip()
-            if not text:
-                stats["error"] = "пустой ответ модели"
-                log("пустой ответ модели при сжатии чата %s" % chat_id)
-                failed = True
-                break
-            up_to = int(chunk[-1].get("id") or 0)
-            chats.save_summary(chat_id, up_to, text, model=model_id)
-            n = chats.mark_compacted(chat_id, up_to)
-            stats["summaries"] += 1
-            stats["compacted"] += n
-            log("чат %s: сжато %d сообщений (до #%d) → саммари %d симв. (%s)" % (
-                chat_id, n, up_to, len(text), model_id))
-        if failed:
+    created = []
+    failed = False
+    for chunk in _chunks(batch):
+        prev = chats.get_summary(chat_id)
+        prev_text = (prev or {}).get("text") or ""
+        try:
+            text = agent._llm_chat(_summary_prompt(prev_text, chunk), timeout=240, model=model_id)
+        except Exception as e:
+            stats["error"] = "%s: %s" % (type(e).__name__, str(e)[:200])
+            log("ошибка сжатия чата %s: %s" % (chat_id, stats["error"]))
+            failed = True
             break
-        msgs = chats.uncompacted_messages(chat_id)
+        text = (text or "").strip()
+        if not text:
+            stats["error"] = "пустой ответ модели"
+            log("пустой ответ модели при сжатии чата %s" % chat_id)
+            failed = True
+            break
+        up_to = int(chunk[-1].get("id") or 0)
+        sid = chats.save_summary(chat_id, up_to, text, model=model_id)
+        created.append(sid)
+        stats["compacted"] += chats.mark_compacted(chat_id, up_to)
+    # промежуточные саммари батча не нужны: последнее кумулятивное покрывает все 128 сообщений
+    for sid in created[:-1]:
+        try:
+            chats.delete_summary(sid)
+        except Exception:
+            pass
+    if created:
+        # у чата остаётся одно (последнее кумулятивное) саммари
+        try:
+            chats.prune_summaries(chat_id, created[-1])
+        except Exception:
+            pass
+        stats["summaries"] = 1
+        last = chats.get_summary(chat_id)
+        log("чат %s: сжато %d сообщений (до #%d) → саммари %d симв. (%s)" % (
+            chat_id, stats["compacted"], int(batch[-1].get("id") or 0),
+            len((last or {}).get("text") or ""), model_id))
     stats["left"] = len(chats.uncompacted_messages(chat_id))
+    if not failed and stats["left"] >= COMPACT_BATCH:
+        # осталось ещё >= 128 — снова спросим подтверждение (ровно по 128 за раз)
+        chats.set_compact_pending(chat_id, True)
     return stats
-
-
-def _worker(chat_id, model):
-    try:
-        compact_chat(chat_id, model=model)
-    except Exception as e:
-        _log("worker error %s: %s: %s" % (chat_id, type(e).__name__, str(e)[:200]))
-    finally:
-        with _LOCK:
-            _RUNNING.discard(chat_id)
-
-
-def schedule(chat_id, model=None):
-    """Запустить сжатие в фоне (не блокирует ответ). Повторный запуск для того же чата игнорируется."""
-    cid = (chat_id or "").strip()
-    if not cid:
-        return False
-    with _LOCK:
-        if cid in _RUNNING:
-            return False
-        _RUNNING.add(cid)
-    t = threading.Thread(target=_worker, args=(cid, model), daemon=True, name="compact-" + cid[:8])
-    t.start()
-    return True

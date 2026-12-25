@@ -78,9 +78,16 @@ def init():
             c.execute("ALTER TABLE messages ADD COLUMN tokens TEXT")
         if "compacted" not in cols:
             c.execute("ALTER TABLE messages ADD COLUMN compacted INTEGER DEFAULT 0")
+        if "carried" not in cols:
+            c.execute("ALTER TABLE messages ADD COLUMN carried INTEGER DEFAULT 0")
         ccols = [r[1] for r in c.execute("PRAGMA table_info(chats)").fetchall()]
         if "source" not in ccols:
             c.execute("ALTER TABLE chats ADD COLUMN source TEXT DEFAULT 'web'")
+        # сжатие по подтверждению: флаг «ждём подтверждения» и порог отказа (сколько было несжатых при отказе)
+        if "compact_pending" not in ccols:
+            c.execute("ALTER TABLE chats ADD COLUMN compact_pending INTEGER DEFAULT 0")
+        if "compact_declined" not in ccols:
+            c.execute("ALTER TABLE chats ADD COLUMN compact_declined INTEGER DEFAULT 0")
 
 
 def _short_title(text: str, limit: int = 56) -> str:
@@ -106,7 +113,7 @@ def chat_exists(chat_id: str) -> bool:
     return bool(row)
 
 
-def add_message(chat_id: str, role: str, content: str, steps=None, tokens=None) -> int:
+def add_message(chat_id: str, role: str, content: str, steps=None, tokens=None, carried: bool = False) -> int:
     now = time.time()
     steps_json = None
     if steps:
@@ -122,8 +129,8 @@ def add_message(chat_id: str, role: str, content: str, steps=None, tokens=None) 
             tokens_json = None
     with _conn() as c:
         cur = c.execute(
-            "INSERT INTO messages(chat_id, role, content, ts, steps, tokens) VALUES (?,?,?,?,?,?)",
-            (chat_id, role, content, now, steps_json, tokens_json),
+            "INSERT INTO messages(chat_id, role, content, ts, steps, tokens, carried) VALUES (?,?,?,?,?,?,?)",
+            (chat_id, role, content, now, steps_json, tokens_json, 1 if carried else 0),
         )
         c.execute(
             "INSERT INTO messages_fts(content, chat_id, ts) VALUES (?,?,?)",
@@ -214,13 +221,19 @@ def context_messages(chat_id: str, scope: str = "all", limit: int = 2, exclude_i
     if limit == 0:
         return []
     with _conn() as c:
+        # перенесённые из старого чата сообщения (carried=1) — всегда в контексте, не вытесняются лимитом
+        carried = c.execute(
+            "SELECT id, role, content FROM messages WHERE chat_id=? AND COALESCE(carried, 0)=1 "
+            "AND COALESCE(compacted, 0)=0 AND id<>? ORDER BY id ASC",
+            (chat_id, exclude_id or 0),
+        ).fetchall()
         if scope == "chat":
             q = ("SELECT id, role, content FROM messages WHERE chat_id=? AND id<>? "
-                 "AND COALESCE(compacted, 0)=0 ORDER BY id DESC")
+                 "AND COALESCE(compacted, 0)=0 AND COALESCE(carried, 0)=0 ORDER BY id DESC")
             args = [chat_id, exclude_id or 0]
         else:
             q = ("SELECT id, role, content FROM messages WHERE id<>? "
-                 "AND COALESCE(compacted, 0)=0 ORDER BY id DESC")
+                 "AND COALESCE(compacted, 0)=0 AND COALESCE(carried, 0)=0 ORDER BY id DESC")
             args = [exclude_id or 0]
         if limit > 0:
             q += " LIMIT ?"
@@ -233,6 +246,14 @@ def context_messages(chat_id: str, scope: str = "all", limit: int = 2, exclude_i
     out = []
     if sm and (sm["text"] or "").strip():
         out.append({"role": "summary", "content": sm["text"], "up_to": int(sm["up_to_msg_id"] or 0)})
+    for r in carried:
+        role = r["role"]
+        if role not in ("user", "assistant"):
+            continue
+        content = _ctx_clean(r["content"])
+        if not content:
+            continue
+        out.append({"role": role, "content": content})
     for r in reversed(rows):
         role = r["role"]
         if role not in ("user", "assistant"):
@@ -272,6 +293,76 @@ def compacted_messages(chat_id: str, limit: int = 50) -> list:
             (chat_id, limit),
         ).fetchall()
     return [dict(r) for r in reversed(rows)]
+
+
+def set_compact_pending(chat_id: str, on: bool = True) -> None:
+    """Флаг «в чате >= 128 несжатых — ждём подтверждения сжатия от пользователя»."""
+    with _conn() as c:
+        c.execute("UPDATE chats SET compact_pending=? WHERE id=?", (1 if on else 0, chat_id))
+
+
+def get_compact_pending(chat_id: str) -> bool:
+    with _conn() as c:
+        row = c.execute("SELECT compact_pending FROM chats WHERE id=?", (chat_id,)).fetchone()
+    return bool(row and row["compact_pending"])
+
+
+def set_compact_declined(chat_id: str, count: int) -> None:
+    """Пользователь отказался от сжатия: запомнить число несжатых и снять запрос."""
+    with _conn() as c:
+        c.execute("UPDATE chats SET compact_declined=?, compact_pending=0 WHERE id=?",
+                  (int(count or 0), chat_id))
+
+
+def get_compact_declined(chat_id: str) -> int:
+    with _conn() as c:
+        row = c.execute("SELECT compact_declined FROM chats WHERE id=?", (chat_id,)).fetchone()
+    return int((row and row["compact_declined"]) or 0)
+
+
+def delete_summary(summary_id: int) -> None:
+    with _conn() as c:
+        c.execute("DELETE FROM summaries WHERE id=?", (int(summary_id or 0),))
+
+
+def prune_summaries(chat_id: str, keep_id: int) -> None:
+    """Оставить у чата только одно (последнее кумулятивное) саммари."""
+    with _conn() as c:
+        c.execute("DELETE FROM summaries WHERE chat_id=? AND id<>?", (chat_id, int(keep_id or 0)))
+
+
+def carry_to_new_chat(old_chat_id: str, n: int = 16) -> dict:
+    """Создать новый чат и перенести в него последние n видимых сообщений старого чата.
+
+    Перенесённые сообщения помечаются carried=1: они видны в новом чате и ВСЕГДА идут в контекст
+    модели (не вытесняются лимитом context_limit), пока не будут сжаты.
+    """
+    try:
+        n = int(n)
+    except Exception:
+        n = 16
+    if n <= 0:
+        n = 16
+    with _conn() as c:
+        old = c.execute("SELECT id, title FROM chats WHERE id=?", (old_chat_id,)).fetchone()
+        rows = c.execute(
+            "SELECT role, content FROM messages WHERE chat_id=? AND COALESCE(compacted, 0)=0 "
+            "ORDER BY id DESC LIMIT ?",
+            (old_chat_id, n),
+        ).fetchall()
+    rows = list(reversed(rows))
+    base_title = ((old["title"] if old else "") or "Чат").strip()
+    ch = new_chat(base_title + " · продолжение")
+    cid = ch["id"]
+    carried = 0
+    for r in rows:
+        if r["role"] not in ("user", "assistant"):
+            continue
+        if not (r["content"] or "").strip():
+            continue
+        add_message(cid, r["role"], r["content"] or "", carried=True)
+        carried += 1
+    return {"chat": ch, "carried": carried}
 
 
 def compacted_stats(chat_id: str) -> dict:

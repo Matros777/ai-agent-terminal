@@ -482,6 +482,28 @@ body::before {
 }
 .compacted-divider span { white-space: nowrap; }
 
+/* Уведомление о сжатии истории (по подтверждению): текст + кнопки Сжать / Перенести в новый чат / Не сжимать */
+.compact-notice {
+  margin: 6px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #262626;
+  border-radius: 10px;
+  background: #0a0a0a;
+  color: #b9b9b9;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.compact-notice .cn-text { margin-bottom: 10px; }
+.compact-notice .cn-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.compact-notice button {
+  padding: 6px 12px; border-radius: 8px; border: 1px solid #262626; background: #141414; color: #e6e6e6;
+  font-size: 12px; line-height: 1.3; cursor: pointer;
+}
+.compact-notice button:hover { background: #1f1f1f; border-color: #3a3a3a; }
+.compact-notice button.cn-ok { border-color: #2f4a3a; color: #b8e0c8; }
+.compact-notice button.cn-carry { border-color: #3a3a4a; color: #cfd3ff; }
+.compact-notice button:disabled { opacity: .6; cursor: default; }
+
 .msg {
   max-width: 100%;
   margin-bottom: 16px;

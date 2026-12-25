@@ -61,7 +61,7 @@
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261225e">
+<link rel="stylesheet" href="css/style.css?v=20261225f">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -355,6 +355,12 @@ const I18N = {
     "who.you": "You",
     "who.agent": "Agent",
     "chat.compacted": "compacted",
+    "compact.notice": "This chat has {n} messages. Older messages will be compacted into a short summary and hidden in the chat. If you need this chat as is, do not confirm compaction - or move the context to a new chat.",
+    "compact.confirm": "Compact",
+    "compact.carry": "Move to a new chat",
+    "compact.cancel": "Don't compact",
+    "compact.working": "Compacting…",
+    "compact.carrying": "Moving…",
     "status.working": "Working...",
     "who.system": "System",
     "msg.stopped": "⏹ Request stopped.",
@@ -794,6 +800,12 @@ const I18N = {
     "aria.menu": "Меню",
     "who.you": "Вы",
     "chat.compacted": "сжато",
+    "compact.notice": "В чате {n} сообщений. Старые сообщения будут сжаты в краткое саммари — в чате они скроются. Если этот чат вам нужен — не подтверждайте сжатие, либо перенесите контекст в новый чат.",
+    "compact.confirm": "Сжать",
+    "compact.carry": "Перенести в новый чат",
+    "compact.cancel": "Не сжимать",
+    "compact.working": "Сжимаю…",
+    "compact.carrying": "Переношу…",
     "who.agent": "Агент",
     "status.working": "Работает...",
     "who.system": "Система",
@@ -1246,6 +1258,13 @@ function applyI18n(){
   document.querySelectorAll('.compacted-divider').forEach(function(el){
     const sp = el.querySelector('span');
     if (sp) sp.textContent = compactedText();
+  });
+  document.querySelectorAll('.compact-notice').forEach(function(el){
+    const tx = el.querySelector('.cn-text');
+    if (tx) tx.textContent = t('compact.notice', {n: el.getAttribute('data-n') || 0});
+    const ok = el.querySelector('.cn-ok'); if (ok && !ok.disabled) ok.textContent = t('compact.confirm');
+    const cr = el.querySelector('.cn-carry'); if (cr && !cr.disabled) cr.textContent = t('compact.carry');
+    const cn = el.querySelector('.cn-cancel'); if (cn) cn.textContent = t('compact.cancel');
   });
   if (typeof renderAllMsgTokens === 'function') { try { renderAllMsgTokens(); } catch(e){} }
   if (typeof busy !== 'undefined'){
@@ -4376,12 +4395,60 @@ async function openChat(id){
           try { decoratePastedDocs(bub); } catch(e){}
       if (!isUser) { try { renderMsgTokens(el, m.tokens); } catch(e){} }
     }
+    if (d.compact_pending) {
+      const card = document.createElement('div');
+      card.className = 'compact-notice';
+      card.setAttribute('data-n', String(d.compact_count || 0));
+      card.innerHTML = '<div class="cn-text"></div><div class="cn-actions">' +
+        '<button type="button" class="cn-ok" onclick="compactConfirm()"></button>' +
+        '<button type="button" class="cn-carry" onclick="compactCarry()"></button>' +
+        '<button type="button" class="cn-cancel" onclick="compactCancel()"></button></div>';
+      card.querySelector('.cn-text').textContent = t('compact.notice', {n: d.compact_count || 0});
+      card.querySelector('.cn-ok').textContent = t('compact.confirm');
+      card.querySelector('.cn-carry').textContent = t('compact.carry');
+      card.querySelector('.cn-cancel').textContent = t('compact.cancel');
+      chat.appendChild(card);
+    }
     try { chat.querySelectorAll('.msg-foot[hidden]').forEach(function(f){ f.hidden = false; }); } catch(e){}
     chatScrollBottom();
   }catch(e){}
   try { checkUpdates(false); } catch(e){}   /* проверка обновлений при загрузке чата (через кэш сервера 180 с) */
   loadChats();
   closeSidebarMobile();
+}
+
+/* --- Сжатие истории по подтверждению: Сжать / Перенести в новый чат / Не сжимать --- */
+async function compactConfirm(){
+  const card = document.querySelector('.compact-notice');
+  const btn = card ? card.querySelector('.cn-ok') : null;
+  if (btn) { btn.disabled = true; btn.textContent = t('compact.working'); }
+  try {
+    const r = await fetch('/api/chats/compact', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: currentChatId})});
+    const d = await r.json();
+    if (!d.ok && d.error) { try { alert(d.error); } catch(e){} }
+  } catch(e) {}
+  if (currentChatId) openChat(currentChatId);
+}
+async function compactCarry(){
+  const card = document.querySelector('.compact-notice');
+  const btn = card ? card.querySelector('.cn-carry') : null;
+  if (btn) { btn.disabled = true; btn.textContent = t('compact.carrying'); }
+  try {
+    const r = await fetch('/api/chats/carry', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: currentChatId})});
+    const d = await r.json();
+    if (d.ok && d.chat_id) { await openChat(d.chat_id); return; }
+  } catch(e) {}
+  if (currentChatId) openChat(currentChatId);
+}
+async function compactCancel(){
+  try {
+    await fetch('/api/chats/compact/cancel', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: currentChatId})});
+  } catch(e) {}
+  const card = document.querySelector('.compact-notice');
+  if (card) card.remove();
 }
 
 async function deleteChat(ev, id){

@@ -315,12 +315,12 @@ def _context_history(chat_id: str, exclude_id: int):
 
 
 def _schedule_compaction(chat_id: str):
-    """Фоновое сжатие старой истории чата (порог 128 несжатых сообщений, текущая модель)."""
+    """После ответа ассистента: если в чате >= 128 несжатых — поставить запрос на сжатие (уведомление в чате)."""
     try:
         import compactor
-        compactor.schedule(chat_id)
+        compactor.maybe_request(chat_id)
     except Exception as e:
-        print("[compact] schedule error:", e, file=sys.stderr)
+        print("[compact] request error:", e, file=sys.stderr)
 
 
 def _attachments_markdown(files_list):
@@ -2103,6 +2103,53 @@ class Handler(SimpleHTTPRequestHandler):
             chat_store.rename_chat(cid, title)
             return self._json({"ok": True})
 
+        if self.path == "/api/chats/compact":
+            # Подтверждение сжатия: сжать ровно 128 самых старых несжатых сообщений (текущая модель)
+            cid = (self._body().get("chat_id") or "").strip()
+            if not cid:
+                return self._json({"ok": False, "error": "Нужен chat_id"}, 400)
+            try:
+                import compactor
+                st = compactor.compact_chat(cid, model=get_model())
+                return self._json({"ok": not st.get("error"), "stats": st, "error": st.get("error") or ""})
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+
+        if self.path == "/api/chats/compact/cancel":
+            # Отказ от сжатия: не сжимать, спросить снова только после ещё 128 сообщений
+            cid = (self._body().get("chat_id") or "").strip()
+            if not cid:
+                return self._json({"ok": False, "error": "Нужен chat_id"}, 400)
+            try:
+                import compactor
+                compactor.cancel(cid)
+                return self._json({"ok": True})
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+
+        if self.path == "/api/chats/carry":
+            # Перенести контекст в новый чат: последние context_limit сообщений старого чата
+            cid = (self._body().get("chat_id") or "").strip()
+            if not cid:
+                return self._json({"ok": False, "error": "Нужен chat_id"}, 400)
+            try:
+                cfg = settings.load()
+                try:
+                    n = int(cfg.get("context_limit", 16))
+                except Exception:
+                    n = 16
+                if n <= 0:
+                    n = 16
+                res = chat_store.carry_to_new_chat(cid, n)
+                try:
+                    import compactor
+                    compactor.cancel(cid)   # старый чат больше не спрашивает про сжатие
+                except Exception:
+                    pass
+                return self._json({"ok": True, "chat_id": res["chat"]["id"], "carried": res["carried"]})
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+
         if self.path == "/api/messages/delete":
             mid = self._body().get("id")
             try:
@@ -2433,8 +2480,16 @@ class Handler(SimpleHTTPRequestHandler):
                 _cs = chat_store.compacted_stats(cid)
             except Exception:
                 _cs = {"count": 0, "up_to": 0}
+            _cp, _cc = False, 0
+            try:
+                _cp = chat_store.get_compact_pending(cid)
+                if _cp:
+                    _cc = len(chat_store.uncompacted_messages(cid))
+            except Exception:
+                pass
             return self._json({"ok": True, "messages": msgs,
-                               "compacted_count": _cs["count"], "compacted_up_to": _cs["up_to"]})
+                               "compacted_count": _cs["count"], "compacted_up_to": _cs["up_to"],
+                               "compact_pending": _cp, "compact_count": _cc})
 
         if self.path.startswith("/api/chats/search"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
