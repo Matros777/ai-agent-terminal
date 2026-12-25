@@ -87,6 +87,36 @@ def last_seen_chat() -> str:
         return str(st.get("last_chat") or "")
 
 
+def detect_chat_id() -> dict:
+    """Найти chat id для кнопки «Узнать chat ID»: getUpdates (offset=-1) → last_chat → сохранённый в настройках."""
+    token = _token()
+    if token:
+        try:
+            r = api_call(token, "getUpdates", {"offset": -1, "limit": 1, "timeout": 0}, timeout=15)
+            if r.get("ok"):
+                ups = r.get("result")
+                if isinstance(ups, list):
+                    for u in reversed(ups):
+                        msg = u.get("message") or u.get("edited_message") or ((u.get("callback_query") or {}).get("message") or {})
+                        ch = msg.get("chat") or {}
+                        cid = ch.get("id")
+                        if cid is not None:
+                            _remember_chat(str(cid))
+                            return {"ok": True, "chat_id": str(cid), "source": "telegram"}
+        except Exception:
+            pass
+    cid = last_seen_chat()
+    if cid:
+        return {"ok": True, "chat_id": cid, "source": "last"}
+    try:
+        saved = str(_cfg().get("telegram_chat_id") or "").strip()
+    except Exception:
+        saved = ""
+    if saved:
+        return {"ok": True, "chat_id": saved, "source": "saved"}
+    return {"ok": False, "error": "No messages yet — send /start to the bot in Telegram, then press again."}
+
+
 # ----------------------------------------------------------------------------
 # Settings
 # ----------------------------------------------------------------------------
