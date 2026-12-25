@@ -2656,8 +2656,11 @@ body.files-open .files-panel { margin-right: 0; }
 @media (min-width: 861px) {
   .fp-head { height: 68px; padding: 6px 10px; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
   .fp-head-row { padding: 0; border-bottom: 0; }
-  .fp-tools { padding: 0; }
-  .fp-tools button { padding: 4px 8px; font-size: 10px; }
+  /* кнопки Upload — всегда в одну строку, в т.ч. с длинными русскими подписями
+     («Загрузить файл» / «Загрузить изображение»): не переносятся и не вылезают из шапки */
+  .fp-tools { padding: 0; flex-wrap: nowrap; gap: 4px; }
+  .fp-tools button { flex: 1 1 0; min-width: 0; padding: 4px 5px; font-size: 9.5px; gap: 3px; white-space: nowrap; }
+  .fp-tools button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .fp-tools button:hover { background: #1c1c1c; border-color: rgba(205, 187, 164, 0.45); }
 .fp-path { padding: 8px 10px 4px; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
