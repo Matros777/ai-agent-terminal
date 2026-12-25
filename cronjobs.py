@@ -372,12 +372,15 @@ def telegram_send(text: str, chat_id: str = None, token: str = None) -> dict:
             cut = 3900
         chunks.append(text[:cut])
         text = text[cut:].lstrip("\n")
-    sent = 0
-    for chunk in chunks:
-        payload = json.dumps({
-            "chat_id": chat_id, "text": chunk,
-            "disable_web_page_preview": True,
-        }, ensure_ascii=False).encode("utf-8")
+    try:
+        import telegram_bot as _tg
+        _md2html = _tg.md_to_tg_html
+    except Exception:
+        _md2html = None
+
+    def _post(payload_obj):
+        """→ (ok, desc). Одна отправка sendMessage."""
+        payload = json.dumps(payload_obj, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             "https://api.telegram.org/bot%s/sendMessage" % token,
             data=payload, method="POST",
@@ -391,9 +394,8 @@ def telegram_send(text: str, chat_id: str = None, token: str = None) -> dict:
             except Exception:
                 d = {}
             if not d.get("ok"):
-                desc = str(d.get("description") or raw[:200])
-                return {"ok": False, "error": "Telegram: " + desc}
-            sent += 1
+                return False, str(d.get("description") or raw[:200])
+            return True, ""
         except urllib.error.HTTPError as e:
             try:
                 body = e.read().decode("utf-8", "replace")
@@ -401,9 +403,28 @@ def telegram_send(text: str, chat_id: str = None, token: str = None) -> dict:
                 desc = d.get("description") or body[:200]
             except Exception:
                 desc = "HTTP %s" % e.code
-            return {"ok": False, "error": "Telegram: " + str(desc)[:200]}
+            return False, str(desc)[:200]
         except Exception as e:
-            return {"ok": False, "error": "Telegram: " + str(e)[:200]}
+            return False, str(e)[:200]
+
+    sent = 0
+    for chunk in chunks:
+        ok, desc = False, ""
+        # Markdown → Telegram HTML (жирный, код-блоки, ссылки), как в чате с ботом; при ошибке — обычный текст
+        html_chunk = ""
+        if _md2html:
+            try:
+                html_chunk = _md2html(chunk)
+            except Exception:
+                html_chunk = ""
+        if html_chunk and html_chunk != chunk and len(html_chunk) <= 4096:
+            ok, desc = _post({"chat_id": chat_id, "text": html_chunk, "parse_mode": "HTML",
+                              "disable_web_page_preview": True})
+        if not ok:
+            ok, desc = _post({"chat_id": chat_id, "text": chunk, "disable_web_page_preview": True})
+        if not ok:
+            return {"ok": False, "error": "Telegram: " + str(desc)[:200]}
+        sent += 1
     return {"ok": True, "chunks": sent}
 
 
