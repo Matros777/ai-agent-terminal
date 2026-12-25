@@ -314,6 +314,15 @@ def _context_history(chat_id: str, exclude_id: int):
         return []
 
 
+def _schedule_compaction(chat_id: str):
+    """Фоновое сжатие старой истории чата (порог 128 несжатых сообщений, текущая модель)."""
+    try:
+        import compactor
+        compactor.schedule(chat_id)
+    except Exception as e:
+        print("[compact] schedule error:", e, file=sys.stderr)
+
+
 def _attachments_markdown(files_list):
     """Markdown-ссылки на вложения для сохранённого сообщения пользователя."""
     parts = []
@@ -2152,6 +2161,7 @@ class Handler(SimpleHTTPRequestHandler):
                     sse({"type": "cancelled", "chat_id": chat_id})
                 else:
                     asst_mid = chat_store.add_message(chat_id, "assistant", final, steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))
+                    _schedule_compaction(chat_id)
                     sse({"type": "done", "chat_id": chat_id, "assistant_mid": asst_mid, "final": final, "tokens": result.get("tokens")})
             except Exception as e:
                 sse({"type": "error", "message": str(e)})
@@ -2217,6 +2227,7 @@ class Handler(SimpleHTTPRequestHandler):
                 result = run_agent(msg, attachments=att, history=history, lang=_lang)
                 result["final"] = _autosave_svg(result.get("final") or "")
                 asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "", steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))
+                _schedule_compaction(chat_id)
                 result["chat_id"] = chat_id
                 result["message_ids"] = {"user": user_mid, "assistant": asst_mid}
                 self._json(result)

@@ -367,6 +367,7 @@ def hello():
 === ИСТОРИЯ ЧАТОВ (БАЗА) ===
 - История чатов хранится в SQLite-базе data/chats.db в КОНТЕЙНЕРЕ ПРИЛОЖЕНИЯ, а НЕ в песочнице агента (в sandbox она не смонтирована).
 - НЕ ищи историю чатов через shell / find / read_file — для доступа к истории используй только инструмент chat_history.
+- Старые сообщения чата (сверх последних 128) автоматически сжимаются в блок-саммари: он приходит в системном промпте («СЖАТАЯ ИСТОРИЯ ЭТОГО ЧАТА»), а в чате эти сообщения скрыты. Полные тексты остаются в базе: chat_history {"summaries": true} — список саммари, chat_history {"chat_id": "<id>"} — саммари и сжатые сообщения чата, поиск по query ищет и по ним.
 
 === ЛОКАЛЬНЫЕ HTML-СТРАНИЦЫ (ОБЯЗАТЕЛЬНО) ===
 - НИКОГДА не открывай локальные файлы через file:// в Playwright — протокол заблокирован (ошибка «Access to "file:" protocol is blocked»).
@@ -505,6 +506,7 @@ IMPORTANT: generate_image does NOT generate GIFs or video — always a single st
 === CHAT HISTORY (DATABASE) ===
 - The chat history is stored in the SQLite database data/chats.db in the APPLICATION CONTAINER, not in the agent sandbox (it is not mounted in the sandbox).
 - Do NOT look for it via shell / find / read_file — use only the chat_history tool to access the chat history.
+- Older messages of a chat (beyond the last 128) are automatically compressed into a summary block: it arrives in the system prompt ("COMPACTED HISTORY OF THIS CHAT"), and those messages are hidden in the chat UI. Full texts stay in the database: chat_history {"summaries": true} lists summaries, chat_history {"chat_id": "<id>"} shows the summary and compacted messages of that chat, and query search covers them too.
 
 === LOCAL HTML PAGES (MANDATORY) ===
 - NEVER open local files via file:// in Playwright — the protocol is blocked (error “Access to "file:" protocol is blocked”).
@@ -1405,12 +1407,33 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     _en = str(lang or "").lower().startswith("en")
     user_content, user_text, has_images = _build_user_content(user_message, attachments)
     _raw_hist = list(history or [])
-    hist = _normalize_history(history)
+    _summ_blocks = [m for m in _raw_hist if isinstance(m, dict) and m.get("role") == "summary"]
+    _raw_hist = [m for m in _raw_hist if isinstance(m, dict) and m.get("role") in ("user", "assistant")]
+    hist = _normalize_history(_raw_hist)
     _ctx_cfg = settings.load()
     _ctx_limit = _ctx_cfg.get("context_limit", 2)
     _ctx_scope = _ctx_cfg.get("context_scope") or "all"
     _ctx_src = "только текущий чат" if str(_ctx_scope) == "chat" else "все чаты"
     _sys_prompt = _system_prompt()
+    for _sm in _summ_blocks:
+        _stxt = str(_sm.get("content") or "").strip()
+        if not _stxt:
+            continue
+        _up = _sm.get("up_to") or 0
+        if _en:
+            _sys_prompt += (
+                "\n\n=== COMPACTED HISTORY OF THIS CHAT (AUTO SUMMARY) ===\n"
+                "Older messages of this chat (up to #%s) were compressed into the summary below; they are hidden in the chat UI "
+                "but kept in the database. Use chat_history (summaries=true, or chat_id=...) to view them if needed.\n%s"
+                % (_up, _stxt)
+            )
+        else:
+            _sys_prompt += (
+                "\n\n=== СЖАТАЯ ИСТОРИЯ ЭТОГО ЧАТА (АВТО-САММАРИ) ===\n"
+                "Старые сообщения этого чата (до #%s) сжаты в саммари ниже; в чате они скрыты, но остались в базе. "
+                "Если нужны подробности — посмотри их инструментом chat_history (summaries=true или chat_id=...).\n%s"
+                % (_up, _stxt)
+            )
     if history is not None:
         _sys_prompt += (
             "\n\n=== КОНТЕКСТ ДИАЛОГА (СЛУЖЕБНАЯ ИНФОРМАЦИЯ) ===\n"

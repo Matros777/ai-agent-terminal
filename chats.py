@@ -4,11 +4,17 @@ chats.py — хранилище чатов агента (SQLite + FTS5).
 
 Таблицы:
   chats(id, title, created_at, updated_at)
-  messages(id, chat_id, role, content, ts)
+  messages(id, chat_id, role, content, ts, compacted)
   messages_fts(content, chat_id UNINDEXED, ts UNINDEXED) — полнотекстовый индекс
+  summaries(id, chat_id, up_to_msg_id, text, created_at, model) — сжатые блоки истории
 
 Контекст модели грузится из этой базы по настройкам context_scope / context_limit;
 старую историю агент ищет инструментом chat_history.
+
+Сжатие истории (compactor.py): когда в чате больше COMPACT_KEEP (128) несжатых
+сообщений, самые старые сжимаются моделью в блок-саммари (таблица summaries),
+помечаются compacted=1 и в чате (UI) не показываются. В контекст модели уходит
+последний блок-саммари + последние несжатые сообщения.
 """
 
 import json
@@ -47,11 +53,21 @@ def init():
                 content TEXT,
                 ts REAL,
                 steps TEXT,
-                tokens TEXT
+                tokens TEXT,
+                compacted INTEGER DEFAULT 0
             );
             CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
             CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts
                 USING fts5(content, chat_id UNINDEXED, ts UNINDEXED);
+            CREATE TABLE IF NOT EXISTS summaries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id TEXT,
+                up_to_msg_id INTEGER,
+                text TEXT,
+                created_at REAL,
+                model TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_summaries_chat ON summaries(chat_id);
             """
         )
         # миграция для существующих баз: колонка steps (JSON шагов инструментов)
@@ -60,6 +76,8 @@ def init():
             c.execute("ALTER TABLE messages ADD COLUMN steps TEXT")
         if "tokens" not in cols:
             c.execute("ALTER TABLE messages ADD COLUMN tokens TEXT")
+        if "compacted" not in cols:
+            c.execute("ALTER TABLE messages ADD COLUMN compacted INTEGER DEFAULT 0")
         ccols = [r[1] for r in c.execute("PRAGMA table_info(chats)").fetchall()]
         if "source" not in ccols:
             c.execute("ALTER TABLE chats ADD COLUMN source TEXT DEFAULT 'web'")
@@ -129,8 +147,8 @@ def list_chats(limit: int = 100) -> list:
         rows = c.execute(
             """
             SELECT ch.id, ch.title, ch.created_at, ch.updated_at, COALESCE(ch.source, 'web') AS source,
-                   (SELECT COUNT(*) FROM messages m WHERE m.chat_id = ch.id) AS cnt,
-                   (SELECT content FROM messages m WHERE m.chat_id = ch.id
+                   (SELECT COUNT(*) FROM messages m WHERE m.chat_id = ch.id AND COALESCE(m.compacted, 0) = 0) AS cnt,
+                   (SELECT content FROM messages m WHERE m.chat_id = ch.id AND COALESCE(m.compacted, 0) = 0
                      ORDER BY m.id DESC LIMIT 1) AS last
             FROM chats ch
             ORDER BY ch.updated_at DESC
@@ -141,10 +159,12 @@ def list_chats(limit: int = 100) -> list:
     return [dict(r) for r in rows]
 
 
-def get_messages(chat_id: str, limit: int = 500) -> list:
+def get_messages(chat_id: str, limit: int = 500, include_compacted: bool = False) -> list:
+    """Сообщения чата. По умолчанию сжатые (compacted=1) скрыты — их заменяет блок-саммари."""
+    where = "chat_id=?" if include_compacted else "chat_id=? AND COALESCE(compacted, 0)=0"
     with _conn() as c:
         rows = c.execute(
-            "SELECT id, role, content, ts, steps, tokens FROM messages WHERE chat_id=? ORDER BY id ASC LIMIT ?",
+            "SELECT id, role, content, ts, steps, tokens FROM messages WHERE " + where + " ORDER BY id ASC LIMIT ?",
             (chat_id, limit),
         ).fetchall()
     out = []
@@ -184,6 +204,8 @@ def context_messages(chat_id: str, scope: str = "all", limit: int = 2, exclude_i
     scope: 'all' — последние из всей базы (все чаты), 'chat' — только из chat_id.
     limit: 0 — пусто (контекст выключен), N > 0 — последние N, -1 — все сообщения.
     exclude_id — id текущего сообщения пользователя (его в историю не включаем).
+    Сжатые сообщения (compacted=1) в контекст не идут — вместо них первым элементом
+    возвращается блок-саммари чата {"role": "summary", "content": ..., "up_to": N}.
     """
     try:
         limit = int(limit)
@@ -193,16 +215,24 @@ def context_messages(chat_id: str, scope: str = "all", limit: int = 2, exclude_i
         return []
     with _conn() as c:
         if scope == "chat":
-            q = "SELECT id, role, content FROM messages WHERE chat_id=? AND id<>? ORDER BY id DESC"
+            q = ("SELECT id, role, content FROM messages WHERE chat_id=? AND id<>? "
+                 "AND COALESCE(compacted, 0)=0 ORDER BY id DESC")
             args = [chat_id, exclude_id or 0]
         else:
-            q = "SELECT id, role, content FROM messages WHERE id<>? ORDER BY id DESC"
+            q = ("SELECT id, role, content FROM messages WHERE id<>? "
+                 "AND COALESCE(compacted, 0)=0 ORDER BY id DESC")
             args = [exclude_id or 0]
         if limit > 0:
             q += " LIMIT ?"
             args.append(limit)
         rows = c.execute(q, args).fetchall()
+        sm = c.execute(
+            "SELECT up_to_msg_id, text FROM summaries WHERE chat_id=? ORDER BY id DESC LIMIT 1",
+            (chat_id,),
+        ).fetchone()
     out = []
+    if sm and (sm["text"] or "").strip():
+        out.append({"role": "summary", "content": sm["text"], "up_to": int(sm["up_to_msg_id"] or 0)})
     for r in reversed(rows):
         role = r["role"]
         if role not in ("user", "assistant"):
@@ -212,6 +242,110 @@ def context_messages(chat_id: str, scope: str = "all", limit: int = 2, exclude_i
             continue
         out.append({"role": role, "content": content})
     return out
+
+
+# ----------------------------------------------------------------------------
+# Сжатие истории: сжатые сообщения и блоки-саммари
+# ----------------------------------------------------------------------------
+
+def uncompacted_messages(chat_id: str) -> list:
+    """Несжатые сообщения чата (по возрастанию id) — для компактора."""
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT id, role, content, ts FROM messages WHERE chat_id=? AND COALESCE(compacted, 0)=0 "
+            "ORDER BY id ASC",
+            (chat_id,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def compacted_messages(chat_id: str, limit: int = 50) -> list:
+    """Сжатые сообщения чата (последние limit, по возрастанию id) — для просмотра агентом."""
+    try:
+        limit = max(1, min(500, int(limit or 50)))
+    except Exception:
+        limit = 50
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT id, role, content, ts FROM messages WHERE chat_id=? AND COALESCE(compacted, 0)=1 "
+            "ORDER BY id DESC LIMIT ?",
+            (chat_id, limit),
+        ).fetchall()
+    return [dict(r) for r in reversed(rows)]
+
+
+def mark_compacted(chat_id: str, up_to_msg_id: int) -> int:
+    """Пометить сжатыми все несжатые сообщения чата с id <= up_to_msg_id."""
+    with _conn() as c:
+        cur = c.execute(
+            "UPDATE messages SET compacted=1 WHERE chat_id=? AND id<=? AND COALESCE(compacted, 0)=0",
+            (chat_id, int(up_to_msg_id or 0)),
+        )
+    return int(cur.rowcount or 0)
+
+
+def get_summary(chat_id: str):
+    """Последний блок-саммари чата (или None)."""
+    with _conn() as c:
+        row = c.execute(
+            "SELECT id, chat_id, up_to_msg_id, text, created_at, model FROM summaries "
+            "WHERE chat_id=? ORDER BY id DESC LIMIT 1",
+            (chat_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def save_summary(chat_id: str, up_to_msg_id: int, text: str, model: str = "") -> int:
+    now = time.time()
+    with _conn() as c:
+        cur = c.execute(
+            "INSERT INTO summaries(chat_id, up_to_msg_id, text, created_at, model) VALUES (?,?,?,?,?)",
+            (chat_id, int(up_to_msg_id or 0), text or "", now, model or ""),
+        )
+    return int(cur.lastrowid)
+
+
+def list_summaries(limit: int = 10, chat_id: str = "") -> list:
+    """Блоки-саммари (новые сверху). chat_id — только этого чата."""
+    try:
+        limit = max(1, min(100, int(limit or 10)))
+    except Exception:
+        limit = 10
+    with _conn() as c:
+        if chat_id:
+            rows = c.execute(
+                "SELECT s.id, s.chat_id, s.up_to_msg_id, s.text, s.created_at, s.model, ch.title "
+                "FROM summaries s LEFT JOIN chats ch ON ch.id = s.chat_id "
+                "WHERE s.chat_id=? ORDER BY s.id DESC LIMIT ?",
+                (chat_id, limit),
+            ).fetchall()
+        else:
+            rows = c.execute(
+                "SELECT s.id, s.chat_id, s.up_to_msg_id, s.text, s.created_at, s.model, ch.title "
+                "FROM summaries s LEFT JOIN chats ch ON ch.id = s.chat_id "
+                "ORDER BY s.id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def search_summaries(query: str, limit: int = 5) -> list:
+    """Поиск по блокам-саммари (LIKE)."""
+    q = (query or "").strip()
+    if not q:
+        return []
+    try:
+        limit = max(1, min(20, int(limit or 5)))
+    except Exception:
+        limit = 5
+    with _conn() as c:
+        rows = c.execute(
+            "SELECT s.id, s.chat_id, s.up_to_msg_id, s.text, s.created_at, s.model, ch.title "
+            "FROM summaries s LEFT JOIN chats ch ON ch.id = s.chat_id "
+            "WHERE s.text LIKE ? ORDER BY s.id DESC LIMIT ?",
+            (f"%{q}%", limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def delete_chat(chat_id: str) -> int:

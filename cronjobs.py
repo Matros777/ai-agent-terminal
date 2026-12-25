@@ -464,6 +464,11 @@ def _execute_job(job_id: str):
             cid = ch["id"]
         _ch.add_message(cid, "user", job.get("prompt") or "")
         _ch.add_message(cid, "assistant", final or ("⚠ " + err))
+        try:
+            import compactor
+            compactor.schedule(cid)
+        except Exception as e:
+            print("[compact] schedule error:", e)
         with _LOCK:
             obj = _load()
             for j in obj["jobs"]:

@@ -1195,6 +1195,11 @@ def _handle_update(token: str, update: dict) -> None:
         return
 
     chats.add_message(cid, "assistant", final, steps=_store_steps(steps))
+    try:
+        import compactor
+        compactor.schedule(cid)
+    except Exception as e:
+        print("[compact] schedule error:", e, file=sys.stderr)
 
     # turn progress message into compact tool summary, or delete it if no tools
     if progress_mid:

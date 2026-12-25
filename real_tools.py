@@ -1771,24 +1771,79 @@ def _fmt_ts(ts):
 
 
 def tool_chat_history(args: dict) -> str:
-    """Поиск по сохранённым чатам. Без query — последние сообщения (что делали раньше)."""
+    """Поиск по сохранённым чатам. Без query — последние сообщения (что делали раньше).
+
+    Дополнительно:
+      summaries=true — список блоков-саммари (сжатая история);
+      chat_id="..." — саммари и сжатые сообщения этого чата (полные тексты);
+      query — поиск по сообщениям и по блокам-саммари.
+    """
     query = (args.get("query") or "").strip()
+    chat_id = (args.get("chat_id") or "").strip()
+    want_summaries = bool(args.get("summaries"))
     try:
         limit = int(args.get("limit") or 5)
     except Exception:
         limit = 5
+    limit = max(1, min(30, limit))
+
+    if chat_id:
+        lines = []
+        sm = chat_store.get_summary(chat_id)
+        if sm and (sm.get("text") or "").strip():
+            lines.append("Саммари чата (сообщения до #%s, %s):\n%s" % (
+                sm.get("up_to_msg_id"), _fmt_ts(sm.get("created_at")), sm.get("text")))
+        else:
+            lines.append("У этого чата нет блока-саммари (сжатой истории).")
+        comp = chat_store.compacted_messages(chat_id, limit=limit)
+        if comp:
+            lines.append("Сжатые сообщения чата (последние %d, полный текст):" % len(comp))
+            for m in comp:
+                who = "Я" if m.get("role") == "assistant" else "БОСС"
+                txt = (m.get("content") or "").strip()
+                if len(txt) > 2000:
+                    txt = txt[:2000] + " …[обрезано]"
+                lines.append("[#%s %s] %s:\n%s" % (m.get("id"), _fmt_ts(m.get("ts")), who, txt))
+        else:
+            lines.append("Сжатых сообщений в этом чате нет.")
+        return "\n".join(lines)
+
+    if want_summaries:
+        rows = chat_store.list_summaries(limit=limit)
+        if not rows:
+            return "Блоков-саммари (сжатой истории) пока нет."
+        lines = ["Блоки-саммари (сжатая история, новые сверху) — %d:" % len(rows)]
+        for r in rows:
+            txt = (r.get("text") or "").strip()
+            if len(txt) > 1500:
+                txt = txt[:1500] + " …[обрезано]"
+            lines.append("[%s] «%s» (chat_id=%s, до #%s, %s)\n%s" % (
+                _fmt_ts(r.get("created_at")), r.get("title") or "чат", r.get("chat_id"),
+                r.get("up_to_msg_id"), r.get("model") or "-", txt))
+        return "\n".join(lines)
 
     if query:
         rows = chat_store.search(query, limit)
-        if not rows:
+        sms = chat_store.search_summaries(query, limit)
+        if not rows and not sms:
             return f"По запросу «{query}» в истории чатов ничего не найдено."
-        lines = [f"История чатов — найдено {len(rows)} по «{query}»:"]
-    else:
-        rows = chat_store.recent(limit)
-        if not rows:
-            return "История чатов пуста."
-        lines = [f"Последние {len(rows)} сообщений из истории:"]
+        lines = [f"История чатов — найдено {len(rows)} сообщений и {len(sms)} саммари по «{query}»:"]
+        for r in sms:
+            txt = (r.get("text") or "").strip()
+            if len(txt) > 600:
+                txt = txt[:600] + " …"
+            lines.append(f"[{_fmt_ts(r.get('created_at'))}] САММАРИ · «{r.get('title') or 'чат'}» "
+                         f"(chat_id={r.get('chat_id')}, до #{r.get('up_to_msg_id')})\n   {txt}")
+        for r in rows:
+            who = "Я" if r.get("role") == "assistant" else "БОСС"
+            title = r.get("title") or "чат"
+            lines.append(f"[{_fmt_ts(r.get('ts'))}] {who} · «{title}»\n   {r.get('snippet', '')}")
+        return "\n".join(lines)
 
+    rows = chat_store.recent(limit)
+    if not rows:
+        return "История чатов пуста."
+    lines = [f"Последние {len(rows)} сообщений из истории:"]
     for r in rows:
         who = "Я" if r.get("role") == "assistant" else "БОСС"
         title = r.get("title") or "чат"
@@ -2643,7 +2698,8 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "chat_history": {
         "fn": tool_chat_history,
-        "description": "Поиск по сохранённым чатам: о чём говорили раньше (без query — последние сообщения)",
+        "description": ("Поиск по сохранённым чатам: о чём говорили раньше (без query — последние сообщения). "
+                        "summaries=true — блоки-саммари (сжатая история), chat_id=... — саммари и сжатые сообщения чата"),
         "args": '{"query": "о чём речь", "limit": 5}',
     },
     "semantic_core": {
