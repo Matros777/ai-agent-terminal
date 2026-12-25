@@ -171,6 +171,24 @@ MCP-серверы добавляют инструменты сверху (од�
 >
 > Как понять, где Docker: в WSL выполни `docker info --format '{{.OperatingSystem}}'` — если `Docker Desktop` → команда для Windows; если `Ubuntu` / `Debian` / `Docker Engine` → команда для WSL/Linux. Наоборот не сработает: Windows-мост слушает `127.0.0.1:9222` на Windows и не виден из WSL-докера, а WSL-мост не виден контейнерам Docker Desktop.
 >
+> **WSL: должен быть включён systemd** (иначе мост запустится только в фоне и не переживёт перезапуск WSL). Включи в WSL:
+> ```bash
+> printf '[boot]\nsystemd=true\n' | sudo tee /etc/wsl.conf
+> ```
+> затем перезапусти WSL из Windows PowerShell:
+> ```powershell
+> wsl --shutdown
+> ```
+> открой WSL заново и проверь: `systemctl is-system-running` (должно быть `running` или `degraded`). Включи и запусти сервис моста:
+> ```bash
+> systemctl --user enable --now aat-bridge
+> ```
+> и разреши user-сервисам работать без входа в систему:
+> ```bash
+> sudo loginctl enable-linger $USER
+> ```
+> Проверка сервиса: `systemctl --user status aat-bridge --no-pager`.
+>
 > **Проверка после установки:**
 > - Windows: `curl.exe http://127.0.0.1:9222/_aat/ping` → `{"ok": true, "bridge": true, ...}`
 > - Linux / WSL: `curl http://127.0.0.1:9222/_aat/ping` и `ss -ltnp | grep 9222` — должны быть `127.0.0.1:9222` и шлюз docker-сети (`172.17.0.1:9222` или `172.18.0.1:9222`).
@@ -178,6 +196,15 @@ MCP-серверы добавляют инструменты сверху (од�
 > После этого — Настройки → Общие → **CDP-браузер** → **Включить**.
 
 **Обновить мост** — повтори ту же команду (перекачает свежий и перезапустит). **Остановить/удалить:** Windows — закрыть `AAT-Bridge.exe` и убрать из автозапуска; Linux/WSL — `systemctl --user disable --now aat-bridge`.
+
+**Если в окне CDP-браузера Chrome пишет «Вышла новая версия Chrome»** — обнови сам Chrome: из окна, которое открыл мост, обновить не получится (Chrome запущен мостом с отладочным портом и отдельным профилем). Выключи CDP-браузер в приложении, обнови Chrome и включи снова. Linux / WSL:
+
+```bash
+wget -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt install -y /tmp/chrome.deb
+```
+
+(или `sudo apt update && sudo apt install --only-upgrade -y google-chrome-stable`). Windows: открой Chrome → ⋮ → Справка → О Google Chrome (`chrome://settings/help`) или `winget upgrade Google.Chrome`.
 
 **Как пользоваться:**
 1. Настройки → Общие → **CDP-браузер** → **Включить** — на рабочем столе открывается окно Chrome с обычной новой вкладкой; статус показывает `Включён · http://172.17.0.1:9222` (или адрес шлюза твоей docker-сети).

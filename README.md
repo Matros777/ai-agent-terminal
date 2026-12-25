@@ -170,6 +170,24 @@ Besides the headless Playwright MCP inside the container, the agent can drive a 
 >
 > How to tell where Docker runs: in WSL run `docker info --format '{{.OperatingSystem}}'` — `Docker Desktop` → use the Windows command; `Ubuntu` / `Debian` / `Docker Engine` → use the WSL/Linux command. The other way around will not work: the Windows bridge listens on `127.0.0.1:9222` on Windows and is not reachable from a WSL docker container, and the WSL bridge is not reachable from Docker Desktop containers.
 >
+> **WSL: systemd must be enabled** (otherwise the bridge starts only in the background and does not survive a WSL restart). Enable it in WSL:
+> ```bash
+> printf '[boot]\nsystemd=true\n' | sudo tee /etc/wsl.conf
+> ```
+> then restart WSL from Windows PowerShell:
+> ```powershell
+> wsl --shutdown
+> ```
+> open WSL again and check: `systemctl is-system-running` (should print `running` or `degraded`). Start and enable the bridge service:
+> ```bash
+> systemctl --user enable --now aat-bridge
+> ```
+> and allow user services to run without login:
+> ```bash
+> sudo loginctl enable-linger $USER
+> ```
+> Check the service: `systemctl --user status aat-bridge --no-pager`.
+>
 > **Check after installing:**
 > - Windows: `curl.exe http://127.0.0.1:9222/_aat/ping` → `{"ok": true, "bridge": true, ...}`
 > - Linux / WSL: `curl http://127.0.0.1:9222/_aat/ping` and `ss -ltnp | grep 9222` — you should see `127.0.0.1:9222` and the docker gateway (`172.17.0.1:9222` or `172.18.0.1:9222`).
@@ -177,6 +195,15 @@ Besides the headless Playwright MCP inside the container, the agent can drive a 
 > Then open Settings → General → **CDP browser** → **Turn on**.
 
 **Update the bridge** — run the same command again (downloads the fresh version and restarts it). **Stop / remove:** Windows — close `AAT-Bridge.exe` and remove it from autostart; Linux/WSL — `systemctl --user disable --now aat-bridge`.
+
+**If the CDP browser window shows "A new version of Chrome is available"** — update Chrome itself: it cannot update from the window opened by the bridge (Chrome is launched by the bridge with a debugging port and a separate profile). Turn off the CDP browser in the app, update Chrome and turn it on again. Linux / WSL:
+
+```bash
+wget -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt install -y /tmp/chrome.deb
+```
+
+(or `sudo apt update && sudo apt install --only-upgrade -y google-chrome-stable`). Windows: open Chrome → ⋮ → Help → About Google Chrome (`chrome://settings/help`) or `winget upgrade Google.Chrome`.
 
 **Using it:**
 1. Settings → General → **CDP browser** → **Turn on** — a Chrome window opens on the desktop with a normal new tab; the status shows `On · http://172.17.0.1:9222` (or the gateway of your docker network).
