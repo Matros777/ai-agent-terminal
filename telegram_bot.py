@@ -137,7 +137,7 @@ def api_call(token: str, method: str, params: dict = None, timeout: int = 30) ->
 
 def _get_updates(token: str, offset: int, timeout: int = 25) -> dict:
     url = TG_API % (token, "getUpdates")
-    data = json.dumps({"offset": offset, "timeout": timeout, "allowed_updates": ["message"]}).encode("utf-8")
+    data = json.dumps({"offset": offset, "timeout": timeout, "allowed_updates": ["message", "callback_query"]}).encode("utf-8")
     req = urllib.request.Request(url, data=data, method="POST",
                                  headers={"Content-Type": "application/json", "User-Agent": UA})
     try:
@@ -154,22 +154,208 @@ def _get_updates(token: str, offset: int, timeout: int = 25) -> dict:
         return {"ok": False, "error": str(e)[:200]}
 
 
-def _send_raw(token: str, chat_id, text: str, parse_mode: str = None) -> dict:
+def _send_raw(token: str, chat_id, text: str, parse_mode: str = None, reply_markup=None) -> dict:
     params = {"chat_id": chat_id, "text": str(text or ""), "disable_web_page_preview": True}
     if parse_mode:
         params["parse_mode"] = parse_mode
+    if reply_markup is not None:
+        params["reply_markup"] = reply_markup
     return api_call(token, "sendMessage", params, timeout=30)
 
 
-def _edit_raw(token: str, chat_id, message_id, text: str) -> dict:
-    return api_call(token, "editMessageText", {
-        "chat_id": chat_id, "message_id": message_id, "text": str(text or ""),
-        "disable_web_page_preview": True,
-    }, timeout=30)
+def _edit_raw(token: str, chat_id, message_id, text: str, reply_markup=None) -> dict:
+    params = {"chat_id": chat_id, "message_id": message_id, "text": str(text or ""),
+              "disable_web_page_preview": True}
+    if reply_markup is not None:
+        params["reply_markup"] = reply_markup
+    return api_call(token, "editMessageText", params, timeout=30)
 
 
 def _delete_msg(token: str, chat_id, message_id) -> dict:
     return api_call(token, "deleteMessage", {"chat_id": chat_id, "message_id": message_id}, timeout=20)
+
+
+# ----------------------------------------------------------------------------
+# Runs / commands control: /stop (button), /model, /status
+# ----------------------------------------------------------------------------
+STOP_MARKUP = {"inline_keyboard": [[{"text": "⏹ Stop", "callback_data": "stop"}]]}
+NO_MARKUP = {"inline_keyboard": []}
+
+
+class _RunCtl:
+    """Управление текущим прогоном агента в Telegram-чате (отмена через /stop или кнопку Stop)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._cancelled = False
+
+    def cancel(self):
+        with self._lock:
+            self._cancelled = True
+
+    def is_cancelled(self) -> bool:
+        with self._lock:
+            return bool(self._cancelled)
+
+    def has_pending(self) -> bool:
+        return False
+
+    def drain(self):
+        return []
+
+
+_RUNS = {}            # tg_id_s -> _RunCtl (идёт ответ агентом)
+_RUNS_LOCK = threading.Lock()
+_MODEL_CHOICES = {}   # tg_id_s -> [model_id, ...] для inline-кнопок /model
+
+
+def _active_run(tg_id_s: str):
+    with _RUNS_LOCK:
+        return _RUNS.get(tg_id_s)
+
+
+def _cmd_stop(token: str, tg_id, tg_id_s: str) -> None:
+    ctl = _active_run(tg_id_s)
+    if not ctl:
+        _send_raw(token, tg_id, "Nothing is running.")
+        return
+    ctl.cancel()
+    _send_raw(token, tg_id, "⏹ Stopping…")
+
+
+def _cmd_status(token: str, tg_id, tg_id_s: str) -> None:
+    import agent
+    import settings
+    try:
+        cur = agent.get_model()
+    except Exception:
+        cur = "?"
+    try:
+        cfg = settings.load()
+        cl = cfg.get("context_limit", 2)
+        cs = cfg.get("context_scope") or "all"
+    except Exception:
+        cl, cs = "?", "?"
+    lines = [
+        "⚙ Status",
+        "Model: %s" % cur,
+        "Chat ID: %s" % tg_id_s,
+        "Working now: %s" % ("yes" if _active_run(tg_id_s) else "no"),
+        "Context: %s messages (%s)" % (cl, cs),
+    ]
+    _send_raw(token, tg_id, "\n".join(lines))
+
+
+def _cmd_model(token: str, tg_id, tg_id_s: str, text: str) -> None:
+    import agent
+    parts = text.split(None, 1)
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    if arg:
+        res = agent.set_model(arg)
+        if res.get("ok"):
+            m = res.get("model") or {}
+            _send_raw(token, tg_id, "✅ Model: %s" % (m.get("name") or arg))
+            return
+        # не точный id — поиск по подстроке (id или имя)
+        needle = arg.lower()
+        try:
+            models = agent.get_models_list()
+        except Exception:
+            models = []
+        hits = [m for m in models if needle in (str(m.get("id") or "").lower()) or needle in (str(m.get("name") or "").lower())]
+        if len(hits) == 1:
+            res2 = agent.set_model(hits[0]["id"])
+            if res2.get("ok"):
+                _send_raw(token, tg_id, "✅ Model: %s" % (hits[0].get("name") or hits[0]["id"]))
+                return
+        if len(hits) > 1:
+            lines = ["Several models match «%s» — send /model <id>:" % arg[:40]]
+            for m in hits[:12]:
+                lines.append("• %s" % m.get("id"))
+            _send_raw(token, tg_id, "\n".join(lines))
+        else:
+            _send_raw(token, tg_id, "Unknown model: %s\nSend /model to see the list." % arg[:80])
+        return
+    try:
+        models = agent.get_models_list()
+    except Exception as e:
+        _send_raw(token, tg_id, "Could not load models: %s" % str(e)[:150])
+        return
+    cur = agent.get_model()
+    cur_name = cur
+    cur_m = None
+    for m in models:
+        if m.get("current"):
+            cur_m = m
+            cur_name = "%s (%s)" % (m.get("name") or m.get("id"), m.get("provider_name") or "")
+            break
+    # кнопки: текущая модель + до 19 других (по 2 в ряд)
+    ordered = ([cur_m] if cur_m else []) + [m for m in models if m is not cur_m]
+    ids, buttons, row = [], [], []
+    for m in ordered:
+        mid = m.get("id") or ""
+        if not mid:
+            continue
+        ids.append(mid)
+        label = ("✅ " if m.get("current") else "") + (m.get("name") or mid)
+        if len(label) > 40:
+            label = label[:39] + "…"
+        row.append({"text": label, "callback_data": "mdl:%d" % (len(ids) - 1)})
+        if len(row) == 2:
+            buttons.append(row)
+            row = []
+        if len(ids) >= 20:
+            break
+    if row:
+        buttons.append(row)
+    with _RUNS_LOCK:
+        _MODEL_CHOICES[tg_id_s] = ids
+    total = len(models)
+    note = "Model: %s" % cur_name
+    if total > len(ids):
+        note += "\n(%d models total — send /model <id or part of name> for the rest)" % total
+    _send_raw(token, tg_id, note + "\nPick a model:", reply_markup={"inline_keyboard": buttons})
+
+
+def _handle_callback(token: str, cb: dict) -> None:
+    cb_id = cb.get("id") or ""
+    try:
+        if cb_id:
+            api_call(token, "answerCallbackQuery", {"callback_query_id": cb_id}, timeout=10)
+    except Exception:
+        pass
+    data = str(cb.get("data") or "")
+    msg = cb.get("message") or {}
+    chat = msg.get("chat") or {}
+    tg_id = chat.get("id")
+    if tg_id is None:
+        return
+    tg_id_s = str(tg_id)
+    allowed = _allowed_chat()
+    if not allowed or tg_id_s != allowed:
+        return
+    if data == "stop":
+        ctl = _active_run(tg_id_s)
+        if ctl:
+            ctl.cancel()
+        return
+    if data.startswith("mdl:"):
+        try:
+            idx = int(data.split(":", 1)[1])
+        except Exception:
+            return
+        with _RUNS_LOCK:
+            ids = list(_MODEL_CHOICES.get(tg_id_s) or [])
+        if not (0 <= idx < len(ids)):
+            return
+        import agent
+        res = agent.set_model(ids[idx])
+        if res.get("ok"):
+            m = res.get("model") or {}
+            _send_raw(token, tg_id, "✅ Model: %s" % (m.get("name") or ids[idx]))
+        else:
+            _send_raw(token, tg_id, "Could not switch the model.")
+        return
 
 
 def _multipart_api(token: str, method: str, fields: dict, file_field: str,
@@ -245,7 +431,7 @@ def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) 
 # ----------------------------------------------------------------------------
 # Bot profile (description / short description / commands / avatar logo)
 # ----------------------------------------------------------------------------
-PROFILE_VERSION = "4"
+PROFILE_VERSION = "5"
 BOT_NAME = "AI Agent Terminal"
 BOT_SHORT_DESCRIPTION = (
     "Self-hosted AI agent: 37 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
@@ -257,12 +443,15 @@ BOT_UNIFIED_TEXT = (
     "🗂 Sessions are saved to History with a Telegram badge.\n"
     "⚙️ Token and chat ID are set in Settings → General, not in code; only your chat ID is allowed.\n"
     "🔒 Self-hosted: your keys and data stay on your machine.\n\n"
-    "Commands: /new · /id · /help"
+    "Commands: /new · /model · /stop · /status · /id · /help"
 )
 BOT_DESCRIPTION = BOT_UNIFIED_TEXT
 BOT_COMMANDS = [
     {"command": "start", "description": "Start the bot"},
     {"command": "new", "description": "Start a new session"},
+    {"command": "model", "description": "Pick the model"},
+    {"command": "stop", "description": "Stop the current answer"},
+    {"command": "status", "description": "Current model and state"},
     {"command": "id", "description": "Show this chat ID"},
     {"command": "help", "description": "How to use the bot"},
 ]
@@ -1044,6 +1233,10 @@ def _save_incoming_image(token: str, file_id: str):
 
 
 def _handle_update(token: str, update: dict) -> None:
+    cb = update.get("callback_query")
+    if isinstance(cb, dict):
+        _handle_callback(token, cb)
+        return
     msg = update.get("message") or {}
     chat = msg.get("chat") or {}
     tg_id = chat.get("id")
@@ -1068,8 +1261,14 @@ def _handle_update(token: str, update: dict) -> None:
         elif cmd == "/new":
             _reset_session(tg_id_s)
             _send_raw(token, tg_id, "New session started. Your next message will create a new Telegram chat in history.")
+        elif cmd == "/stop":
+            _cmd_stop(token, tg_id, tg_id_s)
+        elif cmd == "/model":
+            _cmd_model(token, tg_id, tg_id_s, text)
+        elif cmd == "/status":
+            _cmd_status(token, tg_id, tg_id_s)
         else:
-            _send_raw(token, tg_id, "Unknown command. Send a task as text, or use /new, /id, /help.")
+            _send_raw(token, tg_id, "Unknown command. Send a task as text, or use /new, /model, /stop, /status, /id, /help.")
         return
 
     # voice / audio message → speech recognition (pydub + SpeechRecognition)
@@ -1130,6 +1329,33 @@ def _handle_update(token: str, update: dict) -> None:
     if not text and image_item:
         text = "Look at this image."
 
+    if _active_run(tg_id_s):
+        _send_raw(token, tg_id, "⏳ Still working on the previous task. Send /stop to cancel it.")
+        return
+    threading.Thread(target=_process_task, args=(token, tg_id, tg_id_s, text, image_item),
+                     daemon=True, name="tg-task").start()
+
+
+def _process_task(token: str, tg_id, tg_id_s: str, text: str, image_item) -> None:
+    """Выполнить задачу в отдельном потоке (чтобы бот продолжал читать команды: /stop, /model, /status)."""
+    ctl = _RunCtl()
+    with _RUNS_LOCK:
+        _RUNS[tg_id_s] = ctl
+    try:
+        _process_task_inner(token, tg_id, tg_id_s, text, image_item, ctl)
+    except Exception as e:
+        print("[telegram] task error:", type(e).__name__, str(e)[:300], file=sys.stderr)
+        try:
+            _send_raw(token, tg_id, "⚠ Error while running the agent.")
+        except Exception:
+            pass
+    finally:
+        with _RUNS_LOCK:
+            if _RUNS.get(tg_id_s) is ctl:
+                _RUNS.pop(tg_id_s, None)
+
+
+def _process_task_inner(token: str, tg_id, tg_id_s: str, text: str, image_item, ctl) -> None:
     import chats
     import files as file_store
     import agent
@@ -1151,8 +1377,8 @@ def _handle_update(token: str, update: dict) -> None:
     user_mid = chats.add_message(cid, "user", stored)
     history = _context_history(cid, user_mid)
 
-    # initial progress message (api_call сам ретраит обрывы сети)
-    pr = _send_raw(token, tg_id, "⏳ Working...")
+    # initial progress message with a Stop button (api_call сам ретраит обрывы сети)
+    pr = _send_raw(token, tg_id, "⏳ Working...", reply_markup=STOP_MARKUP)
     if not pr.get("ok"):
         print("[telegram] progress send error:", str(pr.get("error"))[:200], file=sys.stderr)
     progress_mid = ((pr.get("result") or {}).get("message_id")) if pr.get("ok") else None
@@ -1167,14 +1393,14 @@ def _handle_update(token: str, update: dict) -> None:
                 labels.append(tool_label(st.get("tool")))
                 now = time.time()
                 if not progress_mid:
-                    pr2 = _send_raw(token, tg_id, _progress_text(labels))
+                    pr2 = _send_raw(token, tg_id, _progress_text(labels), reply_markup=STOP_MARKUP)
                     if pr2.get("ok"):
                         progress_mid = (pr2.get("result") or {}).get("message_id")
                         last_edit[0] = now
                     return
                 if now - last_edit[0] >= 1.2:
                     last_edit[0] = now
-                    r_ed = _edit_raw(token, tg_id, progress_mid, _progress_text(labels))
+                    r_ed = _edit_raw(token, tg_id, progress_mid, _progress_text(labels), reply_markup=STOP_MARKUP)
                     if not r_ed.get("ok"):
                         print("[telegram] progress edit error:", str(r_ed.get("error"))[:200], file=sys.stderr)
         except Exception:
@@ -1182,18 +1408,19 @@ def _handle_update(token: str, update: dict) -> None:
 
     try:
         result = agent.run_agent_stream(text, emit, log=lambda *a, **k: None,
-                                        attachments=att, history=history, lang="en")
+                                        attachments=att, history=history, lang="en", steer=ctl)
         final = str(result.get("final") or "").strip()
         steps = result.get("steps") or []
     except Exception as e:
         print("[telegram] agent error:", type(e).__name__, str(e)[:300], file=sys.stderr)
         labels = []
         if progress_mid:
-            _edit_raw(token, tg_id, progress_mid, "⚠ Error while running the agent.")
+            _edit_raw(token, tg_id, progress_mid, "⚠ Error while running the agent.", reply_markup=NO_MARKUP)
         else:
             _send_raw(token, tg_id, "⚠ Error while running the agent.")
         return
 
+    cancelled = ctl.is_cancelled() or bool(result.get("cancelled"))
     chats.add_message(cid, "assistant", final, steps=_store_steps(steps))
     try:
         import compactor
@@ -1201,15 +1428,21 @@ def _handle_update(token: str, update: dict) -> None:
     except Exception as e:
         print("[compact] request error:", e, file=sys.stderr)
 
-    # turn progress message into compact tool summary, or delete it if no tools
+    # turn progress message into compact tool summary (or "Stopped"), or delete it if no tools
     if progress_mid:
-        summ = _summary_text(labels)
-        if summ:
-            r_sum = _edit_raw(token, tg_id, progress_mid, summ)
-            if not r_sum.get("ok"):
-                print("[telegram] summary edit error:", str(r_sum.get("error"))[:200], file=sys.stderr)
+        if cancelled:
+            try:
+                _edit_raw(token, tg_id, progress_mid, "⏹ Stopped", reply_markup=NO_MARKUP)
+            except Exception:
+                pass
         else:
-            _delete_msg(token, tg_id, progress_mid)
+            summ = _summary_text(labels)
+            if summ:
+                r_sum = _edit_raw(token, tg_id, progress_mid, summ, reply_markup=NO_MARKUP)
+                if not r_sum.get("ok"):
+                    print("[telegram] summary edit error:", str(r_sum.get("error"))[:200], file=sys.stderr)
+            else:
+                _delete_msg(token, tg_id, progress_mid)
 
     clean, imgs = extract_images(final)
     clean, html_docs = prepare_links(clean)
@@ -1224,8 +1457,11 @@ def _handle_update(token: str, update: dict) -> None:
             send_document_rel(token, tg_id, rel, caption="Open in browser")
         except Exception:
             pass
-    if not clean and not imgs and not html_docs:
+    if cancelled and not clean and not imgs and not html_docs:
+        _send_raw(token, tg_id, "⏹ Stopped.")
+    elif not clean and not imgs and not html_docs:
         _send_raw(token, tg_id, "(empty response)")
+
 
 
 # ----------------------------------------------------------------------------
