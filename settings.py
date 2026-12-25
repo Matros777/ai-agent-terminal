@@ -26,6 +26,7 @@ DEFAULTS = {
     "full_access": False,
     "context_scope": "all",   # all = вся история (все чаты), chat = только текущий чат
     "context_limit": 2,       # 0 = выкл, N = последние N сообщений, -1 = полный контекст
+    "compact_batch": 128,     # после скольких несжатых сообщений предлагать сжатие (128 / 256 / 500 ...)
     "autoread": 1,            # автопрокрутка ответа (авто-чтение): 0 = выкл (стриминговая печать), 1 = 1×, 1.5, 2, 3, 4 = быстрее
     "field_glow": True,       # подсветка рамки поля ввода (по умолчанию включена; кнопки Stop/микрофон не зависят)
     "mcp_auto_install": False,  # True = модель может ставить MCP без подтверждения в чате
@@ -208,6 +209,11 @@ def save(patch: dict) -> dict:
                 cur["context_limit"] = max(0, min(1000000, int(v)))
             except Exception:
                 pass
+    if "compact_batch" in patch:
+        try:
+            cur["compact_batch"] = max(16, min(100000, int(patch.get("compact_batch"))))
+        except Exception:
+            pass
     if "autoread" in patch:
         try:
             _ar = float(patch.get("autoread"))

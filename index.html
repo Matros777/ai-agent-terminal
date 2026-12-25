@@ -579,6 +579,8 @@ const I18N = {
     "settings.ctxScopeAll": "All chats (shared history)",
     "settings.ctxScopeChat": "Current chat only",
     "settings.ctxHint": "Last N messages from the selected history are sent to the model as dialog context. 0 — no history at all (fast with weak local models like Ollama). 2 — default. Full — every message without compression: a model with a big window handles it, but it burns a lot of tokens — your choice. The chat_history tool still lets the agent search older messages.",
+    "settings.compactBatch": "Compact history after (messages)",
+    "settings.compactBatchHint": "When a chat has this many uncompacted messages, a notice appears offering to compact them (128 by default; you can raise it to 256, 500, 1000...).",
     "settings.autoread": "Auto-read scroll",
     "settings.arOff": "Off - no auto-scroll",
     "settings.ar1": "On - 1x (3 s pause, as now)",
@@ -1025,6 +1027,8 @@ const I18N = {
     "settings.ctxScopeAll": "Все чаты (общая история)",
     "settings.ctxScopeChat": "Только текущий чат",
     "settings.ctxHint": "В модель как контекст диалога уходят последние N сообщений из выбранного источника. 0 — история не грузится вообще (быстро для слабой локальной Ollama). 2 — по умолчанию. Полный — все сообщения без сжатия: модель с большим окном справится, но это съест много токенов — решаешь ты. Инструмент chat_history по-прежнему позволяет агенту искать старые сообщения.",
+    "settings.compactBatch": "Сжимать историю после (сообщений)",
+    "settings.compactBatchHint": "Когда в чате накопится столько несжатых сообщений, появится уведомление с предложением сжать (по умолчанию 128; можно поднять до 256, 500, 1000...).",
     "settings.autoread": "Автопрокрутка ответа (авто-чтение)",
     "settings.arOff": "Выкл — без автопрокрутки",
     "settings.ar1": "Вкл — 1× (пауза 3 с, как сейчас)",
@@ -5471,6 +5475,9 @@ async function renderGeneral(){
     + '<option value="chat"' + (cfg.context_scope === 'chat' ? ' selected' : '') + '>' + t('settings.ctxScopeChat') + '</option>'
     + '</select></div></div>'
     + '<div class="set-hint">' + t('settings.ctxHint') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.compactBatch') + '</label>'
+    + '<input id="sgCompactBatch" type="number" min="16" step="1" value="' + escapeHtml(String(cfg.compact_batch || 128)) + '"></div>'
+    + '<div class="set-hint">' + t('settings.compactBatchHint') + '</div>'
     + '<div class="set-row"><label>' + t('settings.autoread') + '</label><select id="sgAutoread">'
     + [['0', t('settings.arOff')], ['1', t('settings.ar1')], ['1.5', t('settings.ar15')], ['2', t('settings.ar2')], ['3', t('settings.ar3')], ['4', t('settings.ar4')]]
       .map(function(o){ return '<option value="' + o[0] + '"' + (arVal === Number(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('')
@@ -5578,6 +5585,7 @@ async function saveGeneral(){
     full_access: ((document.getElementById('sgFullAccess') || {}).value || '0') === '1',
     context_limit: parseInt((document.getElementById('sgCtxLimit') || {}).value || '2', 10),
     context_scope: ((document.getElementById('sgCtxScope') || {}).value || 'all'),
+    compact_batch: parseInt((document.getElementById('sgCompactBatch') || {}).value || '128', 10),
     autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
     field_glow: ((document.getElementById('sgFieldGlow') || {}).value || '1') === '1',
     chrome_cdp_url: ((document.getElementById('sgCdpUrl') || {}).value || '').trim(),

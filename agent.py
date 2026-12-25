@@ -367,7 +367,7 @@ def hello():
 === ИСТОРИЯ ЧАТОВ (БАЗА) ===
 - История чатов хранится в SQLite-базе data/chats.db в КОНТЕЙНЕРЕ ПРИЛОЖЕНИЯ, а НЕ в песочнице агента (в sandbox она не смонтирована).
 - НЕ ищи историю чатов через shell / find / read_file — для доступа к истории используй только инструмент chat_history.
-- Старые сообщения чата автоматически сжимаются в блок-саммари: как только в чате набирается 128 несжатых сообщений, они сжимаются в саммари (в чате скрыты, вместо них полоска «сжато N сообщений»). Саммари приходит в системном промпте («СЖАТАЯ ИСТОРИЯ ЭТОГО ЧАТА»). Полные тексты остаются в базе: chat_history {"summaries": true} — список саммари, chat_history {"chat_id": "<id>"} — саммари и сжатые сообщения чата, поиск по query ищет и по ним.
+- Старые сообщения чата сжимаются в блок-саммари по подтверждению пользователя: когда в чате набирается порог несжатых сообщений (по умолчанию 128, настраивается в Настройках), в чате появляется уведомление «Сжать / Перенести в новый чат / Не сжимать»; после подтверждения пачка сжимается в саммари (в чате скрыты, вместо них полоска «сжато»). Саммари приходит в системном промпте («СЖАТАЯ ИСТОРИЯ ЭТОГО ЧАТА»). Полные тексты остаются в базе: chat_history {"summaries": true} — список саммари, chat_history {"chat_id": "<id>"} — саммари и сжатые сообщения чата, поиск по query ищет и по ним.
 
 === ЛОКАЛЬНЫЕ HTML-СТРАНИЦЫ (ОБЯЗАТЕЛЬНО) ===
 - НИКОГДА не открывай локальные файлы через file:// в Playwright — протокол заблокирован (ошибка «Access to "file:" protocol is blocked»).
@@ -506,7 +506,7 @@ IMPORTANT: generate_image does NOT generate GIFs or video — always a single st
 === CHAT HISTORY (DATABASE) ===
 - The chat history is stored in the SQLite database data/chats.db in the APPLICATION CONTAINER, not in the agent sandbox (it is not mounted in the sandbox).
 - Do NOT look for it via shell / find / read_file — use only the chat_history tool to access the chat history.
-- Older messages of a chat are automatically compressed into a summary block: as soon as a chat accumulates 128 uncompacted messages, they are compressed into a summary (hidden in the chat UI, replaced by a "compacted N messages" divider). The summary arrives in the system prompt ("COMPACTED HISTORY OF THIS CHAT"). Full texts stay in the database: chat_history {"summaries": true} lists summaries, chat_history {"chat_id": "<id>"} shows the summary and compacted messages of that chat, and query search covers them too.
+- Older messages of a chat are compressed into a summary block on user confirmation: when a chat reaches the uncompacted-message threshold (128 by default, configurable in Settings), a notice appears in the chat ("Compact / Move to a new chat / Don't compact"); after confirmation the batch is compressed into a summary (hidden in the chat UI, replaced by a "compacted" divider). The summary arrives in the system prompt ("COMPACTED HISTORY OF THIS CHAT"). Full texts stay in the database: chat_history {"summaries": true} lists summaries, chat_history {"chat_id": "<id>"} shows the summary and compacted messages of that chat, and query search covers them too.
 
 === LOCAL HTML PAGES (MANDATORY) ===
 - NEVER open local files via file:// in Playwright — the protocol is blocked (error “Access to "file:" protocol is blocked”).

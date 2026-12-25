@@ -16,9 +16,23 @@ import sys
 
 import chats
 
-COMPACT_BATCH = 128           # ровно столько сообщений сжимается за один проход (и порог уведомления)
-COMPACT_BATCH_CHARS = 40000   # максимум символов исходников в одном запросе к модели (128 сообщений могут дробиться)
+COMPACT_BATCH = 128           # порог по умолчанию (настраивается: settings.compact_batch — 128 / 256 / 500 ...)
+COMPACT_BATCH_CHARS = 40000   # максимум символов исходников в одном запросе к модели (пачка может дробиться)
 COMPACT_MSG_CHARS = 6000      # обрезка одного сообщения в запросе к модели
+
+
+def batch_size() -> int:
+    """Порог сжатия из настроек (compact_batch, по умолчанию 128; 16..100000)."""
+    try:
+        import settings
+        v = int((settings.load() or {}).get("compact_batch", COMPACT_BATCH))
+        if v < 16:
+            v = 16
+        if v > 100000:
+            v = 100000
+        return v
+    except Exception:
+        return COMPACT_BATCH
 
 
 def _log(msg):
@@ -77,16 +91,17 @@ def maybe_request(chat_id):
     if not cid:
         return False
     try:
+        b = batch_size()
         n = len(chats.uncompacted_messages(cid))
-        if n < COMPACT_BATCH:
+        if n < b:
             return False
         if chats.get_compact_pending(cid):
             return True
         declined = chats.get_compact_declined(cid)
-        if declined and n < declined + COMPACT_BATCH:
+        if declined and n < declined + b:
             return False
         chats.set_compact_pending(cid, True)
-        _log("чат %s: %d несжатых сообщений — ждём подтверждения сжатия" % (cid, n))
+        _log("чат %s: %d несжатых сообщений (порог %d) — ждём подтверждения сжатия" % (cid, n, b))
         return True
     except Exception as e:
         _log("maybe_request error %s: %s" % (cid, e))
@@ -109,15 +124,16 @@ def cancel(chat_id):
 
 
 def compact_chat(chat_id, model=None, log=_log):
-    """Сжать ровно 128 самых старых несжатых сообщений в ОДНО саммари (запускается по подтверждению)."""
+    """Сжать ровно batch_size() самых старых несжатых сообщений в ОДНО саммари (запускается по подтверждению)."""
     import agent
     stats = {"chat_id": chat_id, "compacted": 0, "summaries": 0, "left": 0, "error": ""}
     chats.set_compact_pending(chat_id, False)
+    b = batch_size()
     msgs = chats.uncompacted_messages(chat_id)
     stats["left"] = len(msgs)
-    if len(msgs) < COMPACT_BATCH:
+    if len(msgs) < b:
         return stats
-    batch = msgs[:COMPACT_BATCH]
+    batch = msgs[:b]
     model_id = model or agent.get_model()
     created = []
     failed = False
@@ -159,7 +175,7 @@ def compact_chat(chat_id, model=None, log=_log):
             chat_id, stats["compacted"], int(batch[-1].get("id") or 0),
             len((last or {}).get("text") or ""), model_id))
     stats["left"] = len(chats.uncompacted_messages(chat_id))
-    if not failed and stats["left"] >= COMPACT_BATCH:
-        # осталось ещё >= 128 — снова спросим подтверждение (ровно по 128 за раз)
+    if not failed and stats["left"] >= b:
+        # осталось ещё >= порога — снова спросим подтверждение (ровно по пачке за раз)
         chats.set_compact_pending(chat_id, True)
     return stats
