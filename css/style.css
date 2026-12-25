@@ -4051,9 +4051,15 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 /* 2026-12-22 (БОСС): вся левая панель (вкл. блок логотипа и футер) и панель файлов — в цвет поля чата (#050505).
    Вкладки истории — прозрачные (цвет = панель), слегка светлеют только на hover/active;
    у кнопок (+ New chat и нижние) остаётся лёгкая обводка. */
-/* 2026-12-25 (БОСС): границы чата с боковыми панелями — жирнее и заметнее (2px #262626),
-   одинаково с обеих сторон: слева (история чатов) и справа (панель файлов, когда открыта). */
-.sidebar { background: #000000; border-right: 2px solid #262626; }
+/* 2026-12-25 (БОСС): границы чата с боковыми панелями — толще (5px), почти в цвет чата (чёрные),
+   лишь чуть-чуть светлее (#0d0d0d..#121212), с очень мягким «стеклянным» бликом по вертикали.
+   Одинаково с обеих сторон: слева (история) и справа (файлы). */
+.sidebar {
+  background: #000000;
+  border-right: 5px solid #0e0e0e;
+  border-image: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03) 25%, rgba(255,255,255,.03) 75%, rgba(255,255,255,.07)) 1;
+  box-shadow: inset -1px 0 0 rgba(255,255,255,.04), 2px 0 12px rgba(0,0,0,.9);
+}
 .sidebar > .brand { background: transparent; border-bottom: 1px solid #111111; }
 .side-foot { background: #000000; border-top: 1px solid #111111; }
 .side-foot button { background: #080808; border: 1px solid #1c1c1c; }
@@ -4063,7 +4069,12 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .chat-item.active { background: #141414; }
 .new-chat { background: #080808; border: 1px solid #1c1c1c; box-shadow: none; }
 .new-chat:hover { background: #101010; border-color: #2a2a2a; }
-.files-panel { background: #000000; border-left: 2px solid #262626; }
+.files-panel {
+  background: #000000;
+  border-left: 5px solid #0e0e0e;
+  border-image: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03) 25%, rgba(255,255,255,.03) 75%, rgba(255,255,255,.07)) 1;
+  box-shadow: inset 1px 0 0 rgba(255,255,255,.04), -2px 0 12px rgba(0,0,0,.9);
+}
 .fp-head { border-bottom-color: #141414; }
 .fp-term-body { border-top-color: #111111; }
 
