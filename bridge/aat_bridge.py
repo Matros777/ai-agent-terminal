@@ -41,6 +41,33 @@ DEFAULT_CHROME_PORT = 9223
 DEFAULT_BIND = "172.17.0.1,127.0.0.1"
 CHROME_LOG = "/tmp/aat-bridge-chrome.log"
 
+
+def default_binds() -> list:
+    """Адреса для прослушивания по умолчанию: шлюзы docker-мостов (docker0, br-*) + 127.0.0.1.
+
+    Docker-сеть может быть не 172.17.0.0/16, а, например, 172.18.0.0/16 (если 172.17 занят) —
+    тогда контейнер стучится на 172.18.0.1, и мост должен слушать именно этот адрес.
+    """
+    out = []
+    try:
+        r = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=3)
+        for line in (r.stdout or "").splitlines():
+            parts = line.split()
+            # "2: docker0    inet 172.17.0.1/16 scope global docker0"
+            if len(parts) >= 4 and parts[2] == "inet":
+                iface = parts[1].rstrip(":")
+                if iface == "docker0" or iface.startswith("br-"):
+                    ip = parts[3].split("/")[0]
+                    if ip and ip not in out:
+                        out.append(ip)
+    except Exception:
+        pass
+    if not out:
+        out = ["172.17.0.1"]
+    if "127.0.0.1" not in out:
+        out.append("127.0.0.1")
+    return out
+
 CHROME_CANDIDATES = [
     "google-chrome-stable",
     "google-chrome",
@@ -514,15 +541,15 @@ def main():
     ap.add_argument("--port", type=int, default=int(os.environ.get("AAT_BRIDGE_PORT") or DEFAULT_PORT))
     ap.add_argument("--chrome-port", type=int,
                     default=int(os.environ.get("AAT_BRIDGE_CHROME_PORT") or DEFAULT_CHROME_PORT))
-    ap.add_argument("--bind", default=os.environ.get("AAT_BRIDGE_BIND") or DEFAULT_BIND,
-                    help="адреса через запятую (по умолчанию 172.17.0.1,127.0.0.1)")
+    ap.add_argument("--bind", default=os.environ.get("AAT_BRIDGE_BIND") or "",
+                    help="адреса через запятую (по умолчанию: шлюзы docker-мостов + 127.0.0.1)")
     ap.add_argument("--profile", default=os.environ.get("AAT_CHROME_PROFILE")
                     or os.path.join(os.path.expanduser("~"), ".aat-chrome-profile"))
     ap.add_argument("--chrome", default=os.environ.get("AAT_CHROME") or "")
     ap.add_argument("--chrome-extra", default=os.environ.get("AAT_CHROME_EXTRA") or "",
                     help="доп. флаги браузера (строка)")
     a = ap.parse_args()
-    binds = [x.strip() for x in (a.bind or "").split(",") if x.strip()]
+    binds = [x.strip() for x in (a.bind or "").split(",") if x.strip()] or default_binds()
     profile = os.path.abspath(os.path.expanduser(a.profile))
     br = Bridge(a.port, a.chrome_port, profile, binds, a.chrome or find_chrome(), a.chrome_extra)
     try:
