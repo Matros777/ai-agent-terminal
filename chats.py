@@ -68,6 +68,14 @@ def init():
                 model TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_summaries_chat ON summaries(chat_id);
+            CREATE TABLE IF NOT EXISTS chat_context (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id TEXT,
+                text TEXT,
+                n INTEGER,
+                created_at REAL
+            );
+            CREATE INDEX IF NOT EXISTS idx_chat_context_chat ON chat_context(chat_id);
             """
         )
         # миграция для существующих баз: колонка steps (JSON шагов инструментов)
@@ -243,7 +251,13 @@ def context_messages(chat_id: str, scope: str = "all", limit: int = 2, exclude_i
             "SELECT up_to_msg_id, text FROM summaries WHERE chat_id=? ORDER BY id DESC LIMIT 1",
             (chat_id,),
         ).fetchone()
+        cc = c.execute(
+            "SELECT text, n FROM chat_context WHERE chat_id=? ORDER BY id DESC LIMIT 1",
+            (chat_id,),
+        ).fetchone()
     out = []
+    if cc and (cc["text"] or "").strip():
+        out.append({"role": "carried", "content": cc["text"], "n": int(cc["n"] or 0)})
     if sm and (sm["text"] or "").strip():
         out.append({"role": "summary", "content": sm["text"], "up_to": int(sm["up_to_msg_id"] or 0)})
     for r in carried:
@@ -331,11 +345,32 @@ def prune_summaries(chat_id: str, keep_id: int) -> None:
         c.execute("DELETE FROM summaries WHERE chat_id=? AND id<>?", (chat_id, int(keep_id or 0)))
 
 
-def carry_to_new_chat(old_chat_id: str, n: int = 16) -> dict:
-    """Создать новый чат и перенести в него последние n видимых сообщений старого чата.
+def set_chat_context(chat_id: str, text: str, n: int = 0) -> int:
+    """Сохранить контекст из предыдущего чата (последние n сообщений) — в системный промпт, не в чат."""
+    now = time.time()
+    with _conn() as c:
+        c.execute("DELETE FROM chat_context WHERE chat_id=?", (chat_id,))
+        cur = c.execute(
+            "INSERT INTO chat_context(chat_id, text, n, created_at) VALUES (?,?,?,?)",
+            (chat_id, text or "", int(n or 0), now),
+        )
+    return int(cur.lastrowid)
 
-    Перенесённые сообщения помечаются carried=1: они видны в новом чате и ВСЕГДА идут в контекст
-    модели (не вытесняются лимитом context_limit), пока не будут сжаты.
+
+def get_chat_context(chat_id: str):
+    with _conn() as c:
+        row = c.execute(
+            "SELECT id, chat_id, text, n, created_at FROM chat_context WHERE chat_id=? ORDER BY id DESC LIMIT 1",
+            (chat_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def carry_to_new_chat(old_chat_id: str, n: int = 16) -> dict:
+    """Создать новый чат (0 сообщений) и запомнить последние n сообщений старого чата как контекст.
+
+    Сообщения НЕ копируются в чат (новый чат пустой) — они сохраняются в chat_context и
+    подставляются в системный промпт модели («КОНТЕКСТ ИЗ ПРЕДЫДУЩЕГО ЧАТА»).
     """
     try:
         n = int(n)
@@ -351,18 +386,23 @@ def carry_to_new_chat(old_chat_id: str, n: int = 16) -> dict:
             (old_chat_id, n),
         ).fetchall()
     rows = list(reversed(rows))
-    base_title = ((old["title"] if old else "") or "Чат").strip()
-    ch = new_chat(base_title + " · продолжение")
-    cid = ch["id"]
-    carried = 0
+    parts = []
     for r in rows:
         if r["role"] not in ("user", "assistant"):
             continue
-        if not (r["content"] or "").strip():
+        txt = (r["content"] or "").strip()
+        if not txt:
             continue
-        add_message(cid, r["role"], r["content"] or "", carried=True)
-        carried += 1
-    return {"chat": ch, "carried": carried}
+        if len(txt) > 4000:
+            txt = txt[:4000] + " …[обрезано]"
+        who = "ПОЛЬЗОВАТЕЛЬ" if r["role"] == "user" else "АГЕНТ"
+        parts.append("%s: %s" % (who, txt))
+    base_title = ((old["title"] if old else "") or "Чат").strip()
+    ch = new_chat(base_title + " · продолжение")
+    cid = ch["id"]
+    if parts:
+        set_chat_context(cid, "\n\n".join(parts), len(parts))
+    return {"chat": ch, "carried": len(parts)}
 
 
 def compacted_stats(chat_id: str) -> dict:

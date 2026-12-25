@@ -1408,6 +1408,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     user_content, user_text, has_images = _build_user_content(user_message, attachments)
     _raw_hist = list(history or [])
     _summ_blocks = [m for m in _raw_hist if isinstance(m, dict) and m.get("role") == "summary"]
+    _carry_blocks = [m for m in _raw_hist if isinstance(m, dict) and m.get("role") == "carried"]
     _raw_hist = [m for m in _raw_hist if isinstance(m, dict) and m.get("role") in ("user", "assistant")]
     hist = _normalize_history(_raw_hist)
     _ctx_cfg = settings.load()
@@ -1415,6 +1416,21 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     _ctx_scope = _ctx_cfg.get("context_scope") or "all"
     _ctx_src = "только текущий чат" if str(_ctx_scope) == "chat" else "все чаты"
     _sys_prompt = _system_prompt()
+    for _cb in _carry_blocks:
+        _ctxt = str(_cb.get("content") or "").strip()
+        if not _ctxt:
+            continue
+        _cn = _cb.get("n") or 0
+        if _en:
+            _sys_prompt += (
+                "\n\n=== CONTEXT FROM THE PREVIOUS CHAT (last %s messages, carried over when this chat was created) ===\n%s"
+                % (_cn, _ctxt)
+            )
+        else:
+            _sys_prompt += (
+                "\n\n=== КОНТЕКСТ ИЗ ПРЕДЫДУЩЕГО ЧАТА (последние %s сообщений, перенесены при создании этого чата) ===\n%s"
+                % (_cn, _ctxt)
+            )
     for _sm in _summ_blocks:
         _stxt = str(_sm.get("content") or "").strip()
         if not _stxt:
