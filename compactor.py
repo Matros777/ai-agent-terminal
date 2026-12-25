@@ -5,8 +5,8 @@ compactor.py — автоматическое сжатие старой исто
 Как только в чате набирается COMPACT_BATCH (128) несжатых сообщений, ровно эти 128
 самых старых сообщений сжимаются текущей выбранной моделью в краткое саммари
 (таблица summaries в chats.db) и помечаются compacted=1 (в UI-чате не показываются,
-вместо них — полоска «сжато N сообщений»). В контекст модели вместо сжатых сообщений
-уходит блок «СЖАТАЯ ИСТОРИЯ» (последнее саммари чата) + последние несжатые сообщения.
+вместо них — полоска «сжато»). В контекст модели вместо сжатых сообщений уходит
+блок «СЖАТАЯ ИСТОРИЯ» (последнее саммари чата) + последние несжатые сообщения.
 Полные тексты остаются в базе и доступны агенту через chat_history.
 """
 
@@ -70,36 +70,43 @@ def _chunks(batch):
 
 
 def compact_chat(chat_id, model=None, log=_log):
-    """Если в чате >= 128 несжатых сообщений — сжать ровно 128 самых старых в саммари."""
+    """Пока в чате >= 128 несжатых сообщений — сжимать ровно по 128 самых старых в саммари."""
     import agent
     stats = {"chat_id": chat_id, "compacted": 0, "summaries": 0, "left": 0, "error": ""}
     msgs = chats.uncompacted_messages(chat_id)
     stats["left"] = len(msgs)
     if len(msgs) < COMPACT_BATCH:
         return stats
-    batch = msgs[:COMPACT_BATCH]
     model_id = model or agent.get_model()
-    for chunk in _chunks(batch):
-        prev = chats.get_summary(chat_id)
-        prev_text = (prev or {}).get("text") or ""
-        try:
-            text = agent._llm_chat(_summary_prompt(prev_text, chunk), timeout=240, model=model_id)
-        except Exception as e:
-            stats["error"] = "%s: %s" % (type(e).__name__, str(e)[:200])
-            log("ошибка сжатия чата %s: %s" % (chat_id, stats["error"]))
+    while len(msgs) >= COMPACT_BATCH:
+        batch = msgs[:COMPACT_BATCH]
+        failed = False
+        for chunk in _chunks(batch):
+            prev = chats.get_summary(chat_id)
+            prev_text = (prev or {}).get("text") or ""
+            try:
+                text = agent._llm_chat(_summary_prompt(prev_text, chunk), timeout=240, model=model_id)
+            except Exception as e:
+                stats["error"] = "%s: %s" % (type(e).__name__, str(e)[:200])
+                log("ошибка сжатия чата %s: %s" % (chat_id, stats["error"]))
+                failed = True
+                break
+            text = (text or "").strip()
+            if not text:
+                stats["error"] = "пустой ответ модели"
+                log("пустой ответ модели при сжатии чата %s" % chat_id)
+                failed = True
+                break
+            up_to = int(chunk[-1].get("id") or 0)
+            chats.save_summary(chat_id, up_to, text, model=model_id)
+            n = chats.mark_compacted(chat_id, up_to)
+            stats["summaries"] += 1
+            stats["compacted"] += n
+            log("чат %s: сжато %d сообщений (до #%d) → саммари %d симв. (%s)" % (
+                chat_id, n, up_to, len(text), model_id))
+        if failed:
             break
-        text = (text or "").strip()
-        if not text:
-            stats["error"] = "пустой ответ модели"
-            log("пустой ответ модели при сжатии чата %s" % chat_id)
-            break
-        up_to = int(chunk[-1].get("id") or 0)
-        chats.save_summary(chat_id, up_to, text, model=model_id)
-        n = chats.mark_compacted(chat_id, up_to)
-        stats["summaries"] += 1
-        stats["compacted"] += n
-        log("чат %s: сжато %d сообщений (до #%d) → саммари %d симв. (%s)" % (
-            chat_id, n, up_to, len(text), model_id))
+        msgs = chats.uncompacted_messages(chat_id)
     stats["left"] = len(chats.uncompacted_messages(chat_id))
     return stats
 

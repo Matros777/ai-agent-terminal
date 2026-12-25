@@ -61,7 +61,7 @@
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261225a">
+<link rel="stylesheet" href="css/style.css?v=20261225b">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -354,9 +354,7 @@ const I18N = {
     "aria.menu": "Menu",
     "who.you": "You",
     "who.agent": "Agent",
-    "chat.compacted": "compacted {n} messages",
-    "chat.compactedOne": "compacted {n} message",
-    "chat.compactedFew": "compacted {n} messages",
+    "chat.compacted": "compacted",
     "status.working": "Working...",
     "who.system": "System",
     "msg.stopped": "⏹ Request stopped.",
@@ -795,9 +793,7 @@ const I18N = {
     "btn.stop": "Остановить запрос",
     "aria.menu": "Меню",
     "who.you": "Вы",
-    "chat.compacted": "сжато {n} сообщений",
-    "chat.compactedOne": "сжато {n} сообщение",
-    "chat.compactedFew": "сжато {n} сообщения",
+    "chat.compacted": "сжато",
     "who.agent": "Агент",
     "status.working": "Работает...",
     "who.system": "Система",
@@ -1224,16 +1220,9 @@ function t(key, vars){
   if (vars) Object.keys(vars).forEach(function(k){ s = s.split('{' + k + '}').join(vars[k]); });
   return s;
 }
-/* Надпись на полоске сжатой истории: «сжато N сообщений» / «compacted N messages» (с учётом языка и числа) */
-function compactedText(n){
-  n = parseInt(n, 10) || 0;
-  if (LANG === 'ru') {
-    const n10 = n % 10, n100 = n % 100;
-    if (n10 === 1 && n100 !== 11) return t('chat.compactedOne', {n: n});
-    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return t('chat.compactedFew', {n: n});
-    return t('chat.compacted', {n: n});
-  }
-  return t(n === 1 ? 'chat.compactedOne' : 'chat.compacted', {n: n});
+/* Надпись на полоске сжатой истории: «сжато» / «compacted» (по языку интерфейса) */
+function compactedText(){
+  return t('chat.compacted');
 }
 function applyI18n(){
   document.documentElement.lang = LANG;
@@ -1254,9 +1243,9 @@ function applyI18n(){
     if(w.firstChild && w.firstChild.nodeType === 3) w.firstChild.nodeValue = t(key);
     else w.insertBefore(document.createTextNode(t(key)), w.firstChild);
   });
-  document.querySelectorAll('.compacted-divider[data-n]').forEach(function(el){
+  document.querySelectorAll('.compacted-divider').forEach(function(el){
     const sp = el.querySelector('span');
-    if (sp) sp.textContent = compactedText(el.getAttribute('data-n'));
+    if (sp) sp.textContent = compactedText();
   });
   if (typeof renderAllMsgTokens === 'function') { try { renderAllMsgTokens(); } catch(e){} }
   if (typeof busy !== 'undefined'){
@@ -4356,9 +4345,8 @@ async function openChat(id){
     if (d.compacted_count > 0) {
       const cd = document.createElement('div');
       cd.className = 'compacted-divider';
-      cd.setAttribute('data-n', String(d.compacted_count));
       cd.innerHTML = '<span></span>';
-      cd.querySelector('span').textContent = compactedText(d.compacted_count);
+      cd.querySelector('span').textContent = compactedText();
       chat.appendChild(cd);
     }
     for(const m of (d.messages || [])){
