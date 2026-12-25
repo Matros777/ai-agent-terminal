@@ -1159,6 +1159,27 @@ IMAGE_API_URL = (os.environ.get("IMAGE_API_URL") or "https://api.asi1.ai/v1/imag
 GENERATED_DIR = BASE_DIR / "generated"
 
 
+def _publish_generated(src: Path) -> str:
+    """Копия сгенерированного файла в workspace/generated/ — её видит агент (shell и файловые инструменты
+    в workspace) и может использовать в проектах (сайт, assets и т.п.). Возвращает путь от корня проекта."""
+    try:
+        dst_dir = WORKSPACE_DIR / "generated"
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(dst_dir, 0o2775)   # setgid + group write, как у остального workspace
+        except Exception:
+            pass
+        dst = dst_dir / src.name
+        shutil.copyfile(src, dst)
+        try:
+            os.chmod(dst, 0o664)
+        except Exception:
+            pass
+        return "workspace/generated/" + src.name
+    except Exception:
+        return ""
+
+
 def tool_generate_image(args: dict) -> str:
     """Сгенерировать изображение через ASI1 image API. Возвращает markdown с картинкой."""
     prompt = (args.get("prompt") or "").strip()
@@ -1248,8 +1269,16 @@ def tool_generate_image(args: dict) -> str:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             path = GENERATED_DIR / f"img_{ts}.png"
             path.write_bytes(raw)
+            try:
+                os.chmod(path, 0o644)
+            except Exception:
+                pass
+            ws_rel = _publish_generated(path)
             # Абсолютный путь от корня сайта — браузер гарантированно загрузит /generated/...png
-            return f"Изображение {ratio} (size={size}):\n\n![{alt}](/generated/{path.name})"
+            out = f"Изображение {ratio} (size={size}):\n\n![{alt}](/generated/{path.name})"
+            if ws_rel:
+                out += f"\n\nФайл для проекта (копия в workspace): {ws_rel}"
+            return out
 
         errors.append(f"{size}: нет картинки в ответе")
 
@@ -1943,6 +1972,10 @@ def tool_svg_create(args: dict) -> str:
     safe = re.sub(r"[^\w\-]", "_", name)[:40] or "svg"
     svg_path = GENERATED_DIR / f"{safe}_{ts}.svg"
     svg_path.write_text(code, encoding="utf-8")
+    try:
+        os.chmod(svg_path, 0o644)
+    except Exception:
+        pass
 
     png_path = svg_path.with_suffix(".png")
     converted = False
@@ -1967,16 +2000,26 @@ def tool_svg_create(args: dict) -> str:
 
     alt = re.sub(r"[^\w ,.\-]", "", name)[:60] or "image"
     if converted:
+        try:
+            os.chmod(png_path, 0o644)
+        except Exception:
+            pass
+    ws_files = [_publish_generated(svg_path)]
+    if converted:
+        ws_files.append(_publish_generated(png_path))
+    ws_files = [x for x in ws_files if x]
+    ws_line = ("\n\nФайлы для проекта (копии в workspace): " + ", ".join(ws_files)) if ws_files else ""
+    if converted:
         return (
             "SVG сохранён в галерею.\n\n"
             f"![{alt}](/generated/{png_path.name})\n\n"
             f"Исходник: /generated/{svg_path.name}\n"
-            f"Превью: /generated/{png_path.name}"
+            f"Превью: /generated/{png_path.name}" + ws_line
         )
     return (
         "SVG сохранён (превью не удалось).\n\n"
         f"![{alt}](/generated/{svg_path.name})\n\n"
-        f"Исходник: /generated/{svg_path.name}"
+        f"Исходник: /generated/{svg_path.name}" + ws_line
     )
 
 
