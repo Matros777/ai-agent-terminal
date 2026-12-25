@@ -51,12 +51,14 @@ def _extract_ctx(m):
     if not isinstance(m, dict):
         return None
     cands = [m.get("context_length"), m.get("context_window"), m.get("max_context_length"),
-             m.get("max_model_len"), m.get("max_input_tokens")]
-    for sub in ("top_provider", "architecture"):
+             m.get("max_model_len"), m.get("max_input_tokens"), m.get("context")]
+    # вложенные формы: top_provider/architecture (OpenRouter и др.), limit/limits (openkode: {"limit":{"context":...}})
+    for sub in ("top_provider", "architecture", "limit", "limits", "meta", "meta_info"):
         subd = m.get(sub)
         if isinstance(subd, dict):
             cands += [subd.get("context_length"), subd.get("context_window"),
-                      subd.get("max_input_tokens"), subd.get("max_context_length")]
+                      subd.get("max_input_tokens"), subd.get("max_context_length"),
+                      subd.get("context"), subd.get("context_size"), subd.get("max_model_len")]
     for v in cands:
         try:
             n = int(v)
@@ -222,6 +224,70 @@ def _request(url: str, key: str, timeout: int = 20):
         return json.loads(resp.read().decode("utf-8", "replace"))
 
 
+def _ollama_root(base_url: str) -> str:
+    root = (base_url or "").strip().rstrip("/")
+    if root.endswith("/v1"):
+        root = root[:-3]
+    return root
+
+
+def _is_ollama(base_url: str, key: str = "") -> bool:
+    """Сервер — Ollama? (GET /api/version → {"version": "..."})."""
+    root = _ollama_root(base_url)
+    if not root:
+        return False
+    try:
+        headers = {"Accept": "application/json"}
+        if key:
+            headers["Authorization"] = "Bearer " + key
+        req = urllib.request.Request(root + "/api/version", headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            j = json.loads(resp.read().decode("utf-8", "replace"))
+        return isinstance(j, dict) and bool(j.get("version"))
+    except Exception:
+        return False
+
+
+def _ollama_ctx(base_url: str, model_id: str, key: str = ""):
+    """Контекст модели Ollama через /api/show: model_info["<arch>.context_length"] или parameters num_ctx."""
+    root = _ollama_root(base_url)
+    if not root or not model_id:
+        return None
+    try:
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if key:
+            headers["Authorization"] = "Bearer " + key
+        payload = json.dumps({"model": model_id}).encode("utf-8")
+        req = urllib.request.Request(root + "/api/show", data=payload, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            j = json.loads(resp.read().decode("utf-8", "replace"))
+        mi = j.get("model_info") if isinstance(j, dict) else None
+        if isinstance(mi, dict):
+            arch = str(mi.get("general.architecture") or "")
+            if arch:
+                try:
+                    n = int(mi.get(arch + ".context_length") or 0)
+                    if n > 0:
+                        return n
+                except Exception:
+                    pass
+            for k, v in mi.items():
+                if str(k).endswith(".context_length"):
+                    try:
+                        n = int(v)
+                        if n > 0:
+                            return n
+                    except Exception:
+                        pass
+        params = str(j.get("parameters") or "") if isinstance(j, dict) else ""
+        m = re.search(r"num_ctx\s+(\d+)", params)
+        if m:
+            return int(m.group(1))
+    except Exception:
+        pass
+    return None
+
+
 def fetch_models(pid: str) -> dict:
     p = get_provider(pid)
     if not p:
@@ -248,6 +314,13 @@ def fetch_models(pid: str) -> dict:
                 mid = str(m)
                 if mid:
                     models.append(mid)
+    # Ollama: /v1/models не отдаёт контекст — берём из /api/show (только если сервер действительно Ollama)
+    missing = [mid for mid in models if mid not in ctxs]
+    if missing and _is_ollama(p["base_url"], p.get("api_key") or ""):
+        for mid in missing[:80]:
+            c = _ollama_ctx(p["base_url"], mid, p.get("api_key") or "")
+            if c:
+                ctxs[mid] = c
     if ctxs:
         try:
             obj = _load()
