@@ -1853,6 +1853,19 @@ pre.code-live {
 .guide-b { font-size: 13.5px; line-height: 1.55; color: #cdbba4; }
 .guide-b a { color: #cdbba4; text-decoration: underline; text-underline-offset: 2px; }
 .guide-b a:hover { color: #7ff0ff; }
+/* Блоки команд в Guide с кнопкой «Копировать» */
+.gcode { position: relative; margin: 8px 0 10px; }
+.gcode pre {
+  margin: 0; padding: 9px 78px 9px 10px; background: #0a0a0a; border: 1px solid #1f1f1f;
+  border-radius: 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; line-height: 1.5; color: #d6d6d6;
+}
+.gcode code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+.gcode .gcopy {
+  position: absolute; top: 6px; right: 6px; padding: 3px 8px; font-size: 10.5px; line-height: 1.3;
+  border-radius: 6px; border: 1px solid #2a2a2a; background: #141414; color: #cfcfcf; cursor: pointer;
+}
+.gcode .gcopy:hover { background: #1f1f1f; border-color: #3a3a3a; }
 
 /* === MOBILE: settings modal scroll === */
 @media (max-width: 860px) {
