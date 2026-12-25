@@ -2138,7 +2138,9 @@ class Handler(SimpleHTTPRequestHandler):
                     n = int(cfg.get("context_limit", 16))
                 except Exception:
                     n = 16
-                if n <= 0:
+                # переносим только последние 16 сообщений (контекстное окно), даже если context_limit больше:
+                # иначе новый чат сразу получает 128 сообщений и снова упирается в порог сжатия
+                if n <= 0 or n > 16:
                     n = 16
                 res = chat_store.carry_to_new_chat(cid, n)
                 try:
