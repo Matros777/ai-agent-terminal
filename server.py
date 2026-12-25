@@ -2429,7 +2429,12 @@ class Handler(SimpleHTTPRequestHandler):
                         _m["tokens"] = _tk
             except Exception:
                 pass
-            return self._json({"ok": True, "messages": msgs})
+            try:
+                _cs = chat_store.compacted_stats(cid)
+            except Exception:
+                _cs = {"count": 0, "up_to": 0}
+            return self._json({"ok": True, "messages": msgs,
+                               "compacted_count": _cs["count"], "compacted_up_to": _cs["up_to"]})
 
         if self.path.startswith("/api/chats/search"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)

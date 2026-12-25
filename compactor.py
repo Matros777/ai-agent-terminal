@@ -2,10 +2,11 @@
 """
 compactor.py — автоматическое сжатие старой истории чата в блок-саммари.
 
-Когда в чате больше COMPACT_KEEP (128) несжатых сообщений, самые старые сжимаются
-текущей выбранной моделью в краткое саммари (таблица summaries в chats.db),
-помечаются compacted=1 (в UI-чате не показываются) и больше не идут в контекст
-модели — вместо них в системный промпт подставляется блок «СЖАТАЯ ИСТОРИЯ».
+Как только в чате набирается COMPACT_BATCH (128) несжатых сообщений, ровно эти 128
+самых старых сообщений сжимаются текущей выбранной моделью в краткое саммари
+(таблица summaries в chats.db) и помечаются compacted=1 (в UI-чате не показываются,
+вместо них — полоска «сжато N сообщений»). В контекст модели вместо сжатых сообщений
+уходит блок «СЖАТАЯ ИСТОРИЯ» (последнее саммари чата) + последние несжатые сообщения.
 Полные тексты остаются в базе и доступны агенту через chat_history.
 """
 
@@ -14,10 +15,8 @@ import threading
 
 import chats
 
-COMPACT_KEEP = 128            # сколько последних несжатых сообщений оставлять
-COMPACT_MIN_BATCH = 32        # минимум сообщений за один проход (чтобы не дёргать модель на каждом сообщении)
-COMPACT_BATCH_CHARS = 40000   # максимум символов исходников в одном запросе к модели
-COMPACT_MAX_BATCHES = 3       # максимум батчей за один запуск
+COMPACT_BATCH = 128           # ровно столько сообщений сжимается за один проход (и порог запуска)
+COMPACT_BATCH_CHARS = 40000   # максимум символов исходников в одном запросе к модели (128 сообщений могут дробиться)
 COMPACT_MSG_CHARS = 6000      # обрезка одного сообщения в запросе к модели
 
 _LOCK = threading.Lock()
@@ -55,37 +54,36 @@ def _summary_prompt(prev_text, batch):
     return [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}]
 
 
-def compact_chat(chat_id, model=None, keep=COMPACT_KEEP, log=_log):
-    """Сжать старые сообщения чата, если их больше keep. Возвращает статистику."""
+def _chunks(batch):
+    """Разбить 128 сообщений на запросы к модели по лимиту символов (порядок сохраняется)."""
+    out, cur, chars = [], [], 0
+    for m in batch:
+        c = len(m.get("content") or "")
+        if cur and chars + c > COMPACT_BATCH_CHARS:
+            out.append(cur)
+            cur, chars = [], 0
+        cur.append(m)
+        chars += c
+    if cur:
+        out.append(cur)
+    return out
+
+
+def compact_chat(chat_id, model=None, log=_log):
+    """Если в чате >= 128 несжатых сообщений — сжать ровно 128 самых старых в саммари."""
     import agent
     stats = {"chat_id": chat_id, "compacted": 0, "summaries": 0, "left": 0, "error": ""}
     msgs = chats.uncompacted_messages(chat_id)
     stats["left"] = len(msgs)
-    if len(msgs) <= keep:
+    if len(msgs) < COMPACT_BATCH:
         return stats
-    excess = len(msgs) - keep
-    take_n = max(excess, COMPACT_MIN_BATCH)
-    take_n = min(take_n, max(0, len(msgs) - 1))  # хотя бы последнее сообщение оставляем
-    if take_n <= 0:
-        return stats
-    todo = msgs[:take_n]
+    batch = msgs[:COMPACT_BATCH]
     model_id = model or agent.get_model()
-    for _ in range(COMPACT_MAX_BATCHES):
-        if not todo:
-            break
-        batch = []
-        chars = 0
-        while todo:
-            m = todo[0]
-            c = len(m.get("content") or "")
-            if batch and chars + c > COMPACT_BATCH_CHARS:
-                break
-            batch.append(todo.pop(0))
-            chars += c
+    for chunk in _chunks(batch):
         prev = chats.get_summary(chat_id)
         prev_text = (prev or {}).get("text") or ""
         try:
-            text = agent._llm_chat(_summary_prompt(prev_text, batch), timeout=240, model=model_id)
+            text = agent._llm_chat(_summary_prompt(prev_text, chunk), timeout=240, model=model_id)
         except Exception as e:
             stats["error"] = "%s: %s" % (type(e).__name__, str(e)[:200])
             log("ошибка сжатия чата %s: %s" % (chat_id, stats["error"]))
@@ -95,7 +93,7 @@ def compact_chat(chat_id, model=None, keep=COMPACT_KEEP, log=_log):
             stats["error"] = "пустой ответ модели"
             log("пустой ответ модели при сжатии чата %s" % chat_id)
             break
-        up_to = int(batch[-1].get("id") or 0)
+        up_to = int(chunk[-1].get("id") or 0)
         chats.save_summary(chat_id, up_to, text, model=model_id)
         n = chats.mark_compacted(chat_id, up_to)
         stats["summaries"] += 1

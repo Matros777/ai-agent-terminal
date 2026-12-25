@@ -274,6 +274,17 @@ def compacted_messages(chat_id: str, limit: int = 50) -> list:
     return [dict(r) for r in reversed(rows)]
 
 
+def compacted_stats(chat_id: str) -> dict:
+    """Сколько сообщений чата сжато и до какого id (для полоски «сжато N сообщений» в UI)."""
+    with _conn() as c:
+        row = c.execute(
+            "SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS up_to FROM messages "
+            "WHERE chat_id=? AND COALESCE(compacted, 0)=1",
+            (chat_id,),
+        ).fetchone()
+    return {"count": int(row["n"] or 0), "up_to": int(row["up_to"] or 0)}
+
+
 def mark_compacted(chat_id: str, up_to_msg_id: int) -> int:
     """Пометить сжатыми все несжатые сообщения чата с id <= up_to_msg_id."""
     with _conn() as c:
