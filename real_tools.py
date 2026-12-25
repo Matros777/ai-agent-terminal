@@ -925,19 +925,55 @@ def tool_shell(args: dict) -> str:
         return f"ОШИБКА: команда превысила таймаут {timeout}s"
 
 
+def _pdf_extract_text(path, max_pages=None):
+    """Текст PDF через pypdf: (число страниц, [(номер, текст), ...]) или (None, ошибка)."""
+    try:
+        from pypdf import PdfReader
+    except Exception:
+        try:
+            from PyPDF2 import PdfReader
+        except Exception:
+            return None, "pypdf не установлен"
+    try:
+        r = PdfReader(str(path))
+        n = len(r.pages)
+        lim = n if not max_pages else min(n, max_pages)
+        pages = []
+        for i in range(lim):
+            try:
+                t = r.pages[i].extract_text() or ""
+            except Exception:
+                t = ""
+            pages.append((i + 1, t))
+        return (n, pages), ""
+    except Exception as e:
+        return None, str(e)
+
+
 def tool_read_file(args: dict) -> str:
-    """Прочитать текстовый файл. Можно диапазон строк: offset (с 1) и lines (сколько строк);
-    без них — первые limit символов (по умолчанию 4000). Кодировка определяется автоматически (utf-8 / utf-8-sig / cp1251)."""
+    """Прочитать текстовый файл или PDF (текст извлекается pypdf, по страницам).
+    Можно диапазон строк: offset (с 1) и lines (сколько строк); без них — первые limit символов (по умолчанию 4000).
+    Кодировка определяется автоматически (utf-8 / utf-8-sig / cp1251)."""
     path, perr = _guard_path(args.get("path", ""), BASE_DIR)
     if perr:
         return perr
     try:
         if not path.is_file():
             return f"ОШИБКА: файл не найден: {path}"
-        text, enc = _read_text_auto(path)
+        if path.suffix.lower() == ".pdf":
+            res, perr2 = _pdf_extract_text(path)
+            if res is None:
+                return f"ОШИБКА: не удалось прочитать PDF: {perr2}"
+            npages, pages = res
+            text = "\n\n".join(
+                "--- страница %d ---\n%s" % (num, (t or "").strip()) for num, t in pages
+            ).strip()
+            enc_note = f", PDF, страниц {npages}"
+        else:
+            text, enc = _read_text_auto(path)
+            enc_note = (f", кодировка {enc}" if enc != "utf-8" else "")
         lines = text.splitlines()
         total = len(lines)
-        enc_note = (f", кодировка {enc}" if enc != "utf-8" else "")
         # диапазон строк: offset (1-based) + lines (кол-во строк)
         has_range = ("offset" in args and args.get("offset") not in (None, "")) or ("lines" in args and args.get("lines") not in (None, ""))
         if has_range:
@@ -2426,7 +2462,7 @@ def tool_file_info(args: dict) -> str:
                 except Exception:
                     pages = None
             if pages is not None:
-                out.append(f"pdf: страниц {pages}")
+                out.append(f"pdf: страниц {pages} (текст читается через read_file)")
         # архивы
         if ext == ".zip":
             try:
@@ -2653,7 +2689,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "read_file": {
         "fn": tool_read_file,
-        "description": "Прочитать файл. Для больших файлов — диапазон строк: offset (с 1) и lines (сколько строк); без них — первые limit символов. Кодировка определяется сама (utf-8 / BOM / cp1251)",
+        "description": "Прочитать файл (текст или PDF — текст извлекается pypdf по страницам). Для больших файлов — диапазон строк: offset (с 1) и lines (сколько строк); без них — первые limit символов. Кодировка определяется сама (utf-8 / BOM / cp1251)",
         "args": '{"path": "...", "offset": 1, "lines": 120}',
     },
     "write_file": {
