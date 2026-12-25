@@ -317,6 +317,83 @@ def _cmd_model(token: str, tg_id, tg_id_s: str, text: str) -> None:
     _send_raw(token, tg_id, note + "\nPick a model:", reply_markup={"inline_keyboard": buttons})
 
 
+COMPACT_MARKUP = {"inline_keyboard": [[
+    {"text": "✅ Compact", "callback_data": "cmp:ok"},
+    {"text": "🆕 New chat", "callback_data": "cmp:new"},
+    {"text": "✖ Don't compact", "callback_data": "cmp:no"},
+]]}
+
+
+def _tg_cid(tg_id_s: str) -> str:
+    """Текущий локальный чат Telegram-сессии (без создания нового)."""
+    import chats
+    with _LOCK:
+        st = _load_state()
+        cid = (st.get("chats") or {}).get(tg_id_s) or ""
+    if cid and chats.chat_exists(cid):
+        return cid
+    return ""
+
+
+def _tg_set_cid(tg_id_s: str, cid: str) -> None:
+    with _LOCK:
+        st = _load_state()
+        st.setdefault("chats", {})[tg_id_s] = cid
+        _save_state(st)
+
+
+def _maybe_compact_notice(token: str, tg_id, cid: str) -> None:
+    """Если в чате >= порога несжатых — прислать в Telegram предложение сжать (как карточка в веб-чате)."""
+    try:
+        import chats
+        import compactor
+        if not chats.get_compact_pending(cid):
+            return
+        n = len(chats.uncompacted_messages(cid))
+        b = compactor.batch_size()
+        txt = ("💾 This chat has %d messages. The oldest %d can be compacted into a short summary "
+               "(hidden from the chat, kept in the database) — or move the last 16 messages to a new chat." % (n, b))
+        _send_raw(token, tg_id, txt, reply_markup=COMPACT_MARKUP)
+    except Exception as e:
+        print("[telegram] compact notice error:", type(e).__name__, str(e)[:200], file=sys.stderr)
+
+
+def _compact_bg(token: str, tg_id, cid: str) -> None:
+    """Сжатие пачки сообщений в фоне (долгий вызов модели), потом отчёт в чат."""
+    def _work():
+        import agent
+        import compactor
+        try:
+            st = compactor.compact_chat(cid, model=agent.get_model())
+            if st.get("error"):
+                _send_raw(token, tg_id, "⚠ Compaction failed: %s" % str(st["error"])[:180])
+            else:
+                _send_raw(token, tg_id, "✅ Compacted %d messages into a summary." % int(st.get("compacted") or 0))
+        except Exception as e:
+            print("[telegram] compact error:", type(e).__name__, str(e)[:200], file=sys.stderr)
+            try:
+                _send_raw(token, tg_id, "⚠ Compaction failed: %s" % str(e)[:180])
+            except Exception:
+                pass
+    threading.Thread(target=_work, daemon=True, name="tg-compact").start()
+
+
+def _cmd_compact(token: str, tg_id, tg_id_s: str) -> None:
+    import chats
+    import compactor
+    cid = _tg_cid(tg_id_s)
+    if not cid:
+        _send_raw(token, tg_id, "No chat yet — send a message first.")
+        return
+    msgs = chats.uncompacted_messages(cid)
+    b = compactor.batch_size()
+    if len(msgs) < b:
+        _send_raw(token, tg_id, "Nothing to compact yet: %d of %d messages." % (len(msgs), b))
+        return
+    _send_raw(token, tg_id, "⏳ Compacting the oldest %d messages…" % b)
+    _compact_bg(token, tg_id, cid)
+
+
 def _handle_callback(token: str, cb: dict) -> None:
     cb_id = cb.get("id") or ""
     try:
@@ -339,6 +416,33 @@ def _handle_callback(token: str, cb: dict) -> None:
         if ctl:
             ctl.cancel()
         return
+    if data.startswith("cmp:"):
+        action = data.split(":", 1)[1]
+        cid = _tg_cid(tg_id_s)
+        if not cid:
+            return
+        import chats
+        import compactor
+        if action == "ok":
+            _send_raw(token, tg_id, "⏳ Compacting the oldest %d messages…" % compactor.batch_size())
+            _compact_bg(token, tg_id, cid)
+            return
+        if action == "no":
+            compactor.cancel(cid)
+            _send_raw(token, tg_id, "OK, no compaction. I will ask again after %d more messages." % compactor.batch_size())
+            return
+        if action == "new":
+            try:
+                res = chats.carry_to_new_chat(cid, 16)
+                _tg_set_cid(tg_id_s, res["chat"]["id"])
+                try:
+                    compactor.cancel(cid)
+                except Exception:
+                    pass
+                _send_raw(token, tg_id, "🆕 New chat started. The last %d messages are remembered as context." % int(res.get("carried") or 0))
+            except Exception as e:
+                _send_raw(token, tg_id, "⚠ Could not start a new chat: %s" % str(e)[:150])
+            return
     if data.startswith("mdl:"):
         try:
             idx = int(data.split(":", 1)[1])
@@ -431,7 +535,7 @@ def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) 
 # ----------------------------------------------------------------------------
 # Bot profile (description / short description / commands / avatar logo)
 # ----------------------------------------------------------------------------
-PROFILE_VERSION = "5"
+PROFILE_VERSION = "6"
 BOT_NAME = "AI Agent Terminal"
 BOT_SHORT_DESCRIPTION = (
     "Self-hosted AI agent: 37 tools, Playwright, images, voice. Token & chat ID live in Settings, not in code."
@@ -443,7 +547,7 @@ BOT_UNIFIED_TEXT = (
     "🗂 Sessions are saved to History with a Telegram badge.\n"
     "⚙️ Token and chat ID are set in Settings → General, not in code; only your chat ID is allowed.\n"
     "🔒 Self-hosted: your keys and data stay on your machine.\n\n"
-    "Commands: /new · /model · /stop · /status · /id · /help"
+    "Commands: /new · /model · /stop · /status · /compact · /id · /help"
 )
 BOT_DESCRIPTION = BOT_UNIFIED_TEXT
 BOT_COMMANDS = [
@@ -452,6 +556,7 @@ BOT_COMMANDS = [
     {"command": "model", "description": "Pick the model"},
     {"command": "stop", "description": "Stop the current answer"},
     {"command": "status", "description": "Current model and state"},
+    {"command": "compact", "description": "Compact old messages into a summary"},
     {"command": "id", "description": "Show this chat ID"},
     {"command": "help", "description": "How to use the bot"},
 ]
@@ -1267,8 +1372,10 @@ def _handle_update(token: str, update: dict) -> None:
             _cmd_model(token, tg_id, tg_id_s, text)
         elif cmd == "/status":
             _cmd_status(token, tg_id, tg_id_s)
+        elif cmd == "/compact":
+            _cmd_compact(token, tg_id, tg_id_s)
         else:
-            _send_raw(token, tg_id, "Unknown command. Send a task as text, or use /new, /model, /stop, /status, /id, /help.")
+            _send_raw(token, tg_id, "Unknown command. Send a task as text, or use /new, /model, /stop, /status, /compact, /id, /help.")
         return
 
     # voice / audio message → speech recognition (pydub + SpeechRecognition)
@@ -1461,6 +1568,11 @@ def _process_task_inner(token: str, tg_id, tg_id_s: str, text: str, image_item, 
         _send_raw(token, tg_id, "⏹ Stopped.")
     elif not clean and not imgs and not html_docs:
         _send_raw(token, tg_id, "(empty response)")
+    # как карточка в веб-чате: если набралось >= порога несжатых — предложить сжать (кнопки)
+    try:
+        _maybe_compact_notice(token, tg_id, cid)
+    except Exception:
+        pass
 
 
 
