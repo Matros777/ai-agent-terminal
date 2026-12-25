@@ -2646,24 +2646,21 @@ body.files-open .files-panel { margin-right: 0; }
   color: #b9aa93; cursor: pointer; font-size: 12px;
 }
 .fp-btn:hover { background: #171717; color: #ededed; }
-/* 2026-12-25 (БОСС): кнопки Upload — стрелка ↑ + подпись (RU: «Загрузить файл» / «Загрузить изображение»).
-   Всегда в одну строку, сжимаются и обрезаются многоточием, если не хватает места. */
-.fp-tools { display: flex; gap: 6px; padding: 8px 10px 0; flex-wrap: nowrap; }
+.fp-tools { display: flex; gap: 6px; padding: 8px 10px 0; flex-wrap: wrap; }
 .fp-tools button {
-  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  padding: 4px 6px; border-radius: 7px; cursor: pointer;
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 6px 8px; border-radius: 7px; cursor: pointer;
   background: #141414; border: 1px solid rgba(255, 255, 255, 0.10); color: #d6c4ab;
-  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10px; line-height: 1.3;
-  white-space: nowrap;
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px;
 }
-.fp-tools button .fp-arr { flex: 0 0 auto; font-size: 12px; line-height: 1; color: #b9aa93; }
-.fp-tools button span:not(.fp-arr) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 861px) {
   .fp-head { height: 68px; padding: 6px 10px; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
   .fp-head-row { padding: 0; border-bottom: 0; }
-  /* кнопки Upload — стрелка + подпись, всегда в одну строку (в т.ч. длинные русские) */
+  /* кнопки Upload — всегда в одну строку, в т.ч. с длинными русскими подписями
+     («Загрузить файл» / «Загрузить изображение»): не переносятся и не вылезают из шапки */
   .fp-tools { padding: 0; flex-wrap: nowrap; gap: 4px; }
-  .fp-tools button { flex: 1 1 0; min-width: 0; padding: 4px 5px; font-size: 9.5px; gap: 3px; }
+  .fp-tools button { flex: 1 1 0; min-width: 0; padding: 4px 5px; font-size: 9.5px; gap: 3px; white-space: nowrap; }
+  .fp-tools button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .fp-tools button:hover { background: #1c1c1c; border-color: rgba(205, 187, 164, 0.45); }
 .fp-path { padding: 8px 10px 4px; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 10.5px; color: #9d8e7b; }
