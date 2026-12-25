@@ -2443,10 +2443,14 @@ pre.code-live {
 }
 *::-webkit-scrollbar-thumb:hover { background: #3d3d3d; background-clip: padding-box; }
 *::-webkit-scrollbar-corner { background: #0a0a0a; }
-.chat { scrollbar-color: #000000 #000000; }
+/* Скроллбар чата: без наведения мыши не виден; при наведении на чат — появляется.
+   Цвет как у поля ввода: #141414 (фон поля), при наведении на ползунок — #1f1f1f (рамка поля в фокусе). */
+.chat { scrollbar-color: transparent transparent; }
+.chat:hover { scrollbar-color: #141414 #000000; }
 .chat::-webkit-scrollbar-track { background: #000000; }
-.chat::-webkit-scrollbar-thumb { background: #000000; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
-.chat::-webkit-scrollbar-thumb:hover { background: #000000; background-clip: padding-box; }
+.chat::-webkit-scrollbar-thumb { background: transparent; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+.chat:hover::-webkit-scrollbar-thumb { background: #141414; background-clip: padding-box; }
+.chat::-webkit-scrollbar-thumb:hover { background: #1f1f1f; background-clip: padding-box; }
 .tools, .chat-list, .chat-results, .modal-body, .set-models, .model-menu, .am-list, .fv-body, .sp-default {
   scrollbar-color: #333 #0c0c0c;
 }
