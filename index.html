@@ -2535,6 +2535,7 @@ async function submit(){
     }
   }
   loadChats();
+  try { refreshCompactNotice(); } catch(e){}
  }catch(e){
     typing(false);
     if(e && e.name==='AbortError'){
@@ -4397,20 +4398,7 @@ async function openChat(id){
           try { decoratePastedDocs(bub); } catch(e){}
       if (!isUser) { try { renderMsgTokens(el, m.tokens); } catch(e){} }
     }
-    if (d.compact_pending) {
-      const card = document.createElement('div');
-      card.className = 'compact-notice';
-      card.setAttribute('data-n', String(d.compact_count || 0));
-      card.innerHTML = '<div class="cn-text"></div><div class="cn-actions">' +
-        '<button type="button" class="cn-ok" onclick="compactConfirm()"></button>' +
-        '<button type="button" class="cn-carry" onclick="compactCarry()"></button>' +
-        '<button type="button" class="cn-cancel" onclick="compactCancel()"></button></div>';
-      card.querySelector('.cn-text').textContent = t('compact.notice', {n: d.compact_count || 0});
-      card.querySelector('.cn-ok').textContent = t('compact.confirm');
-      card.querySelector('.cn-carry').textContent = t('compact.carry');
-      card.querySelector('.cn-cancel').textContent = t('compact.cancel');
-      chat.appendChild(card);
-    }
+    if (d.compact_pending) appendCompactNotice(d.compact_count || 0);
     try { chat.querySelectorAll('.msg-foot[hidden]').forEach(function(f){ f.hidden = false; }); } catch(e){}
     chatScrollBottom();
   }catch(e){}
@@ -4420,6 +4408,30 @@ async function openChat(id){
 }
 
 /* --- Сжатие истории по подтверждению: Сжать / Перенести в новый чат / Не сжимать --- */
+function appendCompactNotice(n){
+  if (document.querySelector('.compact-notice')) return;
+  const card = document.createElement('div');
+  card.className = 'compact-notice';
+  card.setAttribute('data-n', String(n || 0));
+  card.innerHTML = '<div class="cn-text"></div><div class="cn-actions">' +
+    '<button type="button" class="cn-ok" onclick="compactConfirm()"></button>' +
+    '<button type="button" class="cn-carry" onclick="compactCarry()"></button>' +
+    '<button type="button" class="cn-cancel" onclick="compactCancel()"></button></div>';
+  card.querySelector('.cn-text').textContent = t('compact.notice', {n: n || 0});
+  card.querySelector('.cn-ok').textContent = t('compact.confirm');
+  card.querySelector('.cn-carry').textContent = t('compact.carry');
+  card.querySelector('.cn-cancel').textContent = t('compact.cancel');
+  chat.appendChild(card);
+  try { chatScrollBottom(); } catch(e){}
+}
+/* После ответа ассистента: если сервер поставил запрос на сжатие — показать карточку сразу, без перезагрузки чата */
+async function refreshCompactNotice(){
+  try {
+    if (!currentChatId) return;
+    const d = await (await fetch('/api/chats/messages?chat_id=' + encodeURIComponent(currentChatId), {cache:'no-store'})).json();
+    if (d.compact_pending) appendCompactNotice(d.compact_count || 0);
+  } catch(e){}
+}
 async function compactConfirm(){
   const card = document.querySelector('.compact-notice');
   const btn = card ? card.querySelector('.cn-ok') : null;
