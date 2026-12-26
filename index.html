@@ -61,7 +61,7 @@
 </script>
 <link rel="stylesheet" href="css/fonts.css?v=1">
 <link rel="stylesheet" href="/assets/vendor/hljs-atom-one-dark.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261225l">
+<link rel="stylesheet" href="css/style.css?v=20261226a">
 <link rel="icon" href="/favicon.ico?v=4" sizes="any">
 <link rel="shortcut icon" href="/favicon.ico?v=4">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=4">
@@ -219,7 +219,7 @@
         <div class="fp-list" id="panelList"></div>
         <div class="fp-sb" id="panelSb" aria-hidden="true"><div class="fp-sb-thumb" id="panelSbThumb"></div></div>
       </div>
-      <div class="fp-hint" data-i18n="files.hint">Click — preview · 📎 attach · 🗑 delete</div>
+      <div class="fp-hint" data-i18n="files.hint">Click — preview · 📎 attach · delete</div>
       <div class="fp-term" id="fpTerm">
         <div class="fp-term-head" onclick="if(event.target===this||event.target.id==='fpTermTitle')toggleTerminal()">
           <span class="fp-term-title" id="fpTermTitle">▸_ <span data-i18n="term.title">Terminal</span></span>
@@ -379,7 +379,7 @@ const I18N = {
     "memory.images": "Images",
     "memory.files": "Files",
     "files.title": "Files",
-    "files.hint": "Click — preview · 📎 attach to message · 🗑 delete",
+    "files.hint": "Click — preview · 📎 attach to message · delete",
     "files.deleteTitle": "Delete file",
     "term.title": "Terminal",
     "term.running": "running…",
@@ -417,7 +417,7 @@ const I18N = {
     "memory.noImages": "No images yet",
     "memory.error": "Error: ",
     "lb.download": "⤓ Download",
-    "lb.delete": "🗑 Delete",
+    "lb.delete": "Delete",
     "fv.binaryHint": "No inline preview for this file type — download it to open.",
     "fv.edit": "Edit",
     "fv.live": "Live preview",
@@ -777,9 +777,9 @@ const I18N = {
     "guide.s7t": "7. Voice input — microphone next to Send",
     "guide.s7b": "Tap the microphone button (left of Send): the browser asks for microphone access once, the button starts pulsing and a small panel appears above the input with a blinking mic and “Listening…”. Speech is transcribed straight into the message field, so you can edit and send it. The <b>RU / EN</b> button in the panel switches the recognition language on the fly (also while recording) and is remembered. By default the language follows your phone/interface language (Russian device or RU interface → Russian). It uses the browser Web Speech API — free, no API key: works in Chrome / Edge / Android Chrome and modern iOS Safari, requires HTTPS; Firefox does not support it (a message is shown). Stop with ✕, the mic button again, or by sending the message. Errors (no permission, no microphone) appear as a small line above the input, not pop-ups.",
     "guide.s8t": "8. Attachments, images & workspace files",
-    "guide.s8b": "The <b>+</b> button (left of the model picker) opens a window: <b>Upload file</b>, <b>Upload image</b> and the agent working folder <b>workspace</b> — navigate folders, attach a file with 📎, delete with 🗑. You can also paste a screenshot from the clipboard (Ctrl+V) or drag-and-drop a file onto the input. Attached items appear as chips above the input; remove with ✕. On send: images go to the model as vision input (ASI1 and other vision models — the model sees the screenshot), text files are inserted into the message text, binary files are referenced by path. If the current model cannot see images, the agent tells you to pick a vision model. In <b>🧠 Memory → Files</b> you can browse the whole workspace: upload, delete, and open a file with a double-click (a single tap on a phone) — a folder opens, an image opens in the viewer. The right-hand <b>📁 Files</b> panel (button in the top bar) lists the same files with breadcrumbs, attach 📎 and delete 🗑 — a single click opens any file. Limit 30 MB per file. <b>Built-in file viewer</b>: text and code (about 60 extensions) open with syntax highlighting, line numbers and scrollbars, and the window height follows the file size (short file — compact window, long file — up to 88% of the screen); images open in the lightbox, PDF in a built-in frame, audio and video in a player, other binary files as a card with name, size and Download. Large text files over 300 KB are truncated with a note. In the viewer: ⧉ copy all text, ⤓ download, ✕ close (a click on the backdrop also closes).",
+    "guide.s8b": "The <b>+</b> button (left of the model picker) opens a window: <b>Upload file</b>, <b>Upload image</b> and the agent working folder <b>workspace</b> — navigate folders, attach a file with 📎, delete with the trash button. You can also paste a screenshot from the clipboard (Ctrl+V) or drag-and-drop a file onto the input. Attached items appear as chips above the input; remove with ✕. On send: images go to the model as vision input (ASI1 and other vision models — the model sees the screenshot), text files are inserted into the message text, binary files are referenced by path. If the current model cannot see images, the agent tells you to pick a vision model. In <b>🧠 Memory → Files</b> you can browse the whole workspace: upload, delete, and open a file with a double-click (a single tap on a phone) — a folder opens, an image opens in the viewer. The right-hand <b>📁 Files</b> panel (button in the top bar) lists the same files with breadcrumbs, attach 📎 and delete (trash button) — a single click opens any file. Limit 30 MB per file. <b>Built-in file viewer</b>: text and code (about 60 extensions) open with syntax highlighting, line numbers and scrollbars, and the window height follows the file size (short file — compact window, long file — up to 88% of the screen); images open in the lightbox, PDF in a built-in frame, audio and video in a player, other binary files as a card with name, size and Download. Large text files over 300 KB are truncated with a note. In the viewer: ⧉ copy all text, ⤓ download, ✕ close (a click on the backdrop also closes).",
     "guide.s9t": "9. Chat & interface tips",
-    "guide.s9b": "Model picker lives in the input field (bottom left, next to +): tap it to open the list upward; long model names are shortened so mic and Send always fit. Every markdown code block has a transparent <b>⧉</b> button in the top-right corner — copies the code in one tap. Next to the sender name each bot message has copy ⧉ and delete 🗑; each user message also has <b>✎</b> (edit and resend — the message and the answer after it are removed and the new text goes as a fresh turn; send it with the bottom send button, a second click on ✎ or Esc cancels) and <b>↩</b> (return to input — removes the message and everything after it and puts its text back into the composer). The top bar has <b>+</b> (new chat), ⚙ Settings, the EN | RU language switch and 📁 Files. The sidebar has chats, the tool list and the bottom menu: Domino (a small dice game), Memory, Purge, Settings — Restart server is in Settings → General → Server. The robot logo is in the header, on the loading screen and in the favicon. On a phone the app installs as a PWA and launches with the original logo splash.",
+    "guide.s9b": "Model picker lives in the input field (bottom left, next to +): tap it to open the list upward; long model names are shortened so mic and Send always fit. Every markdown code block has a transparent <b>⧉</b> button in the top-right corner — copies the code in one tap. Next to the sender name each bot message has copy ⧉ and delete (trash button); each user message also has <b>✎</b> (edit and resend — the message and the answer after it are removed and the new text goes as a fresh turn; send it with the bottom send button, a second click on ✎ or Esc cancels) and <b>↩</b> (return to input — removes the message and everything after it and puts its text back into the composer). The top bar has <b>+</b> (new chat), ⚙ Settings, the EN | RU language switch and 📁 Files. The sidebar has chats, the tool list and the bottom menu: Domino (a small dice game), Memory, Purge, Settings — Restart server is in Settings → General → Server. The robot logo is in the header, on the loading screen and in the favicon. On a phone the app installs as a PWA and launches with the original logo splash.",
     "guide.s10t": "10. Dialog context — how much history the model sees",
     "guide.s10b": "Settings → General → Dialog context. The model receives the last N messages of the history as dialog context (default 2). Off (0) — no history is loaded at all: fastest for weak local models (Ollama). 1…128 — last N messages (fixed steps in the list: 1, 2, 4, 8, 16, 32, 64, 128). Full — all messages with no compression: a model with a huge window (e.g. DeepSeek 1M) handles it, but it burns a lot of tokens — the user decides. Source: All chats (shared history, default — a new chat picks up the tail of previous chats) or Current chat only. Older messages are always searchable by the agent with the chat_history tool.",
     "guide.s11t": "11. MCP servers — connect external tools",
@@ -833,7 +833,7 @@ const I18N = {
     "memory.images": "Изображения",
     "memory.files": "Файлы",
     "files.title": "Файлы",
-    "files.hint": "Клик — просмотр · 📎 прикрепить к сообщению · 🗑 удалить",
+    "files.hint": "Клик — просмотр · 📎 прикрепить к сообщению · удалить",
     "files.deleteTitle": "Удалить файл",
     "term.title": "Терминал",
     "term.running": "выполняется…",
@@ -871,7 +871,7 @@ const I18N = {
     "memory.noImages": "Изображений нет",
     "memory.error": "Ошибка: ",
     "lb.download": "⤓ Скачать",
-    "lb.delete": "🗑 Удалить",
+    "lb.delete": "Удалить",
     "fv.binaryHint": "Для этого типа файлов нет встроенного просмотра — скачайте, чтобы открыть.",
     "fv.edit": "Изменить",
     "fv.live": "Живой просмотр",
@@ -1231,9 +1231,9 @@ const I18N = {
     "guide.s7t": "7. Голосовой ввод — микрофон рядом с «Отправить»",
     "guide.s7b": "Нажми кнопку микрофона (слева от «Отправить»): браузер один раз спросит доступ к микрофону, кнопка начнёт пульсировать, а над полем появится панель с мигающим микрофоном и надписью «Говорите…». Речь сразу печатается в поле ввода — можно поправить и отправить. Кнопка <b>RU / EN</b> в панели переключает язык распознавания на лету (даже во время записи) и запоминается. По умолчанию язык берётся по языку телефона/интерфейса (русский телефон или RU-интерфейс → русский). Работает через Web Speech API браузера — бесплатно, без ключей: Chrome / Edge / Android Chrome и современный iOS Safari, нужен HTTPS; Firefox не поддерживает (покажет сообщение). Остановить — ✕, повторное нажатие на микрофон или отправка сообщения. Ошибки (нет доступа, нет микрофона) показываются маленькой строкой над полем, без всплывающих окон.",
     "guide.s8t": "8. Вложения, изображения и файлы рабочей папки",
-    "guide.s8b": "Кнопка <b>+</b> (слева от выбора модели) открывает окно: <b>Загрузить файл</b>, <b>Загрузить изображение</b> и рабочая папка агента <b>workspace</b> — ходи по папкам, прикрепляй файл кнопкой 📎, удаляй 🗑. Также можно вставить скриншот из буфера (Ctrl+V) или перетащить файл прямо в поле ввода. Вложения видны чипами над полем, убрать — ✕. При отправке: изображения уходят модели как зрение (ASI1 и другие vision-модели — модель видит скриншот), текстовые файлы вставляются в текст сообщения, бинарные — передаются путём. Если текущая модель не видит картинки, агент скажет выбрать модель со зрением. В окне <b>🧠 Память → Файлы</b> видна вся рабочая папка: загрузка, удаление и открытие файла двойным кликом (на телефоне — одиночный тап) — папка открывается, картинка — в просмотрщике. Правая панель <b>📁 Файлы</b> (кнопка в верхней панели) показывает те же файлы с хлебными крошками, прикреплением 📎 и удалением 🗑 — клик по файлу сразу открывает его. Лимит 30 МБ на файл. <b>Встроенный просмотрщик файлов</b>: текст и код (около 60 расширений) открываются с подсветкой синтаксиса, номерами строк и скроллбарами, высота окна — по размеру файла (короткий — компактно, длинный — до 88% экрана); картинки — в лайтбоксе, PDF — во встроенной рамке, аудио и видео — плеером, прочие бинарные — карточка с именем, размером и кнопкой «Скачать». Большие текстовые файлы свыше 300 КБ обрезаются с пометкой. В просмотрщике: ⧉ копировать весь текст, ⤓ скачать, ✕ закрыть (клик по фону тоже закрывает).",
+    "guide.s8b": "Кнопка <b>+</b> (слева от выбора модели) открывает окно: <b>Загрузить файл</b>, <b>Загрузить изображение</b> и рабочая папка агента <b>workspace</b> — ходи по папкам, прикрепляй файл кнопкой 📎, удаляй кнопкой-корзиной. Также можно вставить скриншот из буфера (Ctrl+V) или перетащить файл прямо в поле ввода. Вложения видны чипами над полем, убрать — ✕. При отправке: изображения уходят модели как зрение (ASI1 и другие vision-модели — модель видит скриншот), текстовые файлы вставляются в текст сообщения, бинарные — передаются путём. Если текущая модель не видит картинки, агент скажет выбрать модель со зрением. В окне <b>🧠 Память → Файлы</b> видна вся рабочая папка: загрузка, удаление и открытие файла двойным кликом (на телефоне — одиночный тап) — папка открывается, картинка — в просмотрщике. Правая панель <b>📁 Файлы</b> (кнопка в верхней панели) показывает те же файлы с хлебными крошками, прикреплением 📎 и удалением (кнопка-корзина) — клик по файлу сразу открывает его. Лимит 30 МБ на файл. <b>Встроенный просмотрщик файлов</b>: текст и код (около 60 расширений) открываются с подсветкой синтаксиса, номерами строк и скроллбарами, высота окна — по размеру файла (короткий — компактно, длинный — до 88% экрана); картинки — в лайтбоксе, PDF — во встроенной рамке, аудио и видео — плеером, прочие бинарные — карточка с именем, размером и кнопкой «Скачать». Большие текстовые файлы свыше 300 КБ обрезаются с пометкой. В просмотрщике: ⧉ копировать весь текст, ⤓ скачать, ✕ закрыть (клик по фону тоже закрывает).",
     "guide.s9t": "9. Полезное в чате и интерфейсе",
-    "guide.s9b": "Выбор модели — в самом поле ввода (внизу слева, рядом с +): меню открывается вверх; длинные названия моделей укорачиваются, чтобы микрофон и «Отправить» всегда помещались. У каждого блока кода в markdown — прозрачная кнопка <b>⧉</b> в правом верхнем углу: копирует код одним нажатием. У сообщений агента рядом с именем — копировать ⧉ и удалить 🗑; у сообщений пользователя есть ещё <b>✎</b> (изменить и отправить заново — сообщение и ответ после него удаляются, новый текст уходит как новый ход; отправка — нижней кнопкой отправки, повторный клик по ✎ или Esc отменяет) и <b>↩</b> (вернуть в поле ввода — удаляет сообщение и всё после него, а текст возвращается в поле ввода). В верхней панели: <b>+</b> (новый чат), ⚙ Настройки, переключатель языка EN | RU и 📁 Файлы. В сайдбаре: чаты, арсенал инструментов и нижнее меню: Domino (небольшая игра в кости), Память, Очистить, Настройки — «Перезапустить сервер» в Настройки → Общие → Сервер. Логотип-робот стоит в шапке, на экране загрузки и в фавиконе. На телефоне приложение ставится как PWA: запускается с оригинальным логотипом на экране загрузки.",
+    "guide.s9b": "Выбор модели — в самом поле ввода (внизу слева, рядом с +): меню открывается вверх; длинные названия моделей укорачиваются, чтобы микрофон и «Отправить» всегда помещались. У каждого блока кода в markdown — прозрачная кнопка <b>⧉</b> в правом верхнем углу: копирует код одним нажатием. У сообщений агента рядом с именем — копировать ⧉ и удалить (кнопка-корзина); у сообщений пользователя есть ещё <b>✎</b> (изменить и отправить заново — сообщение и ответ после него удаляются, новый текст уходит как новый ход; отправка — нижней кнопкой отправки, повторный клик по ✎ или Esc отменяет) и <b>↩</b> (вернуть в поле ввода — удаляет сообщение и всё после него, а текст возвращается в поле ввода). В верхней панели: <b>+</b> (новый чат), ⚙ Настройки, переключатель языка EN | RU и 📁 Файлы. В сайдбаре: чаты, арсенал инструментов и нижнее меню: Domino (небольшая игра в кости), Память, Очистить, Настройки — «Перезапустить сервер» в Настройки → Общие → Сервер. Логотип-робот стоит в шапке, на экране загрузки и в фавиконе. На телефоне приложение ставится как PWA: запускается с оригинальным логотипом на экране загрузки.",
     "guide.s10t": "10. Контекст диалога — сколько истории видит модель",
     "guide.s10b": "Настройки → Общие → Контекст диалога. В модель как контекст уходят последние N сообщений истории (по умолчанию 2). Выкл (0) — история не грузится вообще: быстрее всего для слабой локальной Ollama. 1…128 — последние N сообщений (в списке фиксированные шаги: 1, 2, 4, 8, 16, 32, 64, 128). Полный — все сообщения без сжатия: модель с огромным окном (например DeepSeek 1M) справится, но это спалит много токенов — решает пользователь. Источник: «Все чаты» (общая история, по умолчанию — новый чат подхватывает хвост прошлых чатов) или «Только текущий чат». Старые сообщения агент всегда может найти инструментом chat_history.",
     "guide.s11t": "11. MCP-серверы — подключаем внешние инструменты",
@@ -1926,6 +1926,7 @@ function streamText(msg,el,markdown,done){
 /* --- КРАСИВЫЕ ЧИПЫ ИНСТРУМЕНТОВ --- */
 function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
 
+const TRASH_SVG = '<svg class="del-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.6h5V7"/><path d="M6.4 7l.9 12.4h9.4L17.6 7"/><path d="M10 11v5.4M14 11v5.4"/></svg>';
 const TOOL_META = {
   shell:        {i:'⚡', en:'Terminal',        ru:'Терминал'},
   read_file:    {i:'📖', en:'Read file',       ru:'Чтение файла'},
@@ -2238,7 +2239,7 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  m.innerHTML=`<div class="who ${whoClass}">${who}<span class="msg-actions">`+
    (cls === 'user' ? `<button class="revert-btn" title="${t('msg.revert')}" data-i18n-title="msg.revert" onclick="revertMsg(this)">↩</button>`+`<button class="edit-btn" title="${t('msg.edit')}" data-i18n-title="msg.edit" onclick="editMsg(this)">✎</button>` : '')+
    (sys ? '' : `<button title="${t('msg.copy')}" onclick="copyMsg(this)">⧉</button>`) +
-   `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">🗑</button>`+
+   `<button class="del-btn" title="${t('msg.delete')}" onclick="deleteMsg(this)">${TRASH_SVG}</button>`+
    `</span></div><div class="bubble"></div>`+
    (cls === 'user' || sys ? '' : `<div class="msg-foot" hidden><button class="msg-copy-btn" type="button" title="${t('msg.copy')}" data-i18n-title="msg.copy" onclick="copyMsg(this)">⧉</button><span class="msg-meta"><span class="msg-model" hidden></span><span class="msg-tokens" hidden></span></span></div>`);
  m.querySelector('.bubble').textContent=text;
@@ -2954,7 +2955,7 @@ function fileRowHtml(f, mode){
     clickAttr = memOpenAttrs;
   }
   act += '<button type="button" class="am-del" title="' + escapeHtml(t('attach.delete')) +
-    '" onclick="event.stopPropagation();fileDelete(\'' + attrJs(f.path) + '\')">🗑</button>';
+    '" onclick="event.stopPropagation();fileDelete(\'' + attrJs(f.path) + '\')">' + TRASH_SVG + '</button>';
   return '<div class="am-item' + (attached && mode === 'attach' ? ' active' : '') + '" ' + clickAttr + '>' + thumb +
     '<span class="am-name">' + escapeHtml(f.name) + '</span>' +
     (f.type === 'file' ? '<span class="am-size">' + fmtSize(f.size) + '</span>' : '') +
@@ -3073,7 +3074,7 @@ function panelRowHtml(f){
   if(!isDir){
     acts += '<button type="button" class="am-act" title="' + escapeHtml(t('attach.attach')) + '" onclick="event.stopPropagation();panelAttachClick(\'' + attrJs(f.path) + '\')">📎</button>';
   }
-  acts += '<button type="button" class="am-del" title="' + escapeHtml(t('attach.delete')) + '" onclick="event.stopPropagation();fileDelete(\'' + attrJs(f.path) + '\')">🗑</button>';
+  acts += '<button type="button" class="am-del" title="' + escapeHtml(t('attach.delete')) + '" onclick="event.stopPropagation();fileDelete(\'' + attrJs(f.path) + '\')">' + TRASH_SVG + '</button>';
   const clickAttr = 'onclick="panelRowClick(event, \'' + attrJs(f.path) + '\')" ondblclick="panelRowDbl(event, \'' + attrJs(f.path) + '\')"';
   return '<div class="am-item" ' + clickAttr + '>' + thumb +
     '<span class="am-name">' + escapeHtml(f.name) + '</span>' +
@@ -4131,7 +4132,7 @@ async function memTab(name){
          <img src="${escapeHtml(i.url)}" alt="${escapeHtml(i.name)}" loading="lazy">
          <span class="mem-cap">${escapeHtml(i.mtime)}</span>
          <button class="mem-del" title="${escapeHtml(t('common.delete'))}" aria-label="${escapeHtml(t('common.delete'))}"
-                 onclick="event.stopPropagation();deleteImage(${idx})">🗑</button>
+                 onclick="event.stopPropagation();deleteImage(${idx})">${TRASH_SVG}</button>
        </div>`).join('') + '</div>';
   }catch(e){ body.innerHTML = '<div class="mem-empty">' + t('memory.error') + e + '</div>'; }
 }
@@ -4632,7 +4633,7 @@ function addDelBtn(el){
   const b = document.createElement('button');
   b.className = 'del-btn';
   b.title = t('chats.delete');
-  b.textContent = '🗑';
+  b.innerHTML = TRASH_SVG;
   b.onclick = function(){ deleteMsg(b); };
   acts.appendChild(b);
 }
@@ -5782,7 +5783,7 @@ function addMcpProposalCard(p, container){
   el.dataset.action = act;
   let html;
   if(act === 'remove'){
-    html = '<div class="mcp-card-head">🗑 ' + escapeHtml(t('mcp.removeCardTitle')) + '</div>'
+    html = '<div class="mcp-card-head">' + escapeHtml(t('mcp.removeCardTitle')) + '</div>'
       + '<div class="mcp-card-body">'
       + '<b>' + escapeHtml(p.name || '') + '</b>' + (p.server_id && p.server_id !== p.name ? ' <span class="mcp-card-tr">id: ' + escapeHtml(p.server_id) + '</span>' : '')
       + (p.tool_count ? '<div class="mcp-card-keys">' + escapeHtml(t('mcp.removeCardTools', {n: p.tool_count})) + '</div>' : '')
@@ -6506,7 +6507,7 @@ try{
       <button class="lb-nav lb-next" onclick="nextImage()">›</button>
       <div class="lb-bar">
         <button class="lb-act" data-i18n="lb.download" onclick="downloadImage(lbIndex)">⤓ Download</button>
-        <button class="lb-act danger" data-i18n="lb.delete" onclick="deleteImage(lbIndex)">🗑 Delete</button>
+        <button class="lb-act danger" onclick="deleteImage(lbIndex)"><svg class="del-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.6h5V7"/><path d="M6.4 7l.9 12.4h9.4L17.6 7"/><path d="M10 11v5.4M14 11v5.4"/></svg><span data-i18n="lb.delete">Delete</span></button>
       </div>
       <div class="lb-caption" id="lbCaption"></div>
     </div>

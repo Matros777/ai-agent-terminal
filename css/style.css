@@ -4222,3 +4222,12 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   border-color: var(--neon-pink);
   box-shadow: 0 0 20px rgba(205, 187, 164, 0.2);
 }
+
+/* === TRASH ICONS: neutral grey (messages, files panel, attach menu, memory gallery) === */
+.del-svg { display: block; width: 13px; height: 13px; }
+.am-del svg { width: 14px; height: 14px; }
+.am-del { display: inline-flex; align-items: center; justify-content: center; color: #8f959d; }
+.am-del:hover { color: #ff8b8b; }
+.msg-actions button.del-btn { color: #8f959d; }
+.msg-actions button.del-btn:hover { color: #e3c2c6; }
+.mem-del { color: #d6dae0; }
