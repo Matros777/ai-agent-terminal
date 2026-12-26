@@ -76,6 +76,13 @@ def _fmt_ctx(n):
         return "—"
     if n <= 0:
         return "—"
+    # "binary" context sizes (4096..1048576): 65536 -> 64K, 131072 -> 128K, 1048576 -> 1M
+    if n % 1024 == 0:
+        k = n // 1024
+        if k and (k & (k - 1)) == 0:
+            if k >= 1024:
+                return ("%g" % (k / 1024.0)) + "M"
+            return str(k) + "K"
     if n >= 1_000_000:
         s = ("%.2f" % (n / 1_000_000.0)).rstrip("0").rstrip(".")
         return s + "M"
@@ -89,11 +96,16 @@ def _fmt_ctx(n):
 
 
 def model_ctx(pid: str, model: str) -> str:
-    """Отформатированный контекст модели из кэша (или '—')."""
+    """Отформатированный контекст модели: кэш contexts[pid][model], иначе ctx провайдера, иначе '—'."""
     try:
         obj = _load()
         ctx = (obj.get("contexts") or {}).get(pid) or {}
         n = ctx.get(model)
+        if not n:
+            for x in (obj.get("providers") or []):
+                if x.get("id") == pid:
+                    n = x.get("ctx")
+                    break
         return _fmt_ctx(n) if n else "—"
     except Exception:
         return "—"
@@ -124,6 +136,7 @@ def list_providers() -> list:
             "api_key_mask": mask(p.get("api_key") or ""),
             "has_key": bool(p.get("api_key")),
             "models": list(p.get("models") or []),
+            "ctx": int(p.get("ctx") or 0),
         })
     return out
 
@@ -160,20 +173,38 @@ def upsert_provider(data: dict) -> dict:
     obj = _load()
     items = obj.setdefault("providers", [])
     existing = next((p for p in items if p["id"] == pid), None)
+    try:
+        ctx_val = int(data.get("ctx") or 0)
+    except Exception:
+        ctx_val = 0
     if existing:
         existing["name"] = name or existing.get("name") or pid
         existing["base_url"] = base_url
         if api_key and api_key != "***":
             existing["api_key"] = api_key
         existing.setdefault("models", [])
+        if ctx_val > 0:
+            existing["ctx"] = ctx_val
+        elif "ctx" in data:
+            existing.pop("ctx", None)
     else:
-        items.append({
+        _new = {
             "id": pid,
             "name": name or pid,
             "base_url": base_url,
             "api_key": api_key,
             "models": list(data.get("models") or []),
-        })
+        }
+        if ctx_val > 0:
+            _new["ctx"] = ctx_val
+        items.append(_new)
+    # если контекст провайдера задан — сразу прописать его в кэш contexts для всех его моделей
+    if ctx_val > 0:
+        _pr = next((x for x in items if x["id"] == pid), None)
+        if _pr:
+            _cx = obj.setdefault("contexts", {}).setdefault(pid, {})
+            for _mid in (_pr.get("models") or []):
+                _cx[_mid] = ctx_val
     _save(obj)
     return {"ok": True, "id": pid}
 
@@ -288,6 +319,33 @@ def _ollama_ctx(base_url: str, model_id: str, key: str = ""):
     return None
 
 
+def _ollama_ps_ctx(base_url: str, key: str = ""):
+    """Реальный контекст загруженных моделей Ollama через /api/ps → {model: context_length}.
+    Это и есть OLLAMA_CONTEXT_LENGTH, который выставляет сервер (не архитектурный максимум)."""
+    root = _ollama_root(base_url)
+    out = {}
+    if not root:
+        return out
+    try:
+        headers = {"Accept": "application/json"}
+        if key:
+            headers["Authorization"] = "Bearer " + key
+        req = urllib.request.Request(root + "/api/ps", headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            j = json.loads(resp.read().decode("utf-8", "replace"))
+        for m in (j.get("models") or []) if isinstance(j, dict) else []:
+            name = m.get("name") or m.get("model") or ""
+            try:
+                cl = int(m.get("context_length") or 0)
+            except Exception:
+                cl = 0
+            if name and cl > 0:
+                out[name] = cl
+    except Exception:
+        pass
+    return out
+
+
 def fetch_models(pid: str) -> dict:
     p = get_provider(pid)
     if not p:
@@ -314,16 +372,41 @@ def fetch_models(pid: str) -> dict:
                 mid = str(m)
                 if mid:
                     models.append(mid)
-    # Ollama: /v1/models не отдаёт контекст — берём из /api/show (только если сервер действительно Ollama)
+    # Ollama: /v1/models не отдаёт контекст — берём реальный контекст сервера из /api/ps (OLLAMA_CONTEXT_LENGTH),
+    # а для незагруженных моделей — из /api/show (только если сервер действительно Ollama)
+    auto_ctx = 0
     missing = [mid for mid in models if mid not in ctxs]
     if missing and _is_ollama(p["base_url"], p.get("api_key") or ""):
-        for mid in missing[:80]:
+        ps = _ollama_ps_ctx(p["base_url"], p.get("api_key") or "")
+        if ps:
+            for mid in missing:
+                if mid in ps:
+                    ctxs[mid] = ps[mid]
+                elif (mid + ":latest") in ps:
+                    ctxs[mid] = ps[mid + ":latest"]
+            vals = set(ps.values())
+            if len(vals) == 1:
+                auto_ctx = list(vals)[0]
+        still = [mid for mid in missing if mid not in ctxs]
+        for mid in still[:80]:
             c = _ollama_ctx(p["base_url"], mid, p.get("api_key") or "")
             if c:
                 ctxs[mid] = c
-    if ctxs:
+    # явный контекст провайдера (то, что мы выставляем) — приоритетнее автоопределения
+    try:
+        _ov = int(p.get("ctx") or 0)
+    except Exception:
+        _ov = 0
+    if _ov > 0:
+        for mid in models:
+            ctxs[mid] = _ov
+    if ctxs or auto_ctx:
         try:
             obj = _load()
+            if auto_ctx and not _ov:
+                for x in (obj.get("providers") or []):
+                    if x.get("id") == pid and not x.get("ctx"):
+                        x["ctx"] = auto_ctx
             contexts = obj.setdefault("contexts", {})
             cur = contexts.setdefault(pid, {})
             cur.update(ctxs)

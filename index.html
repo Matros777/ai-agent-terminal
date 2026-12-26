@@ -481,6 +481,8 @@ const I18N = {
     "settings.preset": "Preset",
     "settings.custom": "Custom (OpenAI-compatible)",
     "settings.name": "Name",
+    "settings.ctxLabel": "Context window (tokens)",
+    "settings.ctxHint": "Optional: the context length set on the server side (for Ollama — OLLAMA_CONTEXT_LENGTH, e.g. 65536). Shown in the model picker even when the provider is offline.",
     "settings.test": "Test",
     "settings.save": "Save",
     "settings.loading": "Loading…",
@@ -935,6 +937,8 @@ const I18N = {
     "settings.preset": "Пресет",
     "settings.custom": "Свой (OpenAI-совместимый)",
     "settings.name": "Название",
+    "settings.ctxLabel": "Контекст (токенов)",
+    "settings.ctxHint": "Необязательно: контекст, который выставляете на сервере (для Ollama — OLLAMA_CONTEXT_LENGTH, напр. 65536). Показывается в списке моделей, даже если провайдер выключен.",
     "settings.test": "Проверить",
     "settings.save": "Сохранить",
     "settings.loading": "Загрузка…",
@@ -4876,6 +4880,14 @@ async function loadModels(){
  }catch(e){}
 }
 
+function fmtCtx(n){
+ const v = parseInt(n, 10) || 0;
+ if(v <= 0) return '';
+ if(v % 1024 === 0){ const k = v / 1024; if(k && (k & (k - 1)) === 0) return k >= 1024 ? (k / 1024) + 'M' : k + 'K'; }
+ if(v >= 1000000) return (Math.round(v / 10000) / 100) + 'M';
+ if(v >= 1000) return Math.round(v / 1000) + 'K';
+ return String(v);
+}
 function shortModelName(n){
  const s = String(n || '');
  if(s.length <= 22) return s;
@@ -5308,6 +5320,9 @@ async function renderProviders(){
     + '<input id="prBase" placeholder="https://openrouter.ai/api/v1"></div>'
     + '<div class="set-row"><label>API key</label>'
     + '<input id="prKey" type="password" placeholder="sk-..."></div>'
+    + '<div class="set-row"><label>' + t('settings.ctxLabel') + '</label>'
+    + '<input id="prCtx" type="number" min="0" step="1024" placeholder="65536"></div>'
+    + '<div class="set-hint">' + t('settings.ctxHint') + '</div>'
     + '<div class="set-actions">'
     + '<button class="set-btn" onclick="testProv()">' + t('settings.test') + '</button>'
     + '<button class="set-btn primary" onclick="saveProv()">' + t('settings.save') + '</button>'
@@ -5320,7 +5335,7 @@ async function renderProviders(){
         + '<b>' + provIcon(p.id, p.name) + escapeHtml(p.name) + '</b>'
         + '<span class="set-dim">' + escapeHtml(p.base_url) + '</span>'
         + '<span class="set-dim">' + t('settings.modelsCount', {n: p.models.length}) + ' · '
-        + escapeHtml(p.api_key_mask || '—') + '</span></div>'
+        + escapeHtml(p.api_key_mask || '—') + (p.ctx ? ' · ctx ' + fmtCtx(p.ctx) : '') + '</span></div>'
         + '<div class="set-item-acts">'
         + '<button class="set-btn" onclick="fetchProvModels(\'' + p.id + '\')">' + t('settings.fetch') + '</button>'
         + '<button class="set-btn danger" onclick="delProv(\'' + p.id + '\')">' + t('settings.delete') + '</button>'
@@ -5349,11 +5364,12 @@ async function saveProv(){
   const name = (document.getElementById('prName') || {}).value || '';
   const base = (document.getElementById('prBase') || {}).value || '';
   const key = (document.getElementById('prKey') || {}).value || '';
+  const ctx = (document.getElementById('prCtx') || {}).value || '';
   if(!base){ setStatus(t('settings.needBase'), 'err'); return; }
   setStatus(t('settings.saving'));
   try{
     const d = await (await fetch('/api/providers/save', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({name: name, base_url: base, api_key: key})})).json();
+      body: JSON.stringify({name: name, base_url: base, api_key: key, ctx: ctx})})).json();
     if(!d.ok){ setStatus(d.error || t('settings.saveFail'), 'err'); return; }
     setStatus(t('settings.saved'), 'ok');
     await renderProviders();
