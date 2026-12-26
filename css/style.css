@@ -4231,3 +4231,25 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 .msg-actions button.del-btn { color: #8f959d; }
 .msg-actions button.del-btn:hover { color: #e3c2c6; }
 .mem-del { color: #d6dae0; }
+
+/* === PROVIDER ICONS (model menu, model button, settings) === */
+.prov-ic { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; flex: 0 0 auto; }
+.prov-ic svg { width: 100%; height: 100%; display: block; }
+.mm-ic { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: 0 0 auto; color: var(--fg-3); }
+.mm-ic .prov-ic { width: 16px; height: 16px; }
+.mm-item:hover .mm-ic, .mm-item.active .mm-ic { color: var(--fg-1); }
+.mp-ic { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex: 0 0 auto; }
+.mp-ic .prov-ic { width: 14px; height: 14px; }
+.set-sub { display: flex; align-items: center; gap: 6px; }
+.set-sub .prov-ic { width: 14px; height: 14px; }
+.set-model > span:first-child, .set-model .sm-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.set-model .prov-ic { width: 13px; height: 13px; }
+.set-model .sm-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.set-item-main b { display: inline-flex; align-items: center; gap: 6px; }
+.set-item-main b .prov-ic { width: 14px; height: 14px; }
+@media (max-width: 720px) {
+  .mm-ic { width: 15px; height: 15px; }
+  .mm-ic .prov-ic { width: 15px; height: 15px; }
+  .mp-ic, .mp-ic .prov-ic { width: 13px; height: 13px; }
+  .set-sub .prov-ic { width: 13px; height: 13px; }
+}
