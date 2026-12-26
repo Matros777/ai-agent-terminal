@@ -1602,8 +1602,7 @@ pre.code-live {
   backdrop-filter: blur(4px);
 }
 .lb-act:hover { background: rgba(205, 187, 164, 0.2); }
-.lb-act.danger { border-color: rgba(255, 93, 115, 0.5); color: #e3c2c6; }
-.lb-act.danger:hover { background: rgba(255, 93, 115, 0.22); }
+.lb-act.danger:hover, .lb-act.danger:active { background: rgba(255, 93, 115, 0.22); border-color: rgba(255, 93, 115, .6); color: #ffd9e0; }
 
 @media (max-width: 860px) {
   .mem-acts { opacity: 1; }
@@ -3780,8 +3779,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 #lightbox .lb-act:hover { background: var(--surface-3); color: var(--fg-1); border-color: rgba(205, 187, 164, .5); box-shadow: none; }
-#lightbox .lb-act.danger { border-color: rgba(255, 93, 115, .42); color: #e3c2c6; }
-#lightbox .lb-act.danger:hover { background: rgba(255, 93, 115, .18); color: #ffd9e0; border-color: rgba(255, 93, 115, .6); }
+#lightbox .lb-act.danger:hover, #lightbox .lb-act.danger:active { background: rgba(255, 93, 115, .18); color: #ffd9e0; border-color: rgba(255, 93, 115, .6); }
 
 @media (max-width: 860px) {
   #lightbox .lb-img { max-width: 94vw; max-height: 68vh; border-radius: var(--r-m); }
@@ -4225,6 +4223,8 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 
 /* === TRASH ICONS: neutral grey (messages, files panel, attach menu, memory gallery) === */
 .del-svg { display: block; width: 13px; height: 13px; }
+/* === UPLOAD ICONS: grey mono SVG for Upload file / Upload image (files panel, attach menu, files modal) === */
+.up-svg { display: block; width: 13px; height: 13px; flex: 0 0 auto; }
 .am-del svg { width: 14px; height: 14px; }
 .am-del { display: inline-flex; align-items: center; justify-content: center; color: #8f959d; }
 .am-del:hover { color: #ff8b8b; }
