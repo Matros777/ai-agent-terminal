@@ -4303,3 +4303,7 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   .welcome .ask-chip { padding: 4px 7px; }
   .welcome .ask-chip svg { width: 13px; height: 13px; }
 }
+
+/* === TOAST: short visible message (e.g. "Latest version installed — v0.1.100" on update-button tap in mobile) === */
+.toast { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%) translateY(10px); max-width: calc(100vw - 32px); background: #1a1b1d; border: 1px solid rgba(255,255,255,.14); color: var(--fg-1); font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.4; padding: 9px 14px; border-radius: 10px; box-shadow: 0 12px 34px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; z-index: 20000; text-align: center; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }

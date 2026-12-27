@@ -600,6 +600,7 @@ const I18N = {
     "settings.autoreadHint": "After the answer is aligned at the top: a 3 s pause, then a slow smooth scroll to the end of the message (22 px/s at 1x, 33 px/s at 1.5x, 44 px/s at 2x, 66 px/s at 3x, 88 px/s at 4x). Off - normal streaming print with scroll to the bottom.",
     "settings.fieldGlow": "Input field highlight",
     "settings.fieldGlowHint": "Highlights the input field frame: the field glows while you type and while the agent is answering. On by default. Does not affect the Stop/mic button glow.",
+    "settings.version": "Version",
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
     "settings.serverHint": "Restarts the server process: fresh code and settings, caches cleared. The page reconnects automatically in a few seconds. Do not use if the code has errors.",
@@ -1063,6 +1064,7 @@ const I18N = {
     "settings.autoreadHint": "После подводки начала ответа к верху: пауза 3 с, затем медленная плавная прокрутка до конца сообщения (22 px/с при 1×, 33 px/с при 1.5×, 44 px/с при 2×, 66 px/с при 3×, 88 px/с при 4×). Выкл — обычная стриминговая печать с прокруткой к низу.",
     "settings.fieldGlow": "Подсветка поля ввода",
     "settings.fieldGlowHint": "Подсвечивает рамку поля ввода: поле светится при вводе и пока агент отвечает. По умолчанию — включено. Свечение кнопок Stop/микрофон от этого не зависит.",
+    "settings.version": "Версия",
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
     "settings.serverHint": "Перезапуск процесса сервера: свежий код и настройки, кэши очищаются. Страница сама переподключится через несколько секунд. Не жми, если в коде есть ошибки.",
@@ -4002,6 +4004,26 @@ let updChecking = false;
 let updBusy = false;        // идёт установка обновления
 let updLastCheck = 0;
 
+function showToast(msg){
+  try {
+    var el = document.getElementById('toast');
+    if(!el){ el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function(){ el.classList.remove('show'); }, 2800);
+  } catch(e){}
+}
+async function loadVersionLabel(){
+  try {
+    var el = document.getElementById('sgVersion');
+    if(!el) return;
+    if(updInfo && updInfo.current){ el.textContent = 'v' + updInfo.current; return; }
+    const r = await fetch('/api/update/check', {cache: 'no-store'});
+    const d = await r.json();
+    if(d && d.current){ el.textContent = 'v' + d.current; if(!updInfo) updInfo = d; }
+  } catch(e){}
+}
 function updRender(){
   const btn = document.getElementById('updBtn');
   if(!btn) return;
@@ -4038,12 +4060,13 @@ async function onUpdateClick(ev){
     const d = await checkUpdates(true);
     if(!(d && d.update_available)){
       const btn = document.getElementById('updBtn');
+      const msg = (d && d.ok === false) ? t('upd.errNet') : t('upd.uptodate', {v: (d && d.current) || ''});
       if(btn){
-        const msg = (d && d.ok === false) ? t('upd.errNet') : t('upd.uptodate', {v: (d && d.current) || ''});
         btn.title = msg; btn.setAttribute('aria-label', msg);
         btn.classList.add('upd-bump');
         setTimeout(function(){ btn.classList.remove('upd-bump'); updRender(); }, 1600);
       }
+      showToast(msg);
       return;
     }
   }
@@ -5625,6 +5648,7 @@ async function renderGeneral(){
     + '<div class="set-hint"><b>' + t('cdp.installLinux') + '</b> <code id="sgCdpCmdLinux">' + escapeHtml(CDP_INSTALL_LINUX) + '</code> <button class="set-btn" type="button" onclick="copyCdpCmd(\'sgCdpCmdLinux\', this)">' + t('cdp.copy') + '</button></div>'
     + '<div class="set-hint">' + t('cdp.installNote') + '</div>'
     + '</div>'
+    + '<div class="set-row"><label>' + t('settings.version') + '</label><span id="sgVersion">—</span></div>'
     + '<div class="set-sub">' + t('settings.server') + '</div>'
     + '<div class="set-hint">' + t('settings.serverHint') + '</div>'
     + '<div class="set-actions"><button class="set-btn danger" onclick="askServerRestart()">' + t('settings.restartServer') + '</button></div>'
@@ -5632,6 +5656,7 @@ async function renderGeneral(){
     + '<div class="set-status" id="setStatus"></div></div>';
   syncFullAccessUI();
   refreshCdpState();
+  loadVersionLabel();
 }
 
 let cdpBusy = false;
