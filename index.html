@@ -162,11 +162,7 @@
       </button>
 
       <div class="chat" id="chat">
-        <div class="welcome">
-          <h2>AI <span class="accent">AGENT</span> TERMINAL</h2>
-          <p data-i18n="welcome.sub">Local autonomous agent · 37 tools · long-term memory · markdown code</p>
-          <div class="divider"></div>
-        </div>
+        <div class="welcome"></div>
       </div>
 
       <div class="composer">
@@ -4404,7 +4400,7 @@ async function newChat(){
   pendingAttachments = [];
   renderAttachChips();
   chat.innerHTML = '';
-  try { showWelcome(); } catch(e){}
+  /* + New chat: пустой чёрный чат — без надписей и без вкладок (чипы только на первом экране при открытии) */
   await loadChats();
   closeSidebarMobile();
   if(!isMobileUi()) input.focus();
@@ -4420,7 +4416,7 @@ function askChipsHtml(){
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0V8z"/><path d="M12 17v5"/></svg>',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>'
   ];
-  var h = '<div class="ask"><div class="ask-title" data-i18n="ask.title">' + escapeHtml(t('ask.title')) + '</div><div class="ask-chips">';
+  var h = '<div class="ask"><div class="ask-chips">';
   for (var i = 1; i <= 6; i++) {
     h += '<button type="button" class="ask-chip" onclick="pickAsk(' + i + ')">' + IC[i - 1] + '<span data-i18n="ask.' + i + '">' + escapeHtml(t('ask.' + i)) + '</span></button>';
   }
@@ -4429,11 +4425,12 @@ function askChipsHtml(){
 }
 function pickAsk(n){
   try {
+    if (typeof busy !== 'undefined' && busy) return;
     var txt = t('ask.' + n);
     if (!txt) return;
     input.value = txt;
     try { input.dispatchEvent(new Event('input', {bubbles:true})); } catch(e){}
-    try { input.focus(); } catch(e){}
+    submit();
   } catch(e){}
 }
 function initWelcomeChips(){
@@ -4443,8 +4440,7 @@ function initWelcomeChips(){
   } catch(e){}
 }
 function welcomeHtml(){
-  return '<div class="welcome"><h2>AI <span class="accent">AGENT</span> TERMINAL</h2>' +
-    '<p data-i18n="welcome.sub">' + escapeHtml(t('welcome.sub')) + '</p><div class="divider"></div>' + askChipsHtml() + '</div>';
+  return '<div class="welcome">' + askChipsHtml() + '</div>';
 }
 function showWelcome(){
   try {
