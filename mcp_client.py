@@ -256,6 +256,29 @@ def _sandbox_argv_env(argv, extra_env=None):
     return full_argv, env
 
 
+# Playwright MCP limits every action (including browser_type with slowly=true) to 5 s by default
+# (--timeout-action / PLAYWRIGHT_MCP_TIMEOUT_ACTION). A long character-by-character tweet takes ~10 s,
+# so the call timed out mid-typing and the text in the field got duplicated / glued together.
+# Raise the action timeout to 60 s for any @playwright/mcp stdio server unless the server sets its own.
+PLAYWRIGHT_ACTION_TIMEOUT_MS = "60000"
+
+
+def _is_playwright_mcp(argv) -> bool:
+    joined = " ".join(str(x) for x in (argv or [])).lower()
+    return ("@playwright/mcp" in joined) or ("playwright-mcp" in joined) or ("playwright/mcp" in joined)
+
+
+def _mcp_extra_env(argv, extra_env=None) -> dict:
+    """env сервера + значения по умолчанию для Playwright MCP: таймаут действия 60 с."""
+    env = dict(extra_env or {})
+    args = [str(x) for x in (argv or [])]
+    if _is_playwright_mcp(args):
+        low = " ".join(args).lower()
+        if "PLAYWRIGHT_MCP_TIMEOUT_ACTION" not in env and "--timeout-action" not in low:
+            env["PLAYWRIGHT_MCP_TIMEOUT_ACTION"] = PLAYWRIGHT_ACTION_TIMEOUT_MS
+    return env
+
+
 # ----------------------------------------------------------------------------
 # STDIO сессия
 # ----------------------------------------------------------------------------
@@ -277,7 +300,7 @@ class StdioSession:
         if not cmd:
             raise RuntimeError("не задана команда")
         argv = [cmd] + [str(a) for a in (self.srv.get("args") or [])]
-        argv, env = _sandbox_argv_env(argv, self.srv.get("env"))
+        argv, env = _sandbox_argv_env(argv, _mcp_extra_env(argv, self.srv.get("env")))
         self.proc = subprocess.Popen(
             argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             cwd=str(WORKSPACE_DIR), env=env, bufsize=0,
