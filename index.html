@@ -4007,7 +4007,9 @@ let updLastCheck = 0;
 function showToast(msg){
   try {
     var el = document.getElementById('toast');
-    if(!el){ el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
+    var host = document.querySelector('.composer') || document.body;
+    if(!el){ el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; host.appendChild(el); }
+    else if(el.parentNode !== host){ host.appendChild(el); }
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(showToast._t);
