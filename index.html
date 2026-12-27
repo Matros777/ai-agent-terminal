@@ -603,6 +603,7 @@ const I18N = {
     "settings.chatIndicator": "Chat indicator",
     "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Scan. Applied to new messages.",
     "indicator.scan": "Scan — dots → terminal",
+    "indicator.face": "Terminal face (V14) — eyes, brows",
     "indicator.grid": "Metal grid — sphere of squares",
     "indicator.classic": "Classic — glossy ball",
     "settings.version": "Version",
@@ -1072,6 +1073,7 @@ const I18N = {
     "settings.chatIndicator": "Индикатор в чате",
     "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: Scan. Применяется к новым сообщениям.",
     "indicator.scan": "Scan — точки → терминал",
+    "indicator.face": "Терминал с лицом (V14)",
     "indicator.grid": "Metal grid — шар из квадратов",
     "indicator.classic": "Classic — глянцевый шарик",
     "settings.version": "Версия",
@@ -1766,9 +1768,10 @@ function applyFieldGlowSetting(v){
 /* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
 let chatIndicator = 'scan';
 function applyChatIndicatorSetting(v){
-  chatIndicator = (v === 'grid' || v === 'classic') ? v : 'scan';
+  chatIndicator = (v === 'face' || v === 'grid' || v === 'classic') ? v : 'scan';
 }
 function orbIndicatorHtml(){
+  if(chatIndicator === 'face') return '<span class="orb orb-face" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><span class="face"><i class="eye e1"></i><i class="eye e2"></i><i class="pupil p1"></i><i class="pupil p2"></i><i class="brow b1"></i><i class="brow b2"></i><i class="scan"></i></span></span></span>';
   if(chatIndicator === 'grid') return '<span class="orb orb-grid" aria-hidden="true"><canvas></canvas></span>';
   if(chatIndicator === 'classic') return '<span class="orb" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span>';
   return '<span class="orb orb-scan" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><i class="eye e1"></i><i class="eye e2"></i><i class="scan"></i></span></span>';
@@ -5785,7 +5788,7 @@ async function renderGeneral(){
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.fieldGlowHint') + '</div>'
     + '<div class="set-row"><label>' + t('settings.chatIndicator') + '</label><select id="sgIndicator">'
-    + [['scan', t('indicator.scan')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')]]
+    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')]]
       .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.chat_indicator || 'scan') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.chatIndicatorHint') + '</div>'
