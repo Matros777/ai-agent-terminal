@@ -1486,7 +1486,13 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     _steps = max(30, min(100, int(settings.load().get('steps_limit') or 30)))
     decisions_q = []   # очередь вызовов, если модель прислала несколько JSON-решений в одном ответе
     cancelled = False  # Stop в UI: сервер пометил прогон отменённым (_RunSteer.cancel)
-    for step_i in range(1, _steps + 1):
+    # Бюджет шагов считается по ВЫПОЛНЕННЫМ инструментам (len(steps)), а не по итерациям цикла:
+    # ошибки формата, неизвестные/дублирующиеся вызовы и пачки JSON больше не сжигают лимит.
+    # _max_iters — только страховка от зацикливания (модель может долго повторять ошибочные вызовы).
+    _max_iters = _steps * 2 + 20
+    _iters = 0
+    while len(steps) < _steps and _iters < _max_iters:
+        _iters += 1
         if _steer_cancelled(steer):
             cancelled = True
             break
@@ -1618,7 +1624,21 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             # пачка JSON-решений в одном ответе модели — выполняем по очереди, не теряя остальные
             _batch = _parse_decisions(raw)
             if len(_batch) > 1:
-                decisions_q = [_normalize_decision(_d) for _d in _batch[1:]]
+                # пачка решений из одного ответа: дубли выбрасываем (их всё равно заблокировал бы seen),
+                # очередь ограничиваем — иначе модель может прислать десятки копий и забить цикл
+                _q, _qkeys = [], set()
+                _k0 = str(decision.get("tool") or "") + "|" + json.dumps(decision.get("args") or {}, ensure_ascii=False, sort_keys=True)
+                _qkeys.add(_k0)
+                for _d in _batch[1:]:
+                    _nd = _normalize_decision(_d)
+                    _kd = str(_nd.get("tool") or "") + "|" + json.dumps(_nd.get("args") or {}, ensure_ascii=False, sort_keys=True)
+                    if _kd in _qkeys:
+                        continue
+                    _qkeys.add(_kd)
+                    _q.append(_nd)
+                    if len(_q) >= 8:
+                        break
+                decisions_q = _q
         if "final" in decision:
             # модель решила ответить без инструмента, хотя тема требует данных
             if (not steps) and (not nudged) and _needs_tool(user_message):
@@ -1735,7 +1755,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         # шаги кончились — просим финальный ответ без инструментов
         try:
             messages.append({"role": "user", "content":
-                "Лимит шагов (10) исчерпан. Сейчас дай финальный ответ {\"final\": \"...\"} "
+                f"Лимит шагов ({_steps}) исчерпан. Сейчас дай финальный ответ {{\"final\": \"...\"}} "
                 "по тому, что уже известно. Без новых вызовов инструментов."})
             _u = {}
             raw, used_model, fell_back = _llm_chat_safe(messages, log, usage_out=_u)
