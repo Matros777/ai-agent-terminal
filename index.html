@@ -4004,6 +4004,30 @@ let updChecking = false;
 let updBusy = false;        // идёт установка обновления
 let updLastCheck = 0;
 
+function placeToast(el){
+  try {
+    var comp = document.querySelector('.composer');
+    var box = document.getElementById('composerBox');
+    var chat = document.getElementById('chat');
+    if(!comp || !box || !chat) return;
+    var compR = comp.getBoundingClientRect();
+    var boxTop = box.getBoundingClientRect().top;
+    var contentBottom = chat.getBoundingClientRect().top;
+    var kids = chat.children;
+    for(var i=0;i<kids.length;i++){
+      var r = kids[i].getBoundingClientRect();
+      if(r.height <= 0) continue;
+      var cs = getComputedStyle(kids[i]);
+      var b = r.bottom - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
+      if(b > contentBottom) contentBottom = b;
+    }
+    var h = el.offsetHeight || 30;
+    var gap = boxTop - contentBottom;
+    var y = (gap >= h + 6) ? (contentBottom + (gap + h) / 2) : (boxTop - 8);
+    var bottom = Math.max(2, Math.round(compR.bottom - y));
+    el.style.bottom = bottom + 'px';
+  } catch(e){}
+}
 function showToast(msg){
   try {
     var el = document.getElementById('toast');
@@ -4011,9 +4035,13 @@ function showToast(msg){
     if(!el){ el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; host.appendChild(el); }
     else if(el.parentNode !== host){ host.appendChild(el); }
     el.textContent = msg;
+    placeToast(el);
     el.classList.add('show');
     clearTimeout(showToast._t);
     showToast._t = setTimeout(function(){ el.classList.remove('show'); }, 2800);
+    window.addEventListener('resize', function(){
+      if(el && el.classList.contains('show')) placeToast(el);
+    });
   } catch(e){}
 }
 async function loadVersionLabel(){
