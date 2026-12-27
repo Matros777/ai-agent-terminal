@@ -793,6 +793,53 @@ body::before {
   pointer-events: none;
 }
 
+/* === ИНДИКАТОР «РАБОТАЕТ»: SCAN (V12) — три точки бегают → из средней вырастает мини-терминал, смотрит по сторонам → схлопывается обратно (по умолчанию) === */
+.orb.orb-scan {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  font-size: 24px;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.orb.orb-scan::after { content: none; display: none; animation: none; }
+.orb-scan .dots { position: absolute; inset: 0; display: block; }
+.orb-scan .d { position: absolute; left: 50%; top: 50%; width: .15em; height: .15em; margin: -.075em 0 0 -.075em; border-radius: 50%;
+  background: radial-gradient(circle, #fff6e6 0%, #cdbba4 55%, rgba(205,187,164,0) 80%);
+  filter: drop-shadow(0 0 .06em rgba(205,187,164,.9));
+  translate: var(--x) var(--y);
+  animation: orbScanBob var(--bdur) ease-in-out infinite var(--bph), orbScanRun 8s linear infinite var(--ph), orbScanDone 8s linear infinite; }
+.orb-scan .d1 { --x:-.22em; --y:.03em; --ph:0s; --bob:.07em; --bdur:1.05s; --bph:0s; }
+.orb-scan .d2 { --x:  .00em; --y:-.10em; --ph:2.66s; --bob:.09em; --bdur:1.35s; --bph:-.35s; }
+.orb-scan .d3 { --x:  .22em; --y:.05em; --ph:5.33s; --bob:.06em; --bdur:1.7s; --bph:-.8s; }
+.orb-scan .term { position: absolute; left: 50%; top: 50%; width: .62em; height: .44em; margin: -.22em 0 0 -.31em; border-radius: .06em;
+  border: .03em solid rgba(205,187,164,.55);
+  background: #000;
+  box-shadow: inset 0 0 .08em rgba(0,0,0,.9), 0 0 .12em rgba(205,187,164,.22);
+  transform-origin: 50% 50%; opacity: 0; transform: scale(.05);
+  animation: orbScanTerm 8s cubic-bezier(.2,.8,.2,1) infinite; }
+.orb-scan .eye { position: absolute; top: 50%; width: .085em; height: .13em; margin-top: -.065em; border-radius: .02em;
+  background: radial-gradient(circle at 50% 35%, #fff6e6 0%, #cdbba4 70%, rgba(205,187,164,.25) 100%);
+  box-shadow: 0 0 .06em rgba(205,187,164,.85);
+  animation: orbScanLook 8s ease-in-out infinite; }
+.orb-scan .e1 { left: .16em; }
+.orb-scan .e2 { left: .30em; }
+.orb-scan .scan { position: absolute; left: .05em; right: .05em; height: .03em; top: .06em; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, rgba(239,226,205,.9), transparent);
+  opacity: 0; animation: orbScanLine 8s linear infinite; }
+@keyframes orbScanBob { 0%, 100% { translate: var(--x) calc(var(--y) - var(--bob)); } 50% { translate: var(--x) calc(var(--y) + var(--bob)); } }
+@keyframes orbScanRun { 0%, 100% { scale: .55; } 6% { scale: 1.35; } 12% { scale: .55; } 44% { scale: .55; } 50% { scale: 1.15; } 56% { scale: .55; } }
+@keyframes orbScanDone { 0%, 44% { opacity: 1; } 46%, 54% { opacity: 1; box-shadow: 0 0 .10em rgba(255,240,210,1); } 56%, 84% { opacity: 0; } 88%, 100% { opacity: 1; } }
+@keyframes orbScanTerm { 0%, 44% { opacity: 0; transform: scale(.05); } 52% { opacity: 1; transform: scale(1.06); } 56% { opacity: 1; transform: scale(1); } 78% { opacity: 1; transform: scale(1); } 85% { opacity: 0; transform: scale(.05); } 100% { opacity: 0; transform: scale(.05); } }
+@keyframes orbScanLook { 0%, 56% { transform: translateX(0); } 61%, 66% { transform: translateX(-.085em); } 70%, 75% { transform: translateX(.085em); } 80%, 100% { transform: translateX(0); } }
+@keyframes orbScanLine { 0%, 50% { opacity: 0; top: .06em; } 52% { opacity: .9; top: .06em; } 58% { opacity: .3; top: .34em; } 64% { opacity: .9; top: .06em; } 70% { opacity: .3; top: .34em; } 76% { opacity: .9; top: .06em; } 82%, 100% { opacity: 0; top: .34em; } }
+@media (prefers-reduced-motion: reduce) {
+  .orb-scan .d { animation: none; }
+  .orb-scan .term { animation: none; opacity: 1; transform: scale(1); }
+  .orb-scan .eye, .orb-scan .scan { animation: none; }
+}
+
 /* === ИНДИКАТОР «РАБОТАЕТ»: METAL GRID (V11) — шар из ~880 серых металлических квадратов (canvas: 3D-вращение вокруг оси + независимый «подпрыг») === */
 .orb.orb-grid {
   flex: 0 0 24px;

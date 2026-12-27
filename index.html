@@ -600,6 +600,11 @@ const I18N = {
     "settings.autoreadHint": "After the answer is aligned at the top: a 3 s pause, then a slow smooth scroll to the end of the message (22 px/s at 1x, 33 px/s at 1.5x, 44 px/s at 2x, 66 px/s at 3x, 88 px/s at 4x). Off - normal streaming print with scroll to the bottom.",
     "settings.fieldGlow": "Input field highlight",
     "settings.fieldGlowHint": "Highlights the input field frame: the field glows while you type and while the agent is answering. On by default. Does not affect the Stop/mic button glow.",
+    "settings.chatIndicator": "Chat indicator",
+    "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Scan. Applied to new messages.",
+    "indicator.scan": "Scan — dots → terminal",
+    "indicator.grid": "Metal grid — sphere of squares",
+    "indicator.classic": "Classic — glossy ball",
     "settings.version": "Version",
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
@@ -1064,6 +1069,11 @@ const I18N = {
     "settings.autoreadHint": "После подводки начала ответа к верху: пауза 3 с, затем медленная плавная прокрутка до конца сообщения (22 px/с при 1×, 33 px/с при 1.5×, 44 px/с при 2×, 66 px/с при 3×, 88 px/с при 4×). Выкл — обычная стриминговая печать с прокруткой к низу.",
     "settings.fieldGlow": "Подсветка поля ввода",
     "settings.fieldGlowHint": "Подсвечивает рамку поля ввода: поле светится при вводе и пока агент отвечает. По умолчанию — включено. Свечение кнопок Stop/микрофон от этого не зависит.",
+    "settings.chatIndicator": "Индикатор в чате",
+    "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: Scan. Применяется к новым сообщениям.",
+    "indicator.scan": "Scan — точки → терминал",
+    "indicator.grid": "Metal grid — шар из квадратов",
+    "indicator.classic": "Classic — глянцевый шарик",
     "settings.version": "Версия",
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
@@ -1753,11 +1763,22 @@ function applyFieldGlowSetting(v){
   fieldGlowEnabled = !(v === false || v === 0 || v === '0' || v === 'false');
   try { applyComposerGlow(); } catch(e){}
 }
+/* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
+let chatIndicator = 'scan';
+function applyChatIndicatorSetting(v){
+  chatIndicator = (v === 'grid' || v === 'classic') ? v : 'scan';
+}
+function orbIndicatorHtml(){
+  if(chatIndicator === 'grid') return '<span class="orb orb-grid" aria-hidden="true"><canvas></canvas></span>';
+  if(chatIndicator === 'classic') return '<span class="orb" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span>';
+  return '<span class="orb orb-scan" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><i class="eye e1"></i><i class="eye e2"></i><i class="scan"></i></span></span>';
+}
 /* подтягиваем значения из настроек при загрузке страницы (по умолчанию: 1×, подсветка поля вкл) */
 try {
   fetch('/api/settings', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
     try { if(d && d.autoread !== undefined) applyAutoReadSetting(d.autoread); } catch(e){}
     try { if(d && d.field_glow !== undefined) applyFieldGlowSetting(d.field_glow); } catch(e){}
+    try { if(d && d.chat_indicator !== undefined) applyChatIndicatorSetting(d.chat_indicator); } catch(e){}
   }).catch(function(){});
 } catch(e){}
 function stopAutoRead(){
@@ -2246,7 +2267,7 @@ function toolFlowEnsure(flow){
     work = document.createElement('div');
     work.className = 'tf-work';
     work.setAttribute('aria-hidden', 'true');
-    work.innerHTML = '<span class="orb orb-grid" aria-hidden="true"><canvas></canvas></span>' +
+    work.innerHTML = orbIndicatorHtml() +
       '<span class="tf-work-label">' + escapeHtml(t('status.working')) + '</span>';
     flow.appendChild(work);
     orbGridRun();
@@ -2416,7 +2437,7 @@ function orbGridRun(){
 }
 function typing(on){
  if(on){const box=document.createElement('div');box.className='msg bot';box.id='typing';box.dataset.whoKey='who.agent';
-  box.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing"><span class="orb orb-grid" aria-hidden="true"><canvas></canvas></span><span class="typing-label" data-i18n="status.working">'+t('status.working')+'</span></div>';
+  box.innerHTML='<div class="who bot-who">'+t('who.agent')+'</div><div class="bubble typing">'+orbIndicatorHtml()+'<span class="typing-label" data-i18n="status.working">'+t('status.working')+'</span></div>';
   chat.appendChild(box);chatScrollBottom();orbGridRun();}
  else document.getElementById('typing')?.remove();
 }
@@ -5763,6 +5784,11 @@ async function renderGeneral(){
     + '<option value="0"' + (!fgVal ? ' selected' : '') + '>' + t('settings.off') + '</option>'
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.fieldGlowHint') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.chatIndicator') + '</label><select id="sgIndicator">'
+    + [['scan', t('indicator.scan')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')]]
+      .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.chat_indicator || 'scan') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
+    + '</select></div>'
+    + '<div class="set-hint">' + t('settings.chatIndicatorHint') + '</div>'
     + '<div class="set-sub">' + t('cdp.title') + '</div>'
     + '<div class="set-row"><label>' + t('cdp.state') + '</label><span id="sgCdpState">' + t('cdp.checking') + '</span></div>'
     + '<div class="set-row"><label>' + t('cdp.urlLabel') + '</label>'
@@ -5884,6 +5910,7 @@ async function saveGeneral(){
     compact_batch: parseInt((document.getElementById('sgCompactBatch') || {}).value || '128', 10),
     autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
     field_glow: ((document.getElementById('sgFieldGlow') || {}).value || '1') === '1',
+    chat_indicator: ((document.getElementById('sgIndicator') || {}).value || 'scan'),
     chrome_cdp_url: ((document.getElementById('sgCdpUrl') || {}).value || '').trim(),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim(),
@@ -5897,6 +5924,7 @@ async function saveGeneral(){
     if(r.ok){
       try { applyAutoReadSetting(payload.autoread); } catch(e){}   /* скорость/вкл автопрокрутки применяется сразу */
       try { applyFieldGlowSetting(payload.field_glow); } catch(e){} /* подсветка рамки поля — сразу */
+      try { applyChatIndicatorSetting(payload.chat_indicator); } catch(e){} /* индикатор в чате — сразу */
       try { refreshCdpState(); } catch(e){}
       setStatus(t('settings.savedSettings'), 'ok');
     } else setStatus(d.error || 'error', 'err');
