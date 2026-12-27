@@ -1771,7 +1771,7 @@ function applyChatIndicatorSetting(v){
   chatIndicator = (v === 'face' || v === 'grid' || v === 'classic') ? v : 'scan';
 }
 function orbIndicatorHtml(){
-  if(chatIndicator === 'face') return '<span class="orb orb-face" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><span class="face"><i class="eye e1"></i><i class="eye e2"></i><i class="pupil p1"></i><i class="pupil p2"></i><i class="brow b1"></i><i class="brow b2"></i><i class="scan"></i></span></span></span>';
+  if(chatIndicator === 'face') return '<span class="orb orb-face" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><span class="face"><i class="eye e1"></i><i class="eye e2"></i><i class="pupil p1"></i><i class="pupil p2"></i><i class="brow b1"></i><i class="brow b2"></i><i class="scan"></i></span><span class="code"><span class="lines"><i class="ln l1"></i><i class="ln l2"></i><i class="ln l3"></i><i class="ln l4"></i><i class="ln l5"></i><i class="ln l6"></i><i class="ln l7"></i></span><i class="cur"></i></span></span></span>';
   if(chatIndicator === 'grid') return '<span class="orb orb-grid" aria-hidden="true"><canvas></canvas></span>';
   if(chatIndicator === 'classic') return '<span class="orb" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span>';
   return '<span class="orb orb-scan" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><i class="eye e1"></i><i class="eye e2"></i><i class="scan"></i></span></span>';

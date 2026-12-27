@@ -840,7 +840,7 @@ body::before {
   .orb-scan .eye, .orb-scan .scan { animation: none; }
 }
 
-/* === ИНДИКАТОР «РАБОТАЕТ»: TERMINAL FACE (V14) — три точки бегают → из средней вырастает чёрный терминал: белые глаза с чёрными зрачками смотрят влево-вправо и моргают, брови приподнимаются/опускаются, по экрану бежит скан-линия → схлопывается обратно (цикл 8с) === */
+/* === ИНДИКАТОР «РАБОТАЕТ»: TERMINAL FACE (V14) — три точки бегают → из средней вырастает чёрный терминал: белые глаза с чёрными зрачками смотрят влево-вправо и моргают, брови реагируют на взгляд; затем глаза исчезают, внутри бегут строки кода с мигающим курсором и скан-линией → терминал схлопывается обратно (цикл 8с) === */
 .orb.orb-face {
   flex: 0 0 28px;
   width: 28px;
@@ -871,32 +871,49 @@ body::before {
   background: radial-gradient(circle at 50% 35%, #fff6e6 0%, #cdbba4 70%, rgba(205,187,164,.25) 100%);
   box-shadow: 0 0 .06em rgba(205,187,164,.85);
   transform-origin: 50% 50%;
-  animation: orbFaceBlink 8s ease-in-out infinite; }
+  animation: orbFaceBlink 8s ease-in-out infinite, orbFaceOut 8s linear infinite; }
 .orb-face .e1 { left: .08em; }
 .orb-face .e2 { left: .30em; }
 .orb-face .pupil { position: absolute; top: 50%; width: .045em; height: .075em; margin-top: -.0375em; border-radius: .02em; background: #000;
-  animation: orbFaceLook 8s ease-in-out infinite; }
+  animation: orbFaceLook 8s ease-in-out infinite, orbFaceOut 8s linear infinite; }
 .orb-face .p1 { left: .1175em; }
 .orb-face .p2 { left: .3375em; }
 .orb-face .brow { position: absolute; top: .015em; width: .12em; height: .018em; border-radius: 1px; background: rgba(205,187,164,.55);
-  animation: orbFaceBrow 8s ease-in-out infinite; }
+  animation: orbFaceBrow 8s ease-in-out infinite, orbFaceOut 8s linear infinite; }
 .orb-face .b1 { left: .08em; }
 .orb-face .b2 { left: .30em; }
 .orb-face .scan { position: absolute; left: .05em; right: .05em; height: .025em; top: .06em; border-radius: 1px;
   background: linear-gradient(90deg, transparent, rgba(239,226,205,.9), transparent);
   opacity: 0; animation: orbFaceScan 8s linear infinite; }
+/* фаза кода: строки бегут вверх, курсор мигает */
+.orb-face .code { position: absolute; inset: .05em .06em; overflow: hidden; opacity: 0; animation: orbFaceCode 8s linear infinite; }
+.orb-face .lines { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; gap: .032em; animation: orbFaceCodeScroll 8s linear infinite; }
+.orb-face .ln { display: block; height: .022em; border-radius: 1px; background: rgba(205,187,164,.82); box-shadow: 0 0 .03em rgba(205,187,164,.35); }
+.orb-face .l1 { width: 34%; background: #9fe0a0; }
+.orb-face .l2 { width: 72%; }
+.orb-face .l3 { width: 56%; margin-left: .04em; }
+.orb-face .l4 { width: 84%; margin-left: .04em; }
+.orb-face .l5 { width: 46%; margin-left: .08em; background: #9fe0a0; }
+.orb-face .l6 { width: 68%; margin-left: .08em; }
+.orb-face .l7 { width: 38%; }
+.orb-face .cur { position: absolute; left: .02em; bottom: .03em; width: .035em; height: .024em; background: #9fe0a0; opacity: 0; animation: orbFaceCur 8s steps(1) infinite; }
 @keyframes orbFaceBob { 0%, 100% { translate: var(--x) calc(var(--y) - var(--bob)); } 50% { translate: var(--x) calc(var(--y) + var(--bob)); } }
 @keyframes orbFaceRun { 0%, 100% { scale: .55; } 6% { scale: 1.35; } 12% { scale: .55; } 44% { scale: .55; } 50% { scale: 1.15; } 56% { scale: .55; } }
-@keyframes orbFaceDone { 0%, 44% { opacity: 1; } 46%, 54% { opacity: 1; box-shadow: 0 0 .10em rgba(255,240,210,1); } 56%, 84% { opacity: 0; } 88%, 100% { opacity: 1; } }
-@keyframes orbFaceTerm { 0%, 44% { opacity: 0; transform: scale(.05); } 52% { opacity: 1; transform: scale(1.06); } 56% { opacity: 1; transform: scale(1); } 78% { opacity: 1; transform: scale(1); } 85% { opacity: 0; transform: scale(.05); } 100% { opacity: 0; transform: scale(.05); } }
-@keyframes orbFaceLook { 0%, 56% { transform: translateX(0); } 61%, 66% { transform: translateX(-.032em); } 70%, 75% { transform: translateX(.032em); } 80%, 100% { transform: translateX(0); } }
-@keyframes orbFaceBlink { 0%, 59% { transform: scaleY(1); } 60% { transform: scaleY(.12); } 61% { transform: scaleY(1); } 76% { transform: scaleY(1); } 77% { transform: scaleY(.12); } 78%, 100% { transform: scaleY(1); } }
-@keyframes orbFaceBrow { 0%, 56% { transform: translateY(0); } 61%, 66% { transform: translateY(-.012em); } 70%, 75% { transform: translateY(.012em); } 80%, 100% { transform: translateY(0); } }
-@keyframes orbFaceScan { 0%, 50% { opacity: 0; top: .06em; } 52% { opacity: .9; top: .06em; } 58% { opacity: .3; top: .34em; } 64% { opacity: .9; top: .06em; } 70% { opacity: .3; top: .34em; } 76% { opacity: .9; top: .06em; } 82%, 100% { opacity: 0; top: .34em; } }
+@keyframes orbFaceDone { 0%, 44% { opacity: 1; } 46%, 50% { opacity: 1; box-shadow: 0 0 .10em rgba(255,240,210,1); } 52%, 86% { opacity: 0; } 90%, 100% { opacity: 1; } }
+@keyframes orbFaceTerm { 0%, 44% { opacity: 0; transform: scale(.05); } 52% { opacity: 1; transform: scale(1.06); } 56% { opacity: 1; transform: scale(1); } 82% { opacity: 1; transform: scale(1); } 88%, 100% { opacity: 0; transform: scale(.05); } }
+@keyframes orbFaceOut { 0%, 66% { opacity: 1; } 70%, 100% { opacity: 0; } }
+@keyframes orbFaceLook { 0%, 54% { transform: translateX(0); } 57%, 60% { transform: translateX(-.032em); } 62%, 65% { transform: translateX(.032em); } 67%, 100% { transform: translateX(0); } }
+@keyframes orbFaceBlink { 0%, 58% { transform: scaleY(1); } 59% { transform: scaleY(.12); } 60%, 64% { transform: scaleY(1); } 65% { transform: scaleY(.12); } 66%, 100% { transform: scaleY(1); } }
+@keyframes orbFaceBrow { 0%, 54% { transform: translateY(0); } 57%, 60% { transform: translateY(-.012em); } 62%, 65% { transform: translateY(.012em); } 67%, 100% { transform: translateY(0); } }
+@keyframes orbFaceScan { 0%, 67% { opacity: 0; top: .06em; } 69% { opacity: .7; top: .06em; } 76% { opacity: .25; top: .34em; } 83% { opacity: .7; top: .06em; } 85%, 100% { opacity: 0; top: .34em; } }
+@keyframes orbFaceCode { 0%, 67% { opacity: 0; } 69%, 83% { opacity: 1; } 85%, 100% { opacity: 0; } }
+@keyframes orbFaceCodeScroll { 0%, 68% { transform: translateY(0); } 84%, 100% { transform: translateY(-.24em); } }
+@keyframes orbFaceCur { 0%, 68% { opacity: 0; } 69%, 72% { opacity: 1; } 73%, 76% { opacity: 0; } 77%, 80% { opacity: 1; } 81%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .orb-face .d { animation: none; }
   .orb-face .term { animation: none; opacity: 1; transform: scale(1); }
-  .orb-face .eye, .orb-face .pupil, .orb-face .brow, .orb-face .scan { animation: none; }
+  .orb-face .eye, .orb-face .pupil, .orb-face .brow, .orb-face .scan, .orb-face .code, .orb-face .lines, .orb-face .cur { animation: none; }
+  .orb-face .eye, .orb-face .pupil, .orb-face .brow, .orb-face .code, .orb-face .cur { opacity: 0; }
 }
 /* десктоп: индикаторы SCAN и TERMINAL FACE одного размера 42px (мобильный — 28px) */
 @media (min-width: 861px) {
@@ -4444,3 +4461,8 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 /* === TOAST: short visible message (e.g. "Latest version installed — v0.1.100" on update-button tap in mobile) === */
 .toast { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%) translateY(6px); max-width: min(420px, calc(100vw - 32px)); background: #1a1b1d; border: 1px solid rgba(255,255,255,.14); color: var(--fg-1); font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.4; padding: 6px 12px; border-radius: 9px; box-shadow: 0 12px 34px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; z-index: 20000; text-align: center; white-space: nowrap; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* === ССЫЛКИ В ЧАТЕ: без подчёркивания — всегда === */
+.chat a, .chat a:link, .chat a:visited, .chat a:hover, .chat a:focus, .chat a:active,
+.msg a, .msg a:link, .msg a:visited, .msg a:hover, .msg a:focus, .msg a:active,
+.msg .bubble a, .msg .pd-text a { text-decoration: none; }
