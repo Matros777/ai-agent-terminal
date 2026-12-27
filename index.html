@@ -600,10 +600,15 @@ const I18N = {
     "settings.autoreadHint": "After the answer is aligned at the top: a 3 s pause, then a slow smooth scroll to the end of the message (22 px/s at 1x, 33 px/s at 1.5x, 44 px/s at 2x, 66 px/s at 3x, 88 px/s at 4x). Off - normal streaming print with scroll to the bottom.",
     "settings.fieldGlow": "Input field highlight",
     "settings.fieldGlowHint": "Highlights the input field frame: the field glows while you type and while the agent is answering. On by default. Does not affect the Stop/mic button glow.",
+    "settings.theme": "Theme",
+    "settings.themeHint": "Accent colour of the interface and the chat indicator: gold (default) or metallic.",
+    "theme.gold": "Gold (default)",
+    "theme.metal": "Metallic",
     "settings.chatIndicator": "Chat indicator",
     "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Scan. Applied to new messages.",
     "indicator.scan": "Scan — dots → terminal",
-    "indicator.face": "Terminal face (V14) — eyes, brows",
+    "indicator.face": "Terminal face (V14)",
+    "indicator.facecode": "Terminal face + code (V14)",
     "indicator.grid": "Metal grid — sphere of squares",
     "indicator.classic": "Classic — glossy ball",
     "settings.version": "Version",
@@ -1070,10 +1075,15 @@ const I18N = {
     "settings.autoreadHint": "После подводки начала ответа к верху: пауза 3 с, затем медленная плавная прокрутка до конца сообщения (22 px/с при 1×, 33 px/с при 1.5×, 44 px/с при 2×, 66 px/с при 3×, 88 px/с при 4×). Выкл — обычная стриминговая печать с прокруткой к низу.",
     "settings.fieldGlow": "Подсветка поля ввода",
     "settings.fieldGlowHint": "Подсвечивает рамку поля ввода: поле светится при вводе и пока агент отвечает. По умолчанию — включено. Свечение кнопок Stop/микрофон от этого не зависит.",
+    "settings.theme": "Тема",
+    "settings.themeHint": "Цвет акцента интерфейса и индикатора в чате: золото (по умолчанию) или металлик.",
+    "theme.gold": "Золото (по умолчанию)",
+    "theme.metal": "Металлик",
     "settings.chatIndicator": "Индикатор в чате",
     "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: Scan. Применяется к новым сообщениям.",
     "indicator.scan": "Scan — точки → терминал",
     "indicator.face": "Терминал с лицом (V14)",
+    "indicator.facecode": "Терминал с лицом + код (V14)",
     "indicator.grid": "Metal grid — шар из квадратов",
     "indicator.classic": "Classic — глянцевый шарик",
     "settings.version": "Версия",
@@ -1768,10 +1778,25 @@ function applyFieldGlowSetting(v){
 /* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
 let chatIndicator = 'scan';
 function applyChatIndicatorSetting(v){
-  chatIndicator = (v === 'face' || v === 'grid' || v === 'classic') ? v : 'scan';
+  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'classic') ? v : 'scan';
+}
+/* настройка «Тема» (theme, по умолчанию gold): gold | metal | metal-dark — весь золотистый акцент → металлик */
+let appTheme = 'gold';
+let orbAccentCache = [205, 187, 164];
+var THEME_RGB = { 'gold': [205, 187, 164], 'metal': [184, 192, 200] };
+function applyThemeSetting(v){
+  var th = (v === 'metal') ? v : 'gold';
+  appTheme = th;
+  try {
+    if(th === 'gold') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', th);
+  } catch(e){}
+  orbAccentCache = THEME_RGB[th] || THEME_RGB['gold'];
+  try { orbGridRun(); } catch(e){}
 }
 function orbIndicatorHtml(){
-  if(chatIndicator === 'face') return '<span class="orb orb-face" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><span class="face"><i class="eye e1"></i><i class="eye e2"></i><i class="pupil p1"></i><i class="pupil p2"></i><i class="brow b1"></i><i class="brow b2"></i><i class="scan"></i></span><span class="code"><span class="lines"><i class="ln l1"></i><i class="ln l2"></i><i class="ln l3"></i><i class="ln l4"></i><i class="ln l5"></i><i class="ln l6"></i><i class="ln l7"></i></span><i class="cur"></i></span></span></span>';
+  if(chatIndicator === 'face') return '<span class="orb orb-face orb-face--simple" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><span class="face"><i class="eye e1"></i><i class="eye e2"></i><i class="pupil p1"></i><i class="pupil p2"></i><i class="brow b1"></i><i class="brow b2"></i><i class="scan"></i></span></span></span>';
+  if(chatIndicator === 'facecode') return '<span class="orb orb-face" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><span class="face"><i class="eye e1"></i><i class="eye e2"></i><i class="pupil p1"></i><i class="pupil p2"></i><i class="brow b1"></i><i class="brow b2"></i><i class="scan"></i></span><span class="code"><span class="lines"><i class="ln l1"></i><i class="ln l2"></i><i class="ln l3"></i><i class="ln l4"></i><i class="ln l5"></i><i class="ln l6"></i><i class="ln l7"></i></span><i class="cur"></i></span></span></span>';
   if(chatIndicator === 'grid') return '<span class="orb orb-grid" aria-hidden="true"><canvas></canvas></span>';
   if(chatIndicator === 'classic') return '<span class="orb" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span>';
   return '<span class="orb orb-scan" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><i class="eye e1"></i><i class="eye e2"></i><i class="scan"></i></span></span>';
@@ -1782,6 +1807,7 @@ try {
     try { if(d && d.autoread !== undefined) applyAutoReadSetting(d.autoread); } catch(e){}
     try { if(d && d.field_glow !== undefined) applyFieldGlowSetting(d.field_glow); } catch(e){}
     try { if(d && d.chat_indicator !== undefined) applyChatIndicatorSetting(d.chat_indicator); } catch(e){}
+    try { if(d && d.theme !== undefined) applyThemeSetting(d.theme); } catch(e){}
   }).catch(function(){});
 } catch(e){}
 function stopAutoRead(){
@@ -2374,6 +2400,11 @@ function orbHslRgb(h, s, l){
   else { r = c; b = x; }
   return [(r + m) * 255, (gg + m) * 255, (b + m) * 255];
 }
+function orbAccentColor(lightness){
+  var c0 = orbAccentCache || [205, 187, 164];
+  var f = Math.max(0.35, Math.min(1.35, lightness / 68));
+  return [Math.min(255, c0[0] * f), Math.min(255, c0[1] * f), Math.min(255, c0[2] * f)];
+}
 function orbGridDraw(canvas, t){
   var dpr = Math.min(2, window.devicePixelRatio || 1);
   var box = canvas.getBoundingClientRect();
@@ -2403,7 +2434,7 @@ function orbGridDraw(canvas, t){
     var sc = 1 / (2.6 - z2 * 0.55);
     var depth = (z2 + 1) / 2;
     var cg = orbHslRgb(215, 9, Math.min(100, 48 + depth * 34 + hop * 90));    // серый металл в покое (сталь)
-    var co = orbHslRgb(34, 50, Math.min(100, 44 + depth * 26 + hop * 70));    // золото цвета инструментов (hsl 34 ~72% = #cdbba4)
+    var co = orbAccentColor(44 + depth * 26 + hop * 70);                      // цвет акцента темы (золото #cdbba4 / металлик)
     items.push({
       o: depth,
       px: cx + x1 * rad * R * sc * 1.97,
@@ -5787,8 +5818,13 @@ async function renderGeneral(){
     + '<option value="0"' + (!fgVal ? ' selected' : '') + '>' + t('settings.off') + '</option>'
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.fieldGlowHint') + '</div>'
+    + '<div class="set-row"><label>' + t('settings.theme') + '</label><select id="sgTheme">'
+    + [['gold', t('theme.gold')], ['metal', t('theme.metal')]]
+      .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.theme || 'gold') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
+    + '</select></div>'
+    + '<div class="set-hint">' + t('settings.themeHint') + '</div>'
     + '<div class="set-row"><label>' + t('settings.chatIndicator') + '</label><select id="sgIndicator">'
-    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')]]
+    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['facecode', t('indicator.facecode')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')]]
       .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.chat_indicator || 'scan') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.chatIndicatorHint') + '</div>'
@@ -5914,6 +5950,7 @@ async function saveGeneral(){
     autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
     field_glow: ((document.getElementById('sgFieldGlow') || {}).value || '1') === '1',
     chat_indicator: ((document.getElementById('sgIndicator') || {}).value || 'scan'),
+    theme: ((document.getElementById('sgTheme') || {}).value || 'gold'),
     chrome_cdp_url: ((document.getElementById('sgCdpUrl') || {}).value || '').trim(),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
     resend_api_key: ((document.getElementById('sgResend') || {}).value || '').trim(),
@@ -5928,6 +5965,7 @@ async function saveGeneral(){
       try { applyAutoReadSetting(payload.autoread); } catch(e){}   /* скорость/вкл автопрокрутки применяется сразу */
       try { applyFieldGlowSetting(payload.field_glow); } catch(e){} /* подсветка рамки поля — сразу */
       try { applyChatIndicatorSetting(payload.chat_indicator); } catch(e){} /* индикатор в чате — сразу */
+      try { applyThemeSetting(payload.theme); } catch(e){} /* тема (золото → металлик) — сразу */
       try { refreshCdpState(); } catch(e){}
       setStatus(t('settings.savedSettings'), 'ok');
     } else setStatus(d.error || 'error', 'err');

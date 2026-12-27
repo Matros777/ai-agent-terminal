@@ -29,7 +29,8 @@ DEFAULTS = {
     "compact_batch": 128,     # после скольких несжатых сообщений предлагать сжатие (128 / 256 / 500 ...)
     "autoread": 1,            # автопрокрутка ответа (авто-чтение): 0 = выкл (стриминговая печать), 1 = 1×, 1.5, 2, 3, 4 = быстрее
     "field_glow": True,       # подсветка рамки поля ввода (по умолчанию включена; кнопки Stop/микрофон не зависят)
-    "chat_indicator": "scan",  # индикатор «работает» в чате: scan (V12, три точки → терминал, по умолчанию) | face (V14 TERMINAL FACE) | grid (V11 METAL GRID) | classic (глянцевый шарик)
+    "chat_indicator": "scan",  # индикатор «работает» в чате: scan (V12, три точки → терминал, по умолчанию) | face (V14 TERMINAL FACE, глаза) | facecode (V14, глаза → код) | grid (V11 METAL GRID) | classic (глянцевый шарик)
+    "theme": "gold",           # тема акцента: gold (золото, по умолчанию) | metal (металлик)
     "mcp_auto_install": False,  # True = модель может ставить MCP без подтверждения в чате
     "chrome_cdp_enabled": False,  # CDP-браузер: видимое окно Chrome/Edge на компьютере (кнопка в Настройках → Общие)
     "chrome_cdp_url": "",         # пусто = авто (host.docker.internal → docker-шлюз → 127.0.0.1, порт 9222)
@@ -168,7 +169,10 @@ def save(patch: dict) -> dict:
             pass
     if "chat_indicator" in patch:
         _ci = str(patch.get("chat_indicator") or "scan")
-        cur["chat_indicator"] = _ci if _ci in ("scan", "face", "grid", "classic") else "scan"
+        cur["chat_indicator"] = _ci if _ci in ("scan", "face", "facecode", "grid", "classic") else "scan"
+    if "theme" in patch:
+        _th = str(patch.get("theme") or "gold")
+        cur["theme"] = _th if _th in ("gold", "metal") else "gold"
     if "max_tokens" in patch:
         try:
             cur["max_tokens"] = max(0, min(32000, int(patch["max_tokens"])))
