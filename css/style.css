@@ -4108,7 +4108,7 @@ html.fonts-ready .loader-glitch { visibility: visible; }
    плавно уезжает вверх и сворачивается; обратно в этом чате не возвращается (только по «+ New chat»). */
 .welcome {
   overflow: hidden;
-  max-height: 460px;
+  max-height: 780px;
   transition: opacity .32s ease, transform .32s ease, max-height .32s ease,
               margin .32s ease, padding .32s ease;
   will-change: transform, opacity;
@@ -4252,4 +4252,35 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   .mm-ic .prov-ic { width: 15px; height: 15px; }
   .mp-ic, .mp-ic .prov-ic { width: 13px; height: 13px; }
   .set-sub .prov-ic { width: 13px; height: 13px; }
+}
+
+
+/* === WELCOME ASK CHIPS: 6 example prompts on the new-chat welcome screen === */
+.welcome .ask { margin: 18px auto 0; max-width: 640px; }
+.welcome .ask-title { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-3); margin-bottom: 8px; text-align: center; }
+.welcome .ask-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.welcome .ask-chip { display: flex; align-items: flex-start; gap: 8px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-1); background: var(--surface-2); color: var(--fg-2); font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.4; cursor: pointer; transition: border-color .18s, background .18s, color .18s; }
+.welcome .ask-chip:hover { border-color: rgba(205, 187, 164, .45); background: var(--surface-3); color: var(--fg-1); }
+.welcome .ask-chip svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: var(--accent); }
+.welcome .ask-chip span { min-width: 0; }
+@media (max-width: 860px) {
+  .welcome { max-height: 920px; }
+  .welcome .ask { margin-top: 14px; max-width: 100%; }
+  .welcome .ask-chips { grid-template-columns: 1fr; gap: 6px; }
+  .welcome .ask-chip { padding: 8px 10px; font-size: 11px; align-items: center; }
+  .welcome .ask-chip svg { width: 14px; height: 14px; margin-top: 0; }
+}
+
+
+/* === WELCOME ASK CHIPS — compact for small mobile screens (short viewport) === */
+@media (max-width: 860px) and (max-height: 700px) {
+  .welcome { padding-top: 14px; padding-bottom: 8px; margin-bottom: 6px; }
+  .welcome h2 { font-size: 22px; margin-bottom: 6px; }
+  .welcome p { font-size: 11.5px; line-height: 1.4; }
+  .welcome .divider { margin-top: 8px; }
+  .welcome .ask { margin-top: 8px; }
+  .welcome .ask-title { font-size: 9.5px; margin-bottom: 5px; }
+  .welcome .ask-chips { gap: 5px; }
+  .welcome .ask-chip { padding: 5px 8px; font-size: 10.5px; gap: 6px; line-height: 1.25; border-radius: 8px; }
+  .welcome .ask-chip svg { width: 13px; height: 13px; }
 }

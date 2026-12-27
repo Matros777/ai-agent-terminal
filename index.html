@@ -350,6 +350,13 @@ const I18N = {
     "stat.msgs": "Messages",
     "stat.steps": "Operations",
     "welcome.sub": "Local autonomous agent · 37 tools · long-term memory · markdown code",
+    "ask.title": "Try asking",
+    "ask.1": "Create a new project with buttons and a live preview",
+    "ask.2": "Search the web: 5 freshest sources with links and a summary",
+    "ask.3": "Every morning at 9:00 send me a BTC report to Telegram",
+    "ask.4": "Find the bug in parser.py, fix it and run the tests",
+    "ask.5": "Write an MCP server that counts words in a file and connect it",
+    "ask.6": "Build a Telegram bot on requests: /start, /help, /ping, /time",
     "input.ph": "Give the agent a task... (markdown code supported)",
     "btn.send": "Send",
     "btn.stop": "Stop request",
@@ -806,6 +813,13 @@ const I18N = {
     "stat.msgs": "Сообщений",
     "stat.steps": "Операций",
     "welcome.sub": "Локальный автономный агент · 37 инструментов · долговременная память · markdown-код",
+    "ask.title": "Попробуйте спросить",
+    "ask.1": "Создай новый проект с кнопками и живым превью",
+    "ask.2": "Найди в сети 5 свежих источников со ссылками и сводкой",
+    "ask.3": "Каждое утро в 9:00 присылай BTC-отчёт в Telegram",
+    "ask.4": "Найди баг в parser.py, исправь и прогони тесты",
+    "ask.5": "Напиши MCP-сервер, который считает слова в файле, и подключи его",
+    "ask.6": "Сделай Telegram-бота на requests: /start, /help, /ping, /time",
     "input.ph": "Передайте задачу агенту... (поддерживается markdown-код)",
     "btn.send": "Отправить",
     "btn.stop": "Остановить запрос",
@@ -4397,9 +4411,40 @@ async function newChat(){
 }
 
 /* --- WELCOME: на новом чате показываем; при отправке первого сообщения красиво уезжает вверх и убирается --- */
+function askChipsHtml(){
+  var IC = [
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 14h6"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="12" rx="5"/><path d="M9 3l1.5 2.5M15 3l-1.5 2.5M3 13h4M17 13h4M4 19l2.5-1.6M20 19l-2.5-1.6"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0V8z"/><path d="M12 17v5"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>'
+  ];
+  var h = '<div class="ask"><div class="ask-title" data-i18n="ask.title">' + escapeHtml(t('ask.title')) + '</div><div class="ask-chips">';
+  for (var i = 1; i <= 6; i++) {
+    h += '<button type="button" class="ask-chip" onclick="pickAsk(' + i + ')">' + IC[i - 1] + '<span data-i18n="ask.' + i + '">' + escapeHtml(t('ask.' + i)) + '</span></button>';
+  }
+  h += '</div></div>';
+  return h;
+}
+function pickAsk(n){
+  try {
+    var txt = t('ask.' + n);
+    if (!txt) return;
+    input.value = txt;
+    try { input.dispatchEvent(new Event('input', {bubbles:true})); } catch(e){}
+    try { input.focus(); } catch(e){}
+  } catch(e){}
+}
+function initWelcomeChips(){
+  try {
+    var w = chat.querySelector('.welcome');
+    if (w && !w.querySelector('.ask')) w.insertAdjacentHTML('beforeend', askChipsHtml());
+  } catch(e){}
+}
 function welcomeHtml(){
   return '<div class="welcome"><h2>AI <span class="accent">AGENT</span> TERMINAL</h2>' +
-    '<p data-i18n="welcome.sub">' + escapeHtml(t('welcome.sub')) + '</p><div class="divider"></div></div>';
+    '<p data-i18n="welcome.sub">' + escapeHtml(t('welcome.sub')) + '</p><div class="divider"></div>' + askChipsHtml() + '</div>';
 }
 function showWelcome(){
   try {
@@ -4415,6 +4460,7 @@ function hideWelcome(){
     setTimeout(function(){ try { w.remove(); } catch(e){} }, 380);
   } catch(e){}
 }
+try { initWelcomeChips(); } catch(e){}
 
 async function openChat(id){
   stopAutoRead();
