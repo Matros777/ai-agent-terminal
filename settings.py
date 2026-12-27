@@ -15,7 +15,7 @@ DEFAULTS = {
     "system_prompt": "",
     "auth_email": "",
     "resend_api_key": "",
-    "steps_limit": 10,
+    "steps_limit": 30,
     "max_tokens": 0,     # 0 = по умолчанию провайдера
     "timeout": 180,
     "tools_disabled": [],
@@ -162,7 +162,7 @@ def save(patch: dict) -> dict:
         cur["prompt_extra"] = str(patch.get("prompt_extra") or "")[:4000]
     if "steps_limit" in patch:
         try:
-            cur["steps_limit"] = max(1, min(30, int(patch["steps_limit"])))
+            cur["steps_limit"] = max(30, min(100, int(patch["steps_limit"])))
         except Exception:
             pass
     if "max_tokens" in patch:
