@@ -4,10 +4,13 @@
 
 🌐 **Сайт:** [aiagentterminal.space/ru](https://aiagentterminal.space/ru/) — гайды (RU / EN), скриншоты и загрузка · [English](https://aiagentterminal.space/)
 
+[![GitHub stars](https://img.shields.io/github/stars/Matros777/ai-agent-terminal?style=social)](https://github.com/Matros777/ai-agent-terminal/stargazers)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/Matros777/ai-agent-terminal)](https://github.com/Matros777/ai-agent-terminal/releases)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
+
+> ⭐ **Если проект полезен — поставь звезду репозиторию** — это помогает другим его найти. [Поставить ★](https://github.com/Matros777/ai-agent-terminal/stargazers)
 
 Локальная альтернатива облачным агент-платформам и чатам: один Python-процесс, терминальный
 веб-интерфейс (устанавливается как PWA на компьютер и телефон) и уже настроенный набор инструментов —
