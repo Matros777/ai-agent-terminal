@@ -1405,13 +1405,13 @@ body::before {
 
 /* === кнопка подтверждения ОБНОВЛЕНИЯ: цвет «кофе с молоком» (latte) вместо красной === */
 .set-btn.latte {
-  background: linear-gradient(180deg, #f7ecdc, #e3c8a6);
-  color: #241708;
-  border-color: rgba(227,200,166,.9);
-  box-shadow: 0 0 16px rgba(227,200,166,.32), inset 0 1px 0 rgba(255,255,255,.5);
+  background: linear-gradient(180deg, #ffffff, #e9e9e9);
+  color: #111111;
+  border-color: rgba(255,255,255,.92);
+  box-shadow: 0 0 16px rgba(255,255,255,.35), inset 0 1px 0 rgba(255,255,255,.6);
 }
-.set-btn.latte:hover { filter: none; background: linear-gradient(180deg, #fcf4e8, #ecd5b6); }
-.set-btn.latte:active { filter: none; background: linear-gradient(180deg, #eddcc4, #d7bb98); }
+.set-btn.latte:hover { filter: none; background: linear-gradient(180deg, #ffffff, #f3f3f3); }
+.set-btn.latte:active { filter: none; background: linear-gradient(180deg, #efefef, #dadada); }
 
 /* ВСЕ круглые индикаторы — одного размера 24px (и на мобильном, и на десктопе), как V11/V12 */
 .orb.orb-classic { flex: 0 0 24px; width: 24px; height: 24px; }
