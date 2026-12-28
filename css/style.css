@@ -795,10 +795,10 @@ body::before {
 
 /* === ИНДИКАТОР «РАБОТАЕТ»: SCAN (V12) — три точки бегают → из средней вырастает мини-терминал, смотрит по сторонам → схлопывается обратно (по умолчанию) === */
 .orb.orb-scan {
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
   overflow: visible;
   background: none;
   box-shadow: none;
@@ -842,10 +842,10 @@ body::before {
 
 /* === ИНДИКАТОР «РАБОТАЕТ»: TERMINAL FACE (V14) — три точки бегают → из средней вырастает чёрный терминал: белые глаза с чёрными зрачками смотрят влево-вправо и моргают, брови реагируют на взгляд; затем глаза исчезают, внутри бегут строки кода с мигающим курсором и скан-линией → терминал схлопывается обратно (цикл 8с) === */
 .orb.orb-face {
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
   overflow: visible;
   background: none;
   box-shadow: none;
