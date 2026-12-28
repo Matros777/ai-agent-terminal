@@ -120,6 +120,7 @@ def list_servers(masked: bool = True) -> dict:
             "headers": {},
             "tools": [],
             "error": (info.get(sid) or {}).get("error") or "",
+            "icon": str(s.get("icon") or "")[:32],
         }
         for field in ("env", "headers"):
             for k, v in (s.get(field) or {}).items():
@@ -167,6 +168,7 @@ def save_server(data: dict) -> dict:
         "env": d["env"],
         "headers": d["headers"],
         "disabled_tools": list((existing or {}).get("disabled_tools") or []),
+        "icon": str((data.get("icon") if data.get("icon") is not None else ((existing or {}).get("icon") or "")) or "")[:32],
     }
     if existing is not None:
         existing.update(rec)

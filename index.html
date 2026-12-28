@@ -1436,8 +1436,7 @@ async function loadToolsList(){
     const names = Object.keys(r);
     const tl = document.getElementById('toolList');
     if (tl) tl.innerHTML = names.map(function(n){
-      const IC = {shell:'⚡',read_file:'📖',write_file:'✍️',list_dir:'📂',search_text:'🔎',http_get:'🌐',web_fetch:'🌍',crypto_news:'📰',news_search:'🗞️',btc_price:'₿',btc_report:'📊',btc_klines:'📈',btc_etf:'🏦',btc_forecast:'🔮',remember:'🧠',recall:'💭',forget:'🗑️',datetime:'🕐',calculate:'🧮',generate_image:'🎨',chat_history:'🕘'};
-      const icon = IC[n] || '🔧';
+      const icon = toolIconSvg(n, 15);
       const desc = toolUiDesc(n, (r[n] && r[n].description) ? r[n].description : '');
       const label = toolUiName(n);
       const short = label.slice(0, 8);
@@ -2208,6 +2207,121 @@ function toolArg(s){
 
 const TS_WRENCH = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
 
+/* === ЗНАЧКИ ИНСТРУМЕНТОВ (по одному SVG на инструмент) ===
+   Подбор для новых/незнакомых имён (включая новые MCP-серверы):
+   1) точное имя в TOOL_ICONS;
+   2) явный значок сервера: mcp.json servers[].icon (префикс mcp_<server>_);
+   3) имя заканчивается на встроенный инструмент (mcp_btc_observer_btc_price → btc_price);
+   4) ключевые слова в имени (btc/trade, sql/db, mail, git, telegram/send, search, file, shell, time, image, pdf…);
+   5) для mcp_* — универсальный штекер (mcp_generic), иначе запасной ключ (unknown). */
+var TOOL_ICONS = {
+  shell: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 9.5l3 2.5-3 2.5"/><path d="M12.5 15H17"/>',
+  read_file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.6 14.6c1.8-2 5-2 6.8 0-1.8 2-5 2-6.8 0z"/><circle cx="12" cy="14.6" r=".9"/>',
+  write_file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 10.5v6M9 13.5h6"/>',
+  edit_file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"/><path d="M14 3v5h5"/><path d="M20.5 13.5l-5.5 5.5-2.5.7.7-2.5 5.5-5.5z"/>',
+  list_dir: '<path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 12.5h6M7 15.5h4"/>',
+  search_text: '<circle cx="10.5" cy="10.5" r="6"/><path d="M19.5 19.5l-4.6-4.6"/><path d="M8 9.5h5M8 12.5h3"/>',
+  glob: '<circle cx="10.5" cy="10.5" r="6"/><path d="M19.5 19.5l-4.6-4.6"/><path d="M10.5 7.5v6M7.8 9l5.4 3M13.2 9l-5.4 3"/>',
+  file_info: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v.2M12 13v3.8"/>',
+  http_get: '<circle cx="10.5" cy="10" r="6.5"/><path d="M4 10h13M10.5 3.5c3 3 3 10 0 13M10.5 3.5c-3 3-3 10 0 13"/><path d="M19 14.5v5.5M16.8 17.8L19 20l2.2-2.2"/>',
+  web_fetch: '<path d="M4 15.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="M12 3v11M8 10l4 4 4-4"/>',
+  exa_search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M19.5 19.5l-4.6-4.6"/><path d="M10.5 7.2l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1z"/>',
+  news_search: '<path d="M4 5.5h12.5v13H6a2 2 0 0 1-2-2z"/><path d="M16.5 9.5H20v7a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12h7M7 15h4"/>',
+  crypto_news: '<path d="M4 5.5h12.5v13H6a2 2 0 0 1-2-2z"/><path d="M16.5 9.5H20v7a2 2 0 0 1-2 2"/><path d="M9.6 8v7M9.6 8h2.6a1.5 1.5 0 0 1 0 3H9.6M12.2 11a1.5 1.5 0 0 1 0 3H9.6M10.6 7v1M10.6 15v1"/>',
+  art_search: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M4 16.5l4-4 3 3 3-3 5 5"/><circle cx="8.5" cy="9" r="1.3"/>',
+  btc_price: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8h3a2 2 0 0 1 0 4h-3M10 12h3.4a2 2 0 0 1 0 4H10M10 8v8M11.8 6.6V8M11.8 16v1.4"/>',
+  btc_report: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 17v-4M12 17v-6M15.5 17v-3"/>',
+  btc_klines: '<path d="M8 4v3M8 16v4M16 5v2.5M16 16.5v3"/><rect x="5.5" y="7" width="5" height="9" rx="1"/><rect x="13.5" y="7.5" width="5" height="9" rx="1"/>',
+  btc_etf: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8"/><path d="M3 20h18"/>',
+  btc_forecast: '<path d="M4 4.5v15h16"/><path d="M7 15.5l4-4 3 3 5-6"/><path d="M15.5 8.5h3.6v3.6"/>',
+  semantic_core: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18"/>',
+  remember: '<path d="M6.5 4h11v16.5l-5.5-3.6-5.5 3.6z"/><path d="M12 7.5v5M9.5 10h5"/>',
+  recall: '<path d="M12 6.2C10 4.8 7 4.6 4 5.2v13.2c3-.6 6-.4 8 1 2-1.4 5-1.6 8-1V5.2c-3-.6-6-.4-8 1z"/><path d="M12 6.2v13.2"/>',
+  forget: '<path d="M6.5 4h11v16.5l-5.5-3.6-5.5 3.6z"/><path d="M9.8 8.2l4.4 4.4M14.2 8.2l-4.4 4.4"/>',
+  chat_history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 8v4.3l2.8 1.7"/>',
+  datetime: '<rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/><path d="M8.5 14h.01M12 14h.01M15.5 14h.01M12 17.2h.01"/>',
+  calculate: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7.5h8"/><path d="M8 12h3M9.5 10.5v3M13 12h3M8.5 16.5h3M13 15l3 3M16 15l-3 3"/>',
+  ssh_tunnel: '<path d="M4 17.5a8 8 0 0 1 16 0"/><path d="M8.5 17.5a3.5 3.5 0 0 1 7 0"/><path d="M12 17.5v-6.5M9.5 13.5L12 11l2.5 2.5"/>',
+  generate_image: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 15.5l4-4 3 3 3-3 5 5"/><path d="M16.8 7.2l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z"/>',
+  skills_list: '<path d="M8.5 6h11M8.5 12h11M8.5 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  skill_view: '<path d="M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1-2-2z"/><path d="M9.5 3v6l1.5-1 1.5 1V3"/>',
+  cronjob_manage: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.4 1.4"/><path d="M5 6L7.5 3.8M19 6l-2.5-2.2"/>',
+  browser: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M10 11.8l4.2 1.7-1.8.8-.8 1.8z"/>',
+  propose_mcp: '<path d="M12 3l7 4v8l-7 4-7-4V7z"/><path d="M12 9v5M9.5 11.5h5"/>',
+  remove_mcp: '<path d="M12 3l7 4v8l-7 4-7-4V7z"/><path d="M9.5 11.5h5"/>',
+  /* универсальные для новых серверов */
+  db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+  git: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M18 11c0 3.5-4 4.5-8 4.5H6"/>',
+  send: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-3.5-7.5L3 10z"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 12.5h7M8.5 16h5"/>',
+  mcp_generic: '<path d="M9 4v4M15 4v4"/><path d="M7 8h10v3a5 5 0 0 1-10 0z"/><path d="M12 16v4"/>',
+  mcp_playwright: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M10 11.5l4.3 2.5-4.3 2.5z"/>',
+  mcp_cdp: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M9.5 12.2l5 2-2 .9-.9 2z"/>',
+  unknown: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
+};
+var TOOL_ICON_GENERIC = { db: 1, mail: 1, git: 1, send: 1, doc: 1, mcp_generic: 1, mcp_playwright: 1, mcp_cdp: 1, unknown: 1 };
+var TOOL_ICON_BUILTIN = Object.keys(TOOL_ICONS).filter(function(k){ return !TOOL_ICON_GENERIC[k]; }).sort(function(a, b){ return b.length - a.length; });
+var TOOL_ICON_RULES = [
+  [/playwright/i, 'mcp_playwright'],
+  [/chrome_?cdp|\bcdp\b/i, 'mcp_cdp'],
+  [/btc|bitcoin|satoshi|klines|ohlc|candles?|onchain|wallet|ticker|exchange|pionex|binance|bybit|okx|trade/i, 'btc_price'],
+  [/\bnews\b|rss|feed/i, 'news_search'],
+  [/mail|smtp|imap|gmail|inbox|email/i, 'mail'],
+  [/\bgit\b|commit|branch|diff|merge|rebase/i, 'git'],
+  [/sql|postgres|mysql|sqlite|mongo|redis|database|\bdb\b/i, 'db'],
+  [/telegram|whatsapp|slack|discord|notify|send_message|\bsend\b|message|chat/i, 'send'],
+  [/search|find|query|lookup|google|serp|\bexa\b/i, 'search_text'],
+  [/fetch|http|url|request|scrape|crawl/i, 'http_get'],
+  [/browser|navigate|click|scroll|screenshot|snapshot|\btabs?\b/i, 'browser'],
+  [/file|\bfs\b|\bdir\b|folder|path/i, 'read_file'],
+  [/shell|exec|command|bash|terminal|\brun\b/i, 'shell'],
+  [/time|date|clock|schedule|cron|timer|calendar/i, 'datetime'],
+  [/calc|math|number|\bsum\b|convert/i, 'calculate'],
+  [/memory|remember|recall|note|memo/i, 'remember'],
+  [/image|photo|pic|draw|paint/i, 'generate_image'],
+  [/pdf|document/i, 'doc']
+];
+var mcpIconPrefix = {};   /* "mcp_<server>_" → icon key/name из mcp.json servers[].icon */
+function toolIconKey(name){
+  var n = String(name || '').trim();
+  if (!n) return 'unknown';
+  if (TOOL_ICONS[n]) return n;
+  var i, pf;
+  for (pf in mcpIconPrefix) {
+    if (n.indexOf(pf) === 0) {
+      var ic = mcpIconPrefix[pf];
+      if (TOOL_ICONS[ic]) return ic;
+      for (i = 0; i < TOOL_ICON_RULES.length; i++) if (TOOL_ICON_RULES[i][0].test(ic)) return TOOL_ICON_RULES[i][1];
+      return 'mcp_generic';
+    }
+  }
+  for (i = 0; i < TOOL_ICON_BUILTIN.length; i++) {
+    var b = TOOL_ICON_BUILTIN[i];
+    if (n.length > b.length && n.slice(-(b.length + 1)) === '_' + b) return b;
+  }
+  for (i = 0; i < TOOL_ICON_RULES.length; i++) if (TOOL_ICON_RULES[i][0].test(n)) return TOOL_ICON_RULES[i][1];
+  if (/^mcp_/i.test(n)) return 'mcp_generic';
+  return 'unknown';
+}
+function toolIconSvg(name, size){
+  var sz = size || 12;
+  var key = toolIconKey(name);
+  return '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (TOOL_ICONS[key] || TOOL_ICONS.unknown) + '</svg>';
+}
+/* значки, заданные сервером в mcp.json ("icon": "db" | "btc" | ... — имя значка или ключевое слово) */
+try {
+  fetch('/api/mcp', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){
+    (d.servers || []).forEach(function(s){
+      var ic = String(s.icon || '').trim();
+      if (!ic) return;
+      var sid = String(s.id || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'srv';
+      mcpIconPrefix['mcp_' + sid + '_'] = ic;
+    });
+  }).catch(function(){});
+} catch(e){}
+
+
 function toolChip(s){
   const info = toolInfo(s.tool, s.args);
   const ok = !/^(ОШИБКА|error)/i.test(String(s.result || ''));
@@ -2217,8 +2331,9 @@ function toolChip(s){
   const resShow = resFull.length > 4000 ? (resFull.slice(0, 4000) + '\n' + t('tools.moreChars', {n: resFull.length - 4000})) : resFull;
   const el = document.createElement('div');
   el.className = 'tool-step ' + (ok ? 'ok' : 'bad');
+  el.dataset.tool = String(s.tool || '');
   el.innerHTML =
-    '<span class="ts-node" aria-hidden="true">' + TS_WRENCH + '</span>' +
+    '<span class="ts-node" aria-hidden="true">' + toolIconSvg(s.tool, 12) + '</span>' +
     '<button type="button" class="ts-row" onclick="toggleToolStep(this)">' +
       '<span class="ts-cmd">' +
         '<span class="ts-call">' + escapeHtml(String(s.tool || '')) + '</span>' +
@@ -2320,6 +2435,13 @@ function toolFlowRefresh(flow){
   for (let i = 0; i < steps.length; i++) steps[i].classList.toggle('ts-last', i === steps.length - 1);
   const lbl = p.bar.querySelector('.tf-label');
   if (lbl) lbl.textContent = toolsCountLabel(steps.length);
+  try {
+    const _ic = p.bar.querySelector('.tf-ic');
+    if (_ic) {
+      const _last = steps.length ? (steps[steps.length - 1].getAttribute('data-tool') || '') : '';
+      _ic.innerHTML = _last ? toolIconSvg(_last, 14) : TS_WRENCH;
+    }
+  } catch(e){}
 }
 
 function toolFlowAdd(flow, chip){
