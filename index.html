@@ -615,6 +615,8 @@ const I18N = {
     "indicator.quantum": "Quantum (V8) — orbits",
     "indicator.globe": "Globe 3D (V9) — wireframe ⚡",
     "indicator.goldorb": "Gold orb (V19) — metal + sparks",
+    "indicator.ds4": "Death Star D4 — pulse + sparks",
+    "indicator.dstalk": "Death Star D4 TALK — living eyes",
     "settings.version": "Version",
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
@@ -1094,6 +1096,8 @@ const I18N = {
     "indicator.quantum": "Quantum (V8) — орбиты",
     "indicator.globe": "Globe 3D (V9) — каркас ⚡",
     "indicator.goldorb": "Gold orb (V19) — металл + искры",
+    "indicator.ds4": "Death Star D4 — пульс + искры",
+    "indicator.dstalk": "Death Star D4 TALK — живые глаза",
     "settings.version": "Версия",
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
@@ -1785,7 +1789,7 @@ function applyFieldGlowSetting(v){
 /* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
 let chatIndicator = 'scan';
 function applyChatIndicatorSetting(v){
-  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'globe' || v === 'goldorb') ? v : 'scan';
+  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'globe' || v === 'goldorb' || v === 'ds4' || v === 'dstalk') ? v : 'scan';
 }
 /* настройка «Тема» (theme, по умолчанию gold): gold | metal | metal-dark — весь золотистый акцент → металлик */
 let appTheme = 'gold';
@@ -1810,6 +1814,8 @@ function orbIndicatorHtml(){
   if(chatIndicator === 'quantum') return '<span class="orb orb-quantum" aria-hidden="true"><i class="ball"></i><i class="qcloud"></i><span class="orbit o1"><i></i><i></i></span><span class="orbit o2"><i></i><i></i></span><span class="orbit o3"><i></i><i></i></span><i class="tunnel t1"></i><i class="tunnel t2"></i><i class="core"></i></span>';
   if(chatIndicator === 'globe') return '<span class="orb orb-globe" aria-hidden="true"><i class="ball"></i><span class="globe"><span class="spin"><i class="mer m1"></i><i class="mer m2"></i><i class="mer m3"></i><i class="par p1"></i><i class="par p2"></i><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="bl b4"></i><i class="bl b5"></i><i class="bl b6"></i><span class="n n1"><i></i></span><span class="n n2"><i></i></span><span class="n n3"><i></i></span><span class="n n4"><i></i></span><span class="n n5"><i></i></span><span class="n n6"><i></i></span><span class="n n7"><i></i></span><span class="n n8"><i></i></span><span class="n n9"><i></i></span><span class="n n10"><i></i></span><span class="n n11"><i></i></span><span class="n n12"><i></i></span></span></span></span>';
   if(chatIndicator === 'goldorb') return '<span class="orb orb-goldorb" aria-hidden="true"><span class="gsphere"><span class="band"><span class="wire"></span></span><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i></span></span>';
+  if(chatIndicator === 'ds4') return '<span class="orb orb-ds4" aria-hidden="true"><span class="trench"></span><span class="eye a"></span><span class="eye b"></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
+  if(chatIndicator === 'dstalk') return '<span class="orb orb-ds4 orb-dstalk" aria-hidden="true"><span class="trench"></span><span class="eye a"><i class="pupil"></i><i class="lid"></i></span><span class="eye b"><i class="pupil"></i><i class="lid"></i></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
   return '<span class="orb orb-scan" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><i class="eye e1"></i><i class="eye e2"></i><i class="scan"></i></span></span>';
 }
 /* подтягиваем значения из настроек при загрузке страницы (по умолчанию: 1×, подсветка поля вкл) */
@@ -5958,7 +5964,7 @@ async function renderGeneral(){
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.themeHint') + '</div>'
     + '<div class="set-row"><label>' + t('settings.chatIndicator') + '</label><select id="sgIndicator">'
-    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['facecode', t('indicator.facecode')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')], ['cortex', t('indicator.cortex')], ['quantum', t('indicator.quantum')], ['globe', t('indicator.globe')], ['goldorb', t('indicator.goldorb')]]
+    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['facecode', t('indicator.facecode')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')], ['cortex', t('indicator.cortex')], ['quantum', t('indicator.quantum')], ['globe', t('indicator.globe')], ['goldorb', t('indicator.goldorb')], ['ds4', t('indicator.ds4')], ['dstalk', t('indicator.dstalk')]]
       .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.chat_indicator || 'scan') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.chatIndicatorHint') + '</div>'
