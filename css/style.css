@@ -1276,6 +1276,133 @@ body::before {
   .orb-ds4::before, .orb-ds4 .wire, .orb-ds4 .sp, .orb-dstalk .pupil, .orb-dstalk .lid { animation: none; }
 }
 
+/* === ИНДИКАТОР «РАБОТАЕТ»: ACTOR TERMINAL (ds8, V23) — прямоугольный терминал с глазами-зрачками, бровями, ртом-эквалайзером, полосой кода и рамкой; порт death-star-new/ds8.html; высота 24px как у всех индикаторов (6.6×4.6em при font-size 24/4.6em ≈ 34.4×24px); золото = акцент темы === */
+.orb.orb-ds8 {
+  flex: 0 0 auto;
+  font-size: 5.2174px; /* 24px / 4.6em — высота терминала 24px */
+  width: 6.6em;
+  height: 4.6em;
+  border-radius: .32em;
+  overflow: hidden;
+  background: linear-gradient(160deg, #23262c 0%, #14161a 46%, #0b0c0f 100%);
+  box-shadow: inset 0 .08em .2em rgba(255,255,255,.09), inset 0 -.18em .34em rgba(0,0,0,.9),
+    0 0 0 .05em #0a0b0e, 0 0 0 1px rgba(var(--acc-rgb), .34), 0 .3em .9em rgba(0,0,0,.78), 0 0 .8em rgba(var(--acc-rgb), .12);
+  animation: orbTFrame 3.6s ease-in-out infinite;
+}
+.orb.orb-ds8::after { content: none; display: none; animation: none; }
+.orb-ds8 > i, .orb-ds8 > span { display: block; }
+.orb-ds8 .bar { position: absolute; top: .28em; left: .36em; display: flex; gap: .16em; z-index: 6; }
+.orb-ds8 .bar i { width: .16em; height: .16em; border-radius: 50%; background: #343841; }
+.orb-ds8 .bar i:first-child { background: radial-gradient(circle, var(--acc-hi), var(--acc) 62%, var(--acc-mid)); box-shadow: 0 0 .22em rgba(var(--acc-rgb), .9); }
+.orb-ds8 .bar i:last-child { margin-left: .3em; width: auto; height: auto; background: none; border-radius: 0;
+  color: rgba(var(--acc-rgb), .5); font-size: .34em; letter-spacing: .16em; line-height: 1; }
+.orb-ds8 .bar i:last-child::before { content: 'SYS · ACTOR'; }
+.orb-ds8 .grid { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.032) 0 .04em, transparent .04em .17em); }
+.orb-ds8 .scan { position: absolute; left: 0; right: 0; top: -.6em; height: .6em; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(var(--acc-rgb), .12), transparent);
+  animation: orbTScan 4.4s linear infinite; }
+.orb-ds8 .brows { position: absolute; top: .74em; left: 50%; margin-left: -1.42em; width: 2.84em; display: flex; justify-content: space-between; z-index: 5; }
+.orb-ds8 .brow { width: 1.02em; height: .13em; border-radius: .07em; transform: rotate(var(--r, 0deg));
+  background: linear-gradient(90deg, var(--acc-hi), var(--acc) 55%, var(--acc-mid)); box-shadow: 0 0 .2em rgba(var(--acc-rgb), .42);
+  animation: orbTBrow 1.05s ease-in-out infinite; }
+.orb-ds8 .brow.a { --r: -11deg; transform-origin: left center; }
+.orb-ds8 .brow.b { --r: 11deg; animation-delay: .13s; transform-origin: right center; }
+.orb-ds8 .eyes { position: absolute; top: 1.02em; left: 50%; margin-left: -1.45em; width: 2.9em; display: flex; justify-content: space-between; z-index: 4; }
+.orb-ds8 .eye { position: relative; width: 1.24em; height: .96em; border-radius: .48em; overflow: hidden;
+  background: radial-gradient(circle at 40% 28%, #2c3038, #0a0c0f 74%);
+  box-shadow: inset 0 0 .14em rgba(0,0,0,.95), 0 0 0 .05em rgba(var(--acc-rgb), .32), 0 0 .34em rgba(var(--acc-rgb), .16); }
+.orb-ds8 .eye::after { content: ''; position: absolute; inset: .06em .12em auto .28em; height: .22em; border-radius: .12em;
+  background: linear-gradient(90deg, rgba(255,255,255,.22), transparent); filter: blur(.04em); }
+.orb-ds8 .pupil { position: absolute; top: 50%; left: 50%; width: .44em; height: .44em; margin: -.22em 0 0 -.22em; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, var(--acc-hi) 0%, var(--acc) 46%, var(--acc-mid) 82%, var(--acc-deep) 100%);
+  box-shadow: 0 0 .26em rgba(var(--acc-rgb), .9), 0 0 .6em rgba(var(--acc-rgb), .55);
+  animation: orbTLook 3.8s ease-in-out infinite; }
+.orb-ds8 .eye.b .pupil { animation-delay: .22s; }
+.orb-ds8 .eye.b { animation: orbTAim 3.8s ease-in-out infinite; }
+.orb-ds8 .lid { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: linear-gradient(180deg, #191c21, #0d0f12);
+  transform-origin: top center; transform: scaleY(0);
+  animation: orbTBlink 4.6s ease-in-out infinite; }
+.orb-ds8 .eye.b .lid { animation-delay: .47s; }
+.orb-ds8 .code { position: absolute; top: 2.94em; left: .3em; right: .3em; height: .86em; z-index: 3; overflow: hidden;
+  border-top: .03em solid rgba(var(--acc-rgb), .16); border-bottom: .03em solid rgba(var(--acc-rgb), .16);
+  background: linear-gradient(180deg, rgba(var(--acc-rgb), .06), rgba(0,0,0,.38));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.orb-ds8 .tick { position: absolute; left: 0; top: .09em; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .3em; line-height: 1.1; letter-spacing: .05em; color: rgba(var(--acc-rgb), .66);
+  text-shadow: 0 0 .3em rgba(var(--acc-rgb), .45); animation: orbTSlideA 3.4s linear infinite; }
+.orb-ds8 .tick.b2 { top: .45em; color: rgba(var(--acc-rgb), .42); text-shadow: none; animation: orbTSlideB 4.3s linear infinite; }
+.orb-ds8 .sweep { position: absolute; top: 0; bottom: 0; left: -.9em; width: .8em; z-index: 4; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(var(--acc-rgb), .18), rgba(var(--acc-rgb), .85), rgba(var(--acc-rgb), .18), transparent);
+  filter: blur(.03em); animation: orbTRun 2.6s linear infinite; }
+.orb-ds8 .mouth { position: absolute; left: 50%; margin-left: -.86em; bottom: .9em; width: 1.72em; height: .66em; z-index: 4;
+  border-radius: 50% 50% 48% 48% / 42% 42% 58% 58%;
+  background: linear-gradient(180deg, var(--acc-hi) 0%, var(--acc) 32%, var(--acc-mid) 64%, var(--acc-deep) 100%);
+  box-shadow: 0 0 .3em rgba(var(--acc-rgb), .5), inset 0 0 .08em rgba(255,255,255,.5);
+  transform-origin: center 38%; animation: orbTJaw 1.05s ease-in-out infinite; }
+.orb-ds8 .cav { position: absolute; left: .17em; right: .17em; top: .15em; bottom: .15em; border-radius: .2em; overflow: hidden;
+  display: flex; align-items: flex-end; justify-content: center; gap: .09em; padding: 0 .1em .04em;
+  background: linear-gradient(180deg, #120d05, #000); box-shadow: inset 0 0 .16em #000; }
+.orb-ds8 .cav i { width: .1em; height: .32em; border-radius: .05em .05em 0 0;
+  background: linear-gradient(180deg, var(--acc-hi), var(--acc) 58%, var(--acc-mid));
+  box-shadow: 0 0 .14em rgba(var(--acc-rgb), .55); animation: orbTEq .42s ease-in-out infinite; transform-origin: bottom center; }
+.orb-ds8 .cav i:nth-child(1) { animation-delay: .00s; }
+.orb-ds8 .cav i:nth-child(2) { animation-delay: .09s; }
+.orb-ds8 .cav i:nth-child(3) { animation-delay: .18s; }
+.orb-ds8 .cav i:nth-child(4) { animation-delay: .27s; }
+.orb-ds8 .cav i:nth-child(5) { animation-delay: .18s; }
+.orb-ds8 .cav i:nth-child(6) { animation-delay: .09s; }
+.orb-ds8 .wire { position: absolute; left: .34em; right: .34em; bottom: .28em; height: .09em; border-radius: .09em; z-index: 4; overflow: hidden;
+  background: linear-gradient(90deg, transparent, var(--acc-mid) 12%, var(--acc) 50%, var(--acc-mid) 88%, transparent);
+  box-shadow: 0 0 .4em rgba(var(--acc-rgb), .5); opacity: .8;
+  animation: orbTWire 3.6s ease-in-out infinite; }
+.orb-ds8 .wire::after { content: ''; position: absolute; inset: 0; transform-origin: left center;
+  background: linear-gradient(90deg, var(--acc-mid), var(--acc-hi) 55%, var(--acc));
+  box-shadow: 0 0 .5em rgba(var(--acc-rgb), .9);
+  animation: orbTFill 1.05s ease-in-out infinite; }
+@keyframes orbTFrame { 0%, 100% { filter: brightness(.96); } 50% { filter: brightness(1.08); } }
+@keyframes orbTScan { 0% { top: -.6em; } 100% { top: 4.6em; } }
+@keyframes orbTLook {
+  0%, 10% { transform: translate(-.3em, 0); }
+  22%, 34% { transform: translate(.3em, 0); }
+  46%, 56% { transform: translate(0, -.16em); }
+  68%, 78% { transform: translate(0, .14em); }
+  90%, 100% { transform: translate(0, 0); } }
+@keyframes orbTBlink {
+  0%, 86% { transform: scaleY(0); }
+  90% { transform: scaleY(1); }
+  94% { transform: scaleY(0); }
+  100% { transform: scaleY(0); } }
+@keyframes orbTAim {
+  0%, 100% { box-shadow: inset 0 0 .14em rgba(0,0,0,.95), 0 0 0 .05em rgba(var(--acc-rgb), .32), 0 0 .34em rgba(var(--acc-rgb), .16); }
+  50% { box-shadow: inset 0 0 .14em rgba(0,0,0,.95), 0 0 0 .05em rgba(var(--acc-rgb), .6), 0 0 .6em rgba(var(--acc-rgb), .42); } }
+@keyframes orbTBrow {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)) scaleY(.9); }
+  40% { transform: translateY(-.11em) rotate(var(--r, 0deg)) scaleY(1.25); }
+  65% { transform: translateY(.03em) rotate(var(--r, 0deg)) scaleY(.85); } }
+@keyframes orbTSlideA { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+@keyframes orbTSlideB { 0% { transform: translateX(-50%); } 100% { transform: translateX(0); } }
+@keyframes orbTRun { 0% { left: -.9em; } 100% { left: 100%; } }
+@keyframes orbTJaw {
+  0%, 100% { transform: scaleY(.84); }
+  22% { transform: scaleY(1.06); }
+  46% { transform: scaleY(.9); }
+  68% { transform: scaleY(1.0); } }
+@keyframes orbTEq {
+  0%, 100% { transform: scaleY(.3); opacity: .6; }
+  50% { transform: scaleY(1); opacity: 1; } }
+@keyframes orbTWire { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+@keyframes orbTFill {
+  0%, 100% { transform: scaleX(.12); opacity: .45; }
+  50% { transform: scaleX(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .orb-ds8, .orb-ds8 .scan, .orb-ds8 .pupil, .orb-ds8 .lid, .orb-ds8 .eye.b, .orb-ds8 .brow, .orb-ds8 .mouth,
+  .orb-ds8 .cav i, .orb-ds8 .wire, .orb-ds8 .wire::after, .orb-ds8 .tick, .orb-ds8 .sweep { animation: none; }
+  .orb-ds8 .lid { transform: scaleY(0); }
+  .orb-ds8 .cav i { transform: scaleY(.7); opacity: .9; }
+}
+
 /* ВСЕ круглые индикаторы — одного размера 24px (и на мобильном, и на десктопе), как V11/V12 */
 .orb.orb-classic { flex: 0 0 24px; width: 24px; height: 24px; }
 .orb.orb-classic .orb-glints { inset: 2px; }

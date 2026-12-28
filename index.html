@@ -617,6 +617,7 @@ const I18N = {
     "indicator.goldorb": "Gold orb (V19) — metal + sparks",
     "indicator.ds4": "Death Star D4 — pulse + sparks",
     "indicator.dstalk": "Death Star D4 TALK — living eyes",
+    "indicator.ds8": "Actor terminal — face + code",
     "settings.version": "Version",
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
@@ -1098,6 +1099,7 @@ const I18N = {
     "indicator.goldorb": "Gold orb (V19) — металл + искры",
     "indicator.ds4": "Death Star D4 — пульс + искры",
     "indicator.dstalk": "Death Star D4 TALK — живые глаза",
+    "indicator.ds8": "Терминал-актёр — лицо + код",
     "settings.version": "Версия",
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
@@ -1789,7 +1791,7 @@ function applyFieldGlowSetting(v){
 /* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
 let chatIndicator = 'scan';
 function applyChatIndicatorSetting(v){
-  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'globe' || v === 'goldorb' || v === 'ds4' || v === 'dstalk') ? v : 'scan';
+  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'globe' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8') ? v : 'scan';
 }
 /* настройка «Тема» (theme, по умолчанию gold): gold | metal | metal-dark — весь золотистый акцент → металлик */
 let appTheme = 'gold';
@@ -1816,6 +1818,7 @@ function orbIndicatorHtml(){
   if(chatIndicator === 'goldorb') return '<span class="orb orb-goldorb" aria-hidden="true"><span class="gsphere"><span class="band"><span class="wire"></span></span><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i></span></span>';
   if(chatIndicator === 'ds4') return '<span class="orb orb-ds4" aria-hidden="true"><span class="trench"></span><span class="eye a"></span><span class="eye b"></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
   if(chatIndicator === 'dstalk') return '<span class="orb orb-ds4 orb-dstalk" aria-hidden="true"><span class="trench"></span><span class="eye a"><i class="pupil"></i><i class="lid"></i></span><span class="eye b"><i class="pupil"></i><i class="lid"></i></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
+  if(chatIndicator === 'ds8') return '<span class="orb orb-ds8" aria-hidden="true"><span class="grid"></span><span class="scan"></span><span class="bar"><i></i><i></i><i></i><i></i></span><span class="brows"><i class="brow a"></i><i class="brow b"></i></span><span class="eyes"><span class="eye a"><i class="pupil"></i><i class="lid"></i></span><span class="eye b"><i class="pupil"></i><i class="lid"></i></span></span><span class="code"><span class="tick">const agent = (await api.run({mode:&#39;code&#39;,model:&#39;ds4&#39;,thinking:true})); // stream tokens 0x3f7a → renderer.mount(term, eyes, mouth) ··· let s = 0; for await (const tok of stream) { s += tok.len; draw(s%); } // echo: "говорящий терминал готов" ··· 0110 0101 0111 0010</span><span class="tick b2">&gt; deploy --indicator ds8 --size ${S} --eyes talk --mouth eq --strip code ··· [ok] 42 files · 0 warn · ✔ build 318ms ··· &gt; ping agent ··· pong 12ms ··· stream: active</span><i class="sweep"></i></span><span class="mouth"><span class="cav"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="wire"></span></span>';
   return '<span class="orb orb-scan" aria-hidden="true"><span class="dots"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></span><span class="term"><i class="eye e1"></i><i class="eye e2"></i><i class="scan"></i></span></span>';
 }
 /* подтягиваем значения из настроек при загрузке страницы (по умолчанию: 1×, подсветка поля вкл) */
@@ -5964,7 +5967,7 @@ async function renderGeneral(){
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.themeHint') + '</div>'
     + '<div class="set-row"><label>' + t('settings.chatIndicator') + '</label><select id="sgIndicator">'
-    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['facecode', t('indicator.facecode')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')], ['cortex', t('indicator.cortex')], ['quantum', t('indicator.quantum')], ['globe', t('indicator.globe')], ['goldorb', t('indicator.goldorb')], ['ds4', t('indicator.ds4')], ['dstalk', t('indicator.dstalk')]]
+    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['facecode', t('indicator.facecode')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')], ['cortex', t('indicator.cortex')], ['quantum', t('indicator.quantum')], ['globe', t('indicator.globe')], ['goldorb', t('indicator.goldorb')], ['ds4', t('indicator.ds4')], ['dstalk', t('indicator.dstalk')], ['ds8', t('indicator.ds8')]]
       .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.chat_indicator || 'scan') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.chatIndicatorHint') + '</div>'
