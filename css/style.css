@@ -795,10 +795,10 @@ body::before {
 
 /* === ИНДИКАТОР «РАБОТАЕТ»: SCAN (V12) — три точки бегают → из средней вырастает мини-терминал, смотрит по сторонам → схлопывается обратно (по умолчанию) === */
 .orb.orb-scan {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  font-size: 28px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  font-size: 24px;
   overflow: visible;
   background: none;
   box-shadow: none;
@@ -842,10 +842,10 @@ body::before {
 
 /* === ИНДИКАТОР «РАБОТАЕТ»: TERMINAL FACE (V14) — три точки бегают → из средней вырастает чёрный терминал: белые глаза с чёрными зрачками смотрят влево-вправо и моргают, брови реагируют на взгляд; затем глаза исчезают, внутри бегут строки кода с мигающим курсором и скан-линией → терминал схлопывается обратно (цикл 8с) === */
 .orb.orb-face {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  font-size: 28px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  font-size: 24px;
   overflow: visible;
   background: none;
   box-shadow: none;
@@ -915,12 +915,12 @@ body::before {
   .orb-face .eye, .orb-face .pupil, .orb-face .brow, .orb-face .scan, .orb-face .code, .orb-face .lines, .orb-face .cur { animation: none; }
   .orb-face .eye, .orb-face .pupil, .orb-face .brow, .orb-face .code, .orb-face .cur { opacity: 0; }
 }
-/* === ИНДИКАТОРЫ «РАБОТАЕТ»: CORTEX (V7), QUANTUM (V8), GLOBE 3D (V9) — порт из orb-lab/gold.html; цвета — переменные темы (золото по умолчанию), 28px моб. / 42px десктоп === */
+/* === ИНДИКАТОРЫ «РАБОТАЕТ»: CORTEX (V7), QUANTUM (V8), GLOBE 3D (V9) — порт из orb-lab/gold.html; цвета — переменные темы (золото по умолчанию), размер 24px как у всех === */
 .orb.orb-cortex, .orb.orb-quantum, .orb.orb-globe {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  font-size: 28px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  font-size: 24px;
   overflow: visible;
   background: none;
   box-shadow: none;
@@ -1159,10 +1159,9 @@ body::before {
   .orb-cortex, .orb-cortex *, .orb-quantum, .orb-quantum *, .orb-globe, .orb-globe * { animation: none !important; }
   .orb-quantum .tunnel { opacity: 0; }
 }
-/* десктоп: индикаторы SCAN и TERMINAL FACE одного размера 42px (мобильный — 28px) */
-@media (min-width: 861px) {
-  .orb.orb-scan, .orb.orb-face, .orb.orb-cortex, .orb.orb-quantum, .orb.orb-globe { flex: 0 0 42px; width: 42px; height: 42px; font-size: 42px; }
-}
+/* ВСЕ круглые индикаторы — одного размера 24px (и на мобильном, и на десктопе), как V11/V12 */
+.orb.orb-classic { flex: 0 0 24px; width: 24px; height: 24px; }
+.orb.orb-classic .orb-glints { inset: 2px; }
 
 /* === ИНДИКАТОР «РАБОТАЕТ»: METAL GRID (V11) — шар из ~880 серых металлических квадратов (canvas: 3D-вращение вокруг оси + независимый «подпрыг») === */
 .orb.orb-grid {
