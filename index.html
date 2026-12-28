@@ -619,6 +619,28 @@ const I18N = {
     "indicator.dstalk": "Death Star D4 TALK — living eyes",
     "indicator.ds8": "Actor terminal — face + code",
     "settings.version": "Version",
+    "settings.about": "About",
+    "about.tagline": "Local AI agent in one Docker container",
+    "about.desc": "AI Agent Terminal is a self-hosted AI agent that lives in a single Docker container. It talks to the model of your choice (Ollama, LM Studio or any OpenAI-compatible API), runs tools on your machine, keeps long-term memory and works from the web UI, Telegram or a schedule.",
+    "about.f1": "37 built-in tools: shell, files, web search, BTC Observer, media, memory, git, SSH tunnel, MCP, skills, cron",
+    "about.f2": "MCP servers, Playwright browser, Telegram bot, tasks on a schedule, long-term memory",
+    "about.f3": "Code mode: read the files, edit_file, run the tests, show the diff",
+    "about.f4": "Runs on a local model (Ollama) or your own API key",
+    "about.f5": "Your data stays local: chats, files and keys live in your container",
+    "about.f6": "Open source, AGPL-3.0, zero telemetry",
+    "about.version": "Installed version",
+    "about.updOk": "You are on the latest version",
+    "about.updAvail": "New version available: v{v}",
+    "about.updErr": "Could not check GitHub for updates",
+    "about.check": "Check for updates",
+    "about.checking": "Checking for updates...",
+    "about.updateNow": "Update to v{v}",
+    "about.links": "Links",
+    "about.github": "GitHub repository",
+    "about.releases": "Releases",
+    "about.issues": "Issues",
+    "about.site": "Website",
+    "about.license": "License (AGPL-3.0)",
     "settings.server": "Server",
     "settings.restartServer": "Restart server",
     "settings.serverHint": "Restarts the server process: fresh code and settings, caches cleared. The page reconnects automatically in a few seconds. Do not use if the code has errors.",
@@ -1101,6 +1123,28 @@ const I18N = {
     "indicator.dstalk": "Death Star D4 TALK — живые глаза",
     "indicator.ds8": "Терминал-актёр — лицо + код",
     "settings.version": "Версия",
+    "settings.about": "О программе",
+    "about.tagline": "Локальный ИИ-агент в одном Docker-контейнере",
+    "about.desc": "AI Agent Terminal — self-hosted ИИ-агент в одном Docker-контейнере. Работает с любой моделью (Ollama, LM Studio или любой OpenAI-совместимый API), выполняет инструменты на вашей машине, хранит долговременную память и доступен через веб-интерфейс, Telegram и расписание.",
+    "about.f1": "37 встроенных инструментов: shell, файлы, веб-поиск, BTC Observer, медиа, память, git, SSH-туннель, MCP, скиллы, cron",
+    "about.f2": "MCP-серверы, браузер Playwright, Telegram-бот, задачи по расписанию, долговременная память",
+    "about.f3": "Code mode: читает файлы, правит через edit_file, гоняет тесты, показывает diff",
+    "about.f4": "Работает на локальной модели (Ollama) или с вашим собственным API-ключом",
+    "about.f5": "Данные остаются локально: чаты, файлы и ключи — в вашем контейнере",
+    "about.f6": "Открытый исходный код, AGPL-3.0, без телеметрии",
+    "about.version": "Установленная версия",
+    "about.updOk": "Установлена последняя версия",
+    "about.updAvail": "Доступна новая версия: v{v}",
+    "about.updErr": "Не удалось проверить обновления на GitHub",
+    "about.check": "Проверить обновления",
+    "about.checking": "Проверяю обновления...",
+    "about.updateNow": "Обновить до v{v}",
+    "about.links": "Ссылки",
+    "about.github": "GitHub репозиторий",
+    "about.releases": "Релизы",
+    "about.issues": "Issues (ошибки)",
+    "about.site": "Сайт",
+    "about.license": "Лицензия (AGPL-3.0)",
     "settings.server": "Сервер",
     "settings.restartServer": "Перезапустить сервер",
     "settings.serverHint": "Перезапуск процесса сервера: свежий код и настройки, кэши очищаются. Страница сама переподключится через несколько секунд. Не жми, если в коде есть ошибки.",
@@ -4384,6 +4428,7 @@ function updRender(){
   else title = t('upd.check');
   btn.title = title;
   btn.setAttribute('aria-label', title);
+  try { aboutUpdRender(); } catch(e){}
 }
 async function checkUpdates(force){
   if(updBusy || updChecking) return updInfo;
@@ -5687,7 +5732,7 @@ function setStatus(text, kind){
 
 function setTab(name){
   setTabName = name;
-  ['providers','models','general','prompt','tools','guide','mcp','git','cron'].forEach(function(k){
+  ['providers','models','general','prompt','tools','guide','mcp','git','cron','about'].forEach(function(k){
     const el = document.getElementById('stTab' + k.charAt(0).toUpperCase() + k.slice(1));
     if(el) el.classList.toggle('active', name === k);
   });
@@ -5699,6 +5744,7 @@ function setTab(name){
   else if(name === 'mcp') renderMcp();
   else if(name === 'git') renderGit();
   else if(name === 'cron') renderCron();
+  else if(name === 'about') renderAbout();
   else renderProviders();
 }
 
@@ -6017,6 +6063,70 @@ async function renderGeneral(){
   loadVersionLabel();
 }
 
+/* ===================== НАСТРОЙКИ: О ПРОГРАММЕ ===================== */
+const ABOUT_LINKS = [
+  ['github',   'https://github.com/Matros777/ai-agent-terminal'],
+  ['releases', 'https://github.com/Matros777/ai-agent-terminal/releases'],
+  ['issues',   'https://github.com/Matros777/ai-agent-terminal/issues'],
+  ['site',     'https://aiagentterminal.space'],
+  ['license',  'https://github.com/Matros777/ai-agent-terminal/blob/main/LICENSE']
+];
+function renderAbout(){
+  const body = document.getElementById('setBody');
+  if(!body) return;
+  const feats = ['about.f1','about.f2','about.f3','about.f4','about.f5','about.f6']
+    .map(function(k){ return '<li>' + t(k) + '</li>'; }).join('');
+  const links = ABOUT_LINKS.map(function(l){
+    return '<a class="about-link" href="' + l[1] + '" target="_blank" rel="noopener noreferrer">'
+      + escapeHtml(t('about.' + l[0])) + ' <span class="about-arr" aria-hidden="true">\u2197</span></a>';
+  }).join('');
+  body.innerHTML = '<div class="about">'
+    + '<div class="about-banner"><img src="/assets/og-cover.jpg" alt="AI Agent Terminal" width="1280" height="720" loading="lazy" decoding="async"></div>'
+    + '<div class="about-title"><b>AI Agent Terminal</b><span class="about-ver" id="aboutVer">\u2014</span></div>'
+    + '<div class="about-tag">' + t('about.tagline') + '</div>'
+    + '<div class="about-desc">' + t('about.desc') + '</div>'
+    + '<ul class="about-feats">' + feats + '</ul>'
+    + '<div class="about-upd-card"><div class="about-upd" id="aboutUpd"></div>'
+    + '<div class="about-upd-acts">'
+    + '<button class="set-btn" type="button" onclick="aboutCheckUpdates()">' + t('about.check') + '</button>'
+    + '<button class="set-btn primary" type="button" id="aboutUpdBtn" onclick="onUpdateClick(event)" style="display:none"></button>'
+    + '</div></div>'
+    + '<div class="set-sub">' + t('about.links') + '</div>'
+    + '<div class="about-links">' + links + '</div>'
+    + '</div>';
+  aboutFill();
+}
+async function aboutFill(){
+  if(!(updInfo && updInfo.current)){
+    try { await checkUpdates(false); } catch(e){}
+  }
+  const cur = (updInfo && updInfo.current) || '';
+  const vEl = document.getElementById('aboutVer');
+  if(vEl) vEl.textContent = cur ? ('v' + cur) : '\u2014';
+  aboutUpdRender();
+}
+function aboutUpdRender(){
+  const box = document.getElementById('aboutUpd');
+  if(!box) return;
+  const d = updInfo || {};
+  const av = !!d.update_available;
+  const btn = document.getElementById('aboutUpdBtn');
+  if(btn){
+    btn.style.display = av ? '' : 'none';
+    if(av) btn.textContent = t('about.updateNow', {v: d.latest || ''});
+  }
+  box.className = 'about-upd' + (av ? ' has-update' : '');
+  if(av) box.textContent = t('about.updAvail', {v: d.latest || ''});
+  else if(d.ok === false) box.textContent = t('about.updErr');
+  else if(d.current) box.textContent = t('about.updOk');
+  else box.textContent = '';
+}
+async function aboutCheckUpdates(){
+  const box = document.getElementById('aboutUpd');
+  if(box) box.textContent = t('about.checking');
+  try { await checkUpdates(true); } catch(e){}
+  aboutUpdRender();
+}
 let cdpBusy = false;
 const CDP_INSTALL_WIN = 'irm https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/bridge/install-bridge.ps1 | iex';
 const CDP_INSTALL_LINUX = 'curl -fsSL https://raw.githubusercontent.com/Matros777/ai-agent-terminal/main/bridge/install-bridge.sh | sh';
@@ -6947,6 +7057,7 @@ try{
         <button class="mt" id="stTabMcp" onclick="setTab('mcp')" data-i18n="settings.mcp">MCP</button>
         <button class="mt" id="stTabGit" onclick="setTab('git')" data-i18n="settings.gitTab">Git</button>
         <button class="mt" id="stTabCron" onclick="setTab('cron')" data-i18n="settings.cronTab">Tasks</button>
+        <button class="mt" id="stTabAbout" onclick="setTab('about')" data-i18n="settings.about">About</button>
       </div>
       <div class="modal-body" id="setBody"></div>
     </div>

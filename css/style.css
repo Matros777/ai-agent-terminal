@@ -5011,3 +5011,58 @@ html.fonts-ready .loader-glitch { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .orb-face--simple .d, .orb-face--simple .term, .orb-face--simple .eye, .orb-face--simple .pupil, .orb-face--simple .brow, .orb-face--simple .scan { animation: none; }
 }
+
+
+/* ===================== Settings -> About ===================== */
+.modal-tabs .mt { white-space: nowrap; }
+@media (min-width: 861px) { .modal-tabs { flex-wrap: wrap; } }
+.about { display: flex; flex-direction: column; gap: 12px; }
+.about-banner {
+  width: 100%; max-width: 380px; margin: 0 auto; align-self: center;
+  border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--line-2); background: #000; box-shadow: var(--sh-1);
+}
+.about-banner img { display: block; width: 100%; height: auto; }
+.about-title { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.about-title b { font-family: 'Orbitron', sans-serif; font-size: 14px; letter-spacing: 1.6px; color: var(--fg-1); }
+.about-ver {
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px;
+  padding: 2px 9px; border-radius: 999px;
+  border: 1px solid rgba(var(--acc-rgb), .35); background: rgba(var(--acc-rgb), .10); color: var(--acc-hi);
+}
+.about-tag { text-align: center; font-size: 12.5px; color: var(--fg-3); }
+.about-desc { font-size: 13px; line-height: 1.6; color: var(--fg-2); }
+.about-feats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.about-feats li { position: relative; padding-left: 16px; font-size: 12.5px; line-height: 1.5; color: var(--fg-2); }
+.about-feats li::before {
+  content: ''; position: absolute; left: 0; top: .5em;
+  width: 6px; height: 6px; border-radius: 2px; background: var(--acc);
+}
+.about-upd-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border: 1px solid var(--line-1); border-radius: var(--r-m); background: var(--surface-2);
+}
+.about-upd { font-size: 12.5px; color: var(--fg-3); min-height: 16px; }
+.about-upd.has-update { color: var(--acc-hi); }
+.about-upd-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.about-links { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 6px; }
+.about-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; border-radius: 8px;
+  border: 1px solid var(--line-1); background: var(--surface-2);
+  color: var(--fg-2); font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px;
+  text-decoration: none; transition: .15s;
+}
+.about-link:hover { color: var(--fg-1); border-color: var(--line-2); background: var(--surface-3); }
+.about-link .about-arr { color: var(--acc); }
+@media (max-width: 860px) {
+  .about-banner { max-width: 320px; }
+  .about-tag, .about-desc { text-align: left; }
+  .about-tag { text-align: center; }
+  .about-upd-card { flex-direction: column; align-items: stretch; }
+  .about-upd-acts .set-btn { flex: 1 1 auto; }
+}
+@media (max-width: 420px) {
+  .about-banner { max-width: 100%; }
+  .about-link { flex: 1 1 100%; justify-content: space-between; }
+}
