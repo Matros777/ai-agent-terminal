@@ -2504,8 +2504,14 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
   // Скроллим только ленту чата (не страницу) — на мобильном футер/поле ввода не сдвигаются
   // Смещение -4 — такое же, как в alignAnswerTop: после анимации доводка не нужна
   const _top = Math.max(0, Math.round(m.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop) - 4);
-  smoothScrollUntil = performance.now() + 450;
-  try { chat.scrollTo({ top: _top, behavior: 'smooth' }); } catch(e){ chat.scrollTop = _top; }
+  /* без smooth: позиция считается по пустому пузырю ответа, а сразу после него вставляется тул-флоу —
+     плавный скролл «устаревает», и «Working…» уезжает под поле ввода; ставим мгновенно и
+     разрешаем alignAnswerTop() сразу подправить позицию после роста флоу */
+  smoothScrollUntil = 0;
+  const _sb0 = chat.style.scrollBehavior;
+  chat.style.scrollBehavior = 'auto';
+  chat.scrollTop = _top;
+  chat.style.scrollBehavior = _sb0;
  }else{
   chatScrollBottom();
  }
@@ -2755,7 +2761,7 @@ async function submit(){
  let botMsg=null, flowEl=null, answerEl=null, finalText='', gotFinal=false, rafOn=false, rafText='', paintDone=false, rafId=0, paintTimer=0;
  answerFollow = true;
 
- function alignAnswerTop(smooth){
+ function alignAnswerTop(smooth, force){
    if(!botMsg) return;
    const top = Math.round(botMsg.getBoundingClientRect().top - chat.getBoundingClientRect().top + chat.scrollTop);
    const want = Math.max(0, top - 4);
@@ -2764,7 +2770,7 @@ async function submit(){
      try { chat.scrollTo({top: want, behavior: 'smooth'}); } catch(e){ chat.scrollTop = want; }
      return;
    }
-   if(performance.now() < smoothScrollUntil) return;   /* идёт плавная подводка к началу сообщения — не прерываем её */
+   if(!force && performance.now() < smoothScrollUntil) return;   /* идёт плавная подводка к началу сообщения — не прерываем её */
    /* без smooth: при scroll-behavior:smooth каждое присваивание scrollTop запускает анимацию заново → дрожь */
    const prev = chat.style.scrollBehavior;
    chat.style.scrollBehavior = 'auto';
@@ -2865,7 +2871,16 @@ async function submit(){
         if(answerEl) answerEl.innerHTML = '';
         if(flowEl && ev.step){ toolFlowAdd(flowEl, toolChip(ev.step)); }
         stepCount++;
-        if(answerFollow){ if(autoReadEnabled){ if(!autoReadActive) alignAnswerTop(); } else chatScrollBottom(); }
+        if(answerFollow){
+          if(autoReadEnabled){
+            /* тул-флоу только что вырос (бар + «Working…») → на следующем кадре подводим начало ответа к верху,
+               чтобы инструменты и индикатор не оказывались под полем ввода */
+            if(!autoReadActive){
+              try { alignAnswerTop(false, true); } catch(e){}
+              requestAnimationFrame(function(){ try { alignAnswerTop(false, true); } catch(e){} });
+            }
+          } else chatScrollBottom();
+        }
       } else if(ev.type === 'mcp_propose'){
         ensureBot();
         try { addMcpProposalCard(ev.proposal, flowEl); } catch(e){}
