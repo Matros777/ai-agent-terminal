@@ -44,6 +44,14 @@ MAX_TG_TEXT = 3800
 # ----------------------------------------------------------------------------
 # State (offset + mapping telegram chat id -> local chat id)
 # ----------------------------------------------------------------------------
+NET_CAP = 2_000_000        # байт: максимум, сколько читаем из сетевого ответа (защита памяти)
+
+
+def read_capped(resp, cap: int = NET_CAP) -> bytes:
+    """Прочитать из HTTP-ответа не больше cap байт (вместо безлимитного resp.read())."""
+    return resp.read(cap)
+
+
 def _load_state() -> dict:
     if STATE_FILE.exists():
         try:
@@ -158,13 +166,13 @@ def api_call(token: str, method: str, params: dict = None, timeout: int = 30) ->
                                      headers={"Content-Type": "application/json", "User-Agent": UA})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                parsed = _parse_api_response(resp.read().decode("utf-8", "replace"))
+                parsed = _parse_api_response(read_capped(resp).decode("utf-8", "replace"))
             if parsed.get("ok") or parsed.get("error") != "bad response":
                 return parsed
             last = parsed
         except urllib.error.HTTPError as e:
             try:
-                body = e.read().decode("utf-8", "replace")
+                body = read_capped(e).decode("utf-8", "replace")
                 d = json.loads(body)
                 if e.code in (429, 500, 502, 503, 504) and attempt < 2:
                     last = {"ok": False, "error": d.get("description") or body[:200], "code": e.code}
@@ -191,10 +199,10 @@ def _get_updates(token: str, offset: int, timeout: int = 25) -> dict:
                                  headers={"Content-Type": "application/json", "User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=timeout + 12) as resp:
-            return _parse_api_response(resp.read().decode("utf-8", "replace"))
+            return _parse_api_response(read_capped(resp).decode("utf-8", "replace"))
     except urllib.error.HTTPError as e:
         try:
-            body = e.read().decode("utf-8", "replace")
+            body = read_capped(e).decode("utf-8", "replace")
             d = json.loads(body)
             return {"ok": False, "error": d.get("description") or body[:200], "code": e.code}
         except Exception:
@@ -532,10 +540,10 @@ def _multipart_api(token: str, method: str, fields: dict, file_field: str,
                                               "User-Agent": UA})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return _parse_api_response(resp.read().decode("utf-8", "replace"))
+                return _parse_api_response(read_capped(resp).decode("utf-8", "replace"))
         except urllib.error.HTTPError as e:
             try:
-                body_s = e.read().decode("utf-8", "replace")
+                body_s = read_capped(e).decode("utf-8", "replace")
                 d = json.loads(body_s)
                 return {"ok": False, "error": d.get("description") or body_s[:200], "code": e.code}
             except Exception:
@@ -570,10 +578,10 @@ def _multipart_fields(token: str, method: str, fields: dict, timeout: int = 60) 
                                           "User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return _parse_api_response(resp.read().decode("utf-8", "replace"))
+            return _parse_api_response(read_capped(resp).decode("utf-8", "replace"))
     except urllib.error.HTTPError as e:
         try:
-            body_s = e.read().decode("utf-8", "replace")
+            body_s = read_capped(e).decode("utf-8", "replace")
             d = json.loads(body_s)
             return {"ok": False, "error": d.get("description") or body_s[:200], "code": e.code}
         except Exception:

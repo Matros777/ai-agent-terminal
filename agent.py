@@ -942,11 +942,17 @@ def _llm_chat_stream(messages, timeout: int = 180, model: str = None, usage_out=
     got_usage = False
     try:
         buf = b""
+        _sse_total = 0
         while True:
             chunk = resp.read(512)
             if not chunk:
                 break
+            _sse_total += len(chunk)
             buf += chunk
+            if len(buf) > 4_000_000:      # аномальная строка без \n — сбрасываем буфер (защита памяти)
+                buf = b""
+            if _sse_total > 64_000_000:   # предохранитель от бесконечного потока
+                break
             while b"\n" in buf:
                 line, buf = buf.split(b"\n", 1)
                 line = line.strip()

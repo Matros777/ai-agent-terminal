@@ -16,6 +16,14 @@ DATA.mkdir(exist_ok=True)
 PATH = DATA / "providers.json"
 
 
+NET_CAP = 2_000_000        # байт: максимум, сколько читаем из сетевого ответа (защита памяти)
+
+
+def read_capped(resp, cap: int = NET_CAP) -> bytes:
+    """Прочитать из HTTP-ответа не больше cap байт (вместо безлимитного resp.read())."""
+    return resp.read(cap)
+
+
 def _load() -> dict:
     if not PATH.exists():
         return {"providers": []}
@@ -252,7 +260,7 @@ def _request(url: str, key: str, timeout: int = 20):
         headers["Authorization"] = f"Bearer {key}"
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8", "replace"))
+        return json.loads(read_capped(resp).decode("utf-8", "replace"))
 
 
 def _ollama_root(base_url: str) -> str:
@@ -273,7 +281,7 @@ def _is_ollama(base_url: str, key: str = "") -> bool:
             headers["Authorization"] = "Bearer " + key
         req = urllib.request.Request(root + "/api/version", headers=headers)
         with urllib.request.urlopen(req, timeout=5) as resp:
-            j = json.loads(resp.read().decode("utf-8", "replace"))
+            j = json.loads(read_capped(resp).decode("utf-8", "replace"))
         return isinstance(j, dict) and bool(j.get("version"))
     except Exception:
         return False
@@ -291,7 +299,7 @@ def _ollama_ctx(base_url: str, model_id: str, key: str = ""):
         payload = json.dumps({"model": model_id}).encode("utf-8")
         req = urllib.request.Request(root + "/api/show", data=payload, headers=headers)
         with urllib.request.urlopen(req, timeout=8) as resp:
-            j = json.loads(resp.read().decode("utf-8", "replace"))
+            j = json.loads(read_capped(resp).decode("utf-8", "replace"))
         mi = j.get("model_info") if isinstance(j, dict) else None
         if isinstance(mi, dict):
             arch = str(mi.get("general.architecture") or "")
@@ -332,7 +340,7 @@ def _ollama_ps_ctx(base_url: str, key: str = ""):
             headers["Authorization"] = "Bearer " + key
         req = urllib.request.Request(root + "/api/ps", headers=headers)
         with urllib.request.urlopen(req, timeout=5) as resp:
-            j = json.loads(resp.read().decode("utf-8", "replace"))
+            j = json.loads(read_capped(resp).decode("utf-8", "replace"))
         for m in (j.get("models") or []) if isinstance(j, dict) else []:
             name = m.get("name") or m.get("model") or ""
             try:

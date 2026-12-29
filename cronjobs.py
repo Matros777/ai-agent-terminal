@@ -35,6 +35,14 @@ MON_NAMES = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
 # ----------------------------------------------------------------------------
 # Часовой пояс
 # ----------------------------------------------------------------------------
+NET_CAP = 2_000_000        # байт: максимум, сколько читаем из сетевого ответа (защита памяти)
+
+
+def read_capped(resp, cap: int = NET_CAP) -> bytes:
+    """Прочитать из HTTP-ответа не больше cap байт (вместо безлимитного resp.read())."""
+    return resp.read(cap)
+
+
 def _tz():
     name = ""
     try:
@@ -388,7 +396,7 @@ def telegram_send(text: str, chat_id: str = None, token: str = None) -> dict:
         )
         try:
             with urllib.request.urlopen(req, timeout=25) as resp:
-                raw = resp.read().decode("utf-8", "replace")
+                raw = read_capped(resp).decode("utf-8", "replace")
             try:
                 d = json.loads(raw)
             except Exception:
@@ -398,7 +406,7 @@ def telegram_send(text: str, chat_id: str = None, token: str = None) -> dict:
             return True, ""
         except urllib.error.HTTPError as e:
             try:
-                body = e.read().decode("utf-8", "replace")
+                body = read_capped(e).decode("utf-8", "replace")
                 d = json.loads(body)
                 desc = d.get("description") or body[:200]
             except Exception:
