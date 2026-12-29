@@ -5953,6 +5953,74 @@ async function removeModel(id, modelEnc){
 }
 
 
+/** Разметка индикатора для произвольного ключа (для превью в меню выбора). */
+function orbHtmlFor(k){
+  var prev = chatIndicator;
+  var out = '';
+  try { chatIndicator = k; out = orbIndicatorHtml(); } catch(e){ out = ''; }
+  chatIndicator = prev;
+  return out;
+}
+var INDICATOR_KEYS = ['scan', 'face', 'facecode', 'grid', 'classic', 'cortex', 'quantum', 'globe', 'goldorb', 'ds4', 'dstalk', 'ds8'];
+function indicatorPickerHtml(sel){
+  sel = String(sel || 'dstalk');
+  if(INDICATOR_KEYS.indexOf(sel) < 0) sel = 'dstalk';
+  var opts = INDICATOR_KEYS.map(function(k){
+    return '<button type="button" class="ind-opt' + (k === sel ? ' active' : '') + '" role="option" aria-selected="' + (k === sel ? 'true' : 'false') + '" data-k="' + k + '" onclick="pickIndicator(\'' + k + '\')">'
+      + '<span class="ind-opt-orb">' + orbHtmlFor(k) + '</span>'
+      + '<span class="ind-opt-txt">' + escapeHtml(t('indicator.' + k)) + '</span></button>';
+  }).join('');
+  return '<div class="ind-pick" id="indPick">'
+    + '<button type="button" class="ind-pick-btn" id="indPickBtn" aria-haspopup="listbox" aria-expanded="false" onclick="toggleIndMenu(event)">'
+    + '<span class="ind-pick-orb" id="indPickOrb">' + orbHtmlFor(sel) + '</span>'
+    + '<span class="ind-pick-txt" id="indPickTxt">' + escapeHtml(t('indicator.' + sel)) + '</span>'
+    + '<span class="ind-pick-chev" aria-hidden="true">\u25be</span>'
+    + '</button>'
+    + '<input type="hidden" id="sgIndicator" value="' + sel + '">'
+    + '<div class="ind-menu" id="indMenu" role="listbox" aria-label="' + escapeHtml(t('settings.chatIndicator')) + '" hidden>' + opts + '</div>'
+    + '</div>';
+}
+function toggleIndMenu(ev){
+  if(ev) ev.stopPropagation();
+  var m = document.getElementById('indMenu');
+  var b = document.getElementById('indPickBtn');
+  if(!m) return;
+  var open = m.hidden;
+  m.hidden = !open;
+  if(b){ b.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  if(open){ try { orbGridRun(); } catch(e){} try { if(window.innerWidth <= 560) m.scrollIntoView({block: 'nearest'}); } catch(e){} }
+}
+function closeIndMenu(){
+  var m = document.getElementById('indMenu');
+  var b = document.getElementById('indPickBtn');
+  if(m) m.hidden = true;
+  if(b){ b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); }
+}
+function pickIndicator(k){
+  var inp = document.getElementById('sgIndicator');
+  if(!inp) return;
+  if(INDICATOR_KEYS.indexOf(k) < 0) return;
+  inp.value = k;
+  var m = document.getElementById('indMenu');
+  if(m){
+    var opts = m.querySelectorAll('.ind-opt');
+    for(var i = 0; i < opts.length; i++){
+      var on = opts[i].getAttribute('data-k') === k;
+      opts[i].classList.toggle('active', on);
+      opts[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+  }
+  var txt = document.getElementById('indPickTxt');
+  if(txt) txt.textContent = t('indicator.' + k);
+  var orb = document.getElementById('indPickOrb');
+  if(orb) orb.innerHTML = orbHtmlFor(k);
+  try { orbGridRun(); } catch(e){}
+  closeIndMenu();
+}
+document.addEventListener('click', function(e){
+  var p = document.getElementById('indPick');
+  if(p && !p.contains(e.target)) closeIndMenu();
+});
 async function renderGeneral(){
   const body = document.getElementById('setBody');
   body.innerHTML = '<div class="mem-empty">' + t('settings.loading') + '</div>';
@@ -6051,10 +6119,7 @@ async function renderGeneral(){
       .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.theme || 'gold') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
     + '</select></div>'
     + '<div class="set-hint">' + t('settings.themeHint') + '</div>'
-    + '<div class="set-row"><label>' + t('settings.chatIndicator') + '</label><select id="sgIndicator">'
-    + [['scan', t('indicator.scan')], ['face', t('indicator.face')], ['facecode', t('indicator.facecode')], ['grid', t('indicator.grid')], ['classic', t('indicator.classic')], ['cortex', t('indicator.cortex')], ['quantum', t('indicator.quantum')], ['globe', t('indicator.globe')], ['goldorb', t('indicator.goldorb')], ['ds4', t('indicator.ds4')], ['dstalk', t('indicator.dstalk')], ['ds8', t('indicator.ds8')]]
-      .map(function(o){ return '<option value="' + o[0] + '"' + (((cfg.chat_indicator || 'scan') === o[0]) ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>'; }).join('')
-    + '</select></div>'
+    + '<div class="set-row"><label>' + t('settings.chatIndicator') + '</label>' + indicatorPickerHtml(cfg.chat_indicator) + '</div>'
     + '<div class="set-hint">' + t('settings.chatIndicatorHint') + '</div>'
     + '<div class="set-sub">' + t('cdp.title') + '</div>'
     + '<div class="set-row"><label>' + t('cdp.state') + '</label><span id="sgCdpState">' + t('cdp.checking') + '</span></div>'
@@ -6078,6 +6143,7 @@ async function renderGeneral(){
   syncFullAccessUI();
   refreshCdpState();
   loadVersionLabel();
+  try { orbGridRun(); } catch(e){}
 }
 
 /* ===================== НАСТРОЙКИ: О ПРОГРАММЕ ===================== */

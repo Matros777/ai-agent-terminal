@@ -5067,3 +5067,47 @@ html.fonts-ready .loader-glitch { visibility: visible; }
   .about-banner { max-width: 100%; }
   .about-link { flex: 1 1 100%; justify-content: space-between; }
 }
+
+
+/* ===== Settings -> General: выбор индикатора чата с визуальными превью ===== */
+.ind-pick { position: relative; }
+.ind-pick-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 10px; border-radius: 8px;
+  background: var(--surface-0); border: 1px solid var(--line-1); color: var(--fg-1);
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 12px;
+  cursor: pointer; text-align: left; transition: border-color .15s, background .15s;
+}
+.ind-pick-btn:hover { border-color: var(--line-2); background: var(--surface-2); }
+.ind-pick-btn.open { border-color: rgba(var(--acc-rgb), .55); box-shadow: 0 0 0 2px var(--accent-soft); }
+.ind-pick-orb, .ind-opt-orb {
+  flex: 0 0 30px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+}
+.ind-pick-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ind-pick-chev { flex: 0 0 auto; color: var(--fg-3); font-size: 11px; transition: transform .15s; }
+.ind-pick-btn.open .ind-pick-chev { transform: rotate(180deg); }
+.ind-menu {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 80;
+  max-height: 280px; overflow-y: auto; padding: 6px;
+  border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line-2); box-shadow: var(--sh-2);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+}
+.ind-menu[hidden] { display: none; }
+.ind-opt {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 8px; border: 1px solid transparent;
+  background: transparent; color: var(--fg-2);
+  font-family: 'JetBrains Mono', 'Share Tech Mono', monospace; font-size: 11.5px; text-align: left; cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.ind-opt:hover { background: var(--surface-3); color: var(--fg-1); }
+.ind-opt.active { border-color: rgba(var(--acc-rgb), .45); background: rgba(var(--acc-rgb), .10); color: var(--acc-hi); }
+.ind-opt-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) {
+  /* на мобиле меню раскрывается в потоке в 2 колонки — все 12 индикаторов видны сразу (без внутренней прокрутки) */
+  .ind-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; overflow-y: visible; position: static; margin-top: 6px; padding: 4px; gap: 2px 4px; box-shadow: none; }
+  .ind-pick-txt, .ind-opt-txt { white-space: normal; }
+  .ind-opt { padding: 3px 5px; font-size: 10.5px; line-height: 1.2; gap: 6px; }
+  .ind-opt-orb, .ind-pick-orb { flex: 0 0 24px; width: 24px; height: 24px; }
+  .ind-opt-orb .orb { transform: scale(.75); transform-origin: center; }
+}
