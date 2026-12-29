@@ -1483,7 +1483,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     vision_retry = False
     vision_note = None
     seen = {}
-    _steps = max(30, min(100, int(settings.load().get('steps_limit') or 30)))
+    _steps = max(30, min(500, int(settings.load().get('steps_limit') or 30)))
     decisions_q = []   # очередь вызовов, если модель прислала несколько JSON-решений в одном ответе
     cancelled = False  # Stop в UI: сервер пометил прогон отменённым (_RunSteer.cancel)
     # Бюджет шагов считается по ВЫПОЛНЕННЫМ инструментам (len(steps)), а не по итерациям цикла:

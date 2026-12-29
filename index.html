@@ -5949,7 +5949,7 @@ async function renderGeneral(){
   body.innerHTML = '<div class="set-form">'
     + '<div class="set-grid">'
     + '<div class="set-row"><label>' + t('settings.stepsLimit') + '</label>'
-    + '<input id="sgSteps" type="number" min="30" max="100" step="5" value="' + (cfg.steps_limit || 30) + '"></div>'
+    + '<input id="sgSteps" type="number" min="30" max="500" step="5" value="' + (cfg.steps_limit || 30) + '"></div>'
     + '<div class="set-row"><label>' + t('settings.timeout') + '</label>'
     + '<input id="sgTimeout" type="number" min="10" max="600" value="' + (cfg.timeout || 180) + '"></div>'
     + '<div class="set-row"><label>' + t('settings.maxTokens') + '</label>'

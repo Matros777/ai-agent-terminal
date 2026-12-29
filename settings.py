@@ -164,7 +164,7 @@ def save(patch: dict) -> dict:
         cur["prompt_extra"] = str(patch.get("prompt_extra") or "")[:4000]
     if "steps_limit" in patch:
         try:
-            cur["steps_limit"] = max(30, min(100, int(patch["steps_limit"])))
+            cur["steps_limit"] = max(30, min(500, int(patch["steps_limit"])))
         except Exception:
             pass
     if "chat_indicator" in patch:
