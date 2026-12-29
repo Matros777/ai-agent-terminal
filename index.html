@@ -613,7 +613,7 @@ const I18N = {
     "indicator.classic": "Classic — glossy ball",
     "indicator.cortex": "Cortex (V7) — swarm of squares",
     "indicator.quantum": "Quantum (V8) — orbits",
-    "indicator.globe": "Globe 3D (V9) — wireframe ⚡",
+    "indicator.goldgrid": "Gold grid (V20) — gold squares ⚡",
     "indicator.goldorb": "Gold orb (V19) — metal + sparks",
     "indicator.ds4": "Death Star D4 — pulse + sparks",
     "indicator.dstalk": "Death Star D4 TALK — living eyes",
@@ -1117,7 +1117,7 @@ const I18N = {
     "indicator.classic": "Classic — глянцевый шарик",
     "indicator.cortex": "Cortex (V7) — рой квадратиков",
     "indicator.quantum": "Quantum (V8) — орбиты",
-    "indicator.globe": "Globe 3D (V9) — каркас ⚡",
+    "indicator.goldgrid": "Gold grid (V20) — золотые квадраты ⚡",
     "indicator.goldorb": "Gold orb (V19) — металл + искры",
     "indicator.ds4": "Death Star D4 — пульс + искры",
     "indicator.dstalk": "Death Star D4 TALK — живые глаза",
@@ -1835,7 +1835,8 @@ function applyFieldGlowSetting(v){
 /* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
 let chatIndicator = 'dstalk';
 function applyChatIndicatorSetting(v){
-  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'globe' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'dstalk';
+  if (v === 'globe') v = 'goldgrid';   /* старый ключ Globe 3D (V9) -> Gold grid (V20) */
+  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'goldgrid' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'dstalk';
 }
 /* настройка «Тема» (theme, по умолчанию gold): gold | metal | metal-dark — весь золотистый акцент → металлик */
 let appTheme = 'gold';
@@ -1858,7 +1859,7 @@ function orbIndicatorHtml(){
   if(chatIndicator === 'classic') return '<span class="orb orb-classic" aria-hidden="true"><span class="orb-glints"><i></i><i></i><i></i><i></i><i></i></span></span>';
   if(chatIndicator === 'cortex') return '<span class="orb orb-cortex" aria-hidden="true"><i class="ball"></i><i class="mesh"></i><span class="pxs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><i class="core"></i></span>';
   if(chatIndicator === 'quantum') return '<span class="orb orb-quantum" aria-hidden="true"><i class="ball"></i><i class="qcloud"></i><span class="orbit o1"><i></i><i></i></span><span class="orbit o2"><i></i><i></i></span><span class="orbit o3"><i></i><i></i></span><i class="tunnel t1"></i><i class="tunnel t2"></i><i class="core"></i></span>';
-  if(chatIndicator === 'globe') return '<span class="orb orb-globe" aria-hidden="true"><i class="ball"></i><span class="globe"><span class="spin"><i class="mer m1"></i><i class="mer m2"></i><i class="mer m3"></i><i class="par p1"></i><i class="par p2"></i><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="bl b4"></i><i class="bl b5"></i><i class="bl b6"></i><span class="n n1"><i></i></span><span class="n n2"><i></i></span><span class="n n3"><i></i></span><span class="n n4"><i></i></span><span class="n n5"><i></i></span><span class="n n6"><i></i></span><span class="n n7"><i></i></span><span class="n n8"><i></i></span><span class="n n9"><i></i></span><span class="n n10"><i></i></span><span class="n n11"><i></i></span><span class="n n12"><i></i></span></span></span></span>';
+  if(chatIndicator === 'goldgrid') return '<span class="orb orb-goldgrid" aria-hidden="true"><canvas></canvas></span>';
   if(chatIndicator === 'goldorb') return '<span class="orb orb-goldorb" aria-hidden="true"><span class="gsphere"><span class="band"><span class="wire"></span></span><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i></span></span>';
   if(chatIndicator === 'ds4') return '<span class="orb orb-ds4" aria-hidden="true"><span class="trench"></span><span class="eye a"></span><span class="eye b"></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
   if(chatIndicator === 'dstalk') return '<span class="orb orb-ds4 orb-dstalk" aria-hidden="true"><span class="trench"></span><span class="eye a"><i class="pupil"></i><i class="lid"></i></span><span class="eye b"><i class="pupil"></i><i class="lid"></i></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
@@ -2663,9 +2664,73 @@ function orbGridDraw(canvas, t){
     g.fillRect(it.px - it.s / 2, it.py - it.s / 2, it.s, it.s);
   }
 }
+/* === GOLD GRID (V20) — шар из ~880 квадратиков цвета рамки (тёмное золото темы), вспыхивают ярче поочерёдно ===
+   Заменил Globe 3D (V9). Тот же размер сферы, что у Metal grid black (K=0.72). Цвета — orbAccentColor (акцент темы). */
+function orbGoldDraw(canvas, t){
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var box = canvas.getBoundingClientRect();
+  var S = Math.max(8, box.width);
+  if(!S) return;
+  if(canvas.width !== Math.round(S * dpr)){ canvas.width = Math.round(S * dpr); canvas.height = Math.round(S * dpr); }
+  var g = canvas.getContext('2d');
+  if(!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, S, S);
+  var PTS = orbGridPts();
+  var K = 0.72;
+  var G = S * K;
+  var cx = S / 2, cy = S / 2, R = G * .455;
+  g.save();
+  g.beginPath(); g.arc(cx, cy, G * .4985, 0, 6.2832); g.clip();
+  var bg = g.createRadialGradient(cx - R * .42, cy - R * .50, R * .02, cx, cy, G * .50);
+  bg.addColorStop(0, 'rgba(96,100,106,0.50)');
+  bg.addColorStop(0.25, 'rgba(50,54,60,0.66)');
+  bg.addColorStop(0.60, 'rgba(18,20,24,0.86)');
+  bg.addColorStop(1, 'rgba(3,4,5,0.96)');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, S, S);
+  g.restore();
+  var ay = t * .50;
+  var ax = -0.30 + Math.sin(t * .37) * .08;
+  var cyw = Math.cos(ay), syw = Math.sin(ay), cxw = Math.cos(ax), sxw = Math.sin(ax);
+  var items = [], i;
+  for(i = 0; i < PTS.length; i++){
+    var p = PTS[i];
+    var x1 = p.x * cyw - p.z * syw;
+    var z1 = p.x * syw + p.z * cyw;
+    var y2 = p.y * cxw - z1 * sxw;
+    var z2 = p.y * sxw + z1 * cxw;
+    var mv = _orbReduce ? 0 : Math.pow(Math.max(0, Math.sin(t * p.sp * 0.9 + p.ph)), 12);
+    var sc = 1 / (2.6 - z2 * 0.55);
+    var depth = (z2 + 1) / 2;
+    var gr = orbAccentColor(22 + depth * 32);     /* V20: тёмное золото в цвет рамки: дальние темнее, но видно на чёрном */
+    var hi = orbAccentColor(100);                  /* вспышка — яркое золото рамки */
+    items.push({
+      o: depth,
+      px: cx + x1 * R * sc * 2.78,
+      py: cy + y2 * R * sc * 2.78,
+      s: G * .020 * (.80 + depth * .35) * (1 + mv * .70),
+      r: gr[0] + (hi[0] - gr[0]) * mv,
+      g: gr[1] + (hi[1] - gr[1]) * mv,
+      b: gr[2] + (hi[2] - gr[2]) * mv
+    });
+  }
+  items.sort(function(u, v){ return u.o - v.o; });
+  for(i = 0; i < items.length; i++){
+    var it = items[i];
+    g.fillStyle = 'rgba(' + Math.round(it.r) + ',' + Math.round(it.g) + ',' + Math.round(it.b) + ',1)';
+    g.fillRect(it.px - it.s / 2, it.py - it.s / 2, it.s, it.s);
+  }
+}
 function orbGridLoop(ts){
-  var cvs = document.querySelectorAll('.orb-grid canvas');
   var n = 0, i;
+  var gl = document.querySelectorAll('.orb-goldgrid canvas');
+  for(i = 0; i < gl.length; i++){
+    if(!gl[i].isConnected || gl[i].clientWidth <= 0) continue;
+    orbGoldDraw(gl[i], ts / 1000);
+    n++;
+  }
+  var cvs = document.querySelectorAll('.orb-grid canvas');
   for(i = 0; i < cvs.length; i++){
     if(!cvs[i].isConnected || cvs[i].clientWidth <= 0) continue;
     orbGridDraw(cvs[i], ts / 1000);
@@ -2675,7 +2740,7 @@ function orbGridLoop(ts){
 }
 function orbGridRun(){
   try{
-    var cvs = document.querySelectorAll('.orb-grid canvas');
+    var cvs = document.querySelectorAll('.orb-grid canvas, .orb-goldgrid canvas');
     for(var i = 0; i < cvs.length; i++) if(cvs[i].clientWidth > 0){ if(!_orbRaf) _orbRaf = requestAnimationFrame(orbGridLoop); return; }
   }catch(e){}
 }
@@ -5961,7 +6026,7 @@ function orbHtmlFor(k){
   chatIndicator = prev;
   return out;
 }
-var INDICATOR_KEYS = ['scan', 'face', 'facecode', 'grid', 'classic', 'cortex', 'quantum', 'globe', 'goldorb', 'ds4', 'dstalk', 'ds8'];
+var INDICATOR_KEYS = ['scan', 'face', 'facecode', 'grid', 'classic', 'cortex', 'quantum', 'goldgrid', 'goldorb', 'ds4', 'dstalk', 'ds8'];
 function indicatorPickerHtml(sel){
   sel = String(sel || 'dstalk');
   if(INDICATOR_KEYS.indexOf(sel) < 0) sel = 'dstalk';
