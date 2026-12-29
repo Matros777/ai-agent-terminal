@@ -2609,11 +2609,13 @@ function orbGridDraw(canvas, t){
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, S, S);
   var PTS = orbGridPts();
-  var cx = S / 2, cy = S / 2, R = S * .455;
+  var K = 0.90;                                    /* V11 black: чуть меньше — сфера ~22 px при боксе 24 (как classic/globe) */
+  var G = S * K;
+  var cx = S / 2, cy = S / 2, R = G * .455;
   /* V11 black: зеркальный металл-шар (хром), квадраты крупные, редкие золотые блёстки */
   g.save();
-  g.beginPath(); g.arc(cx, cy, S * .4985, 0, 6.2832); g.clip();
-  var bg = g.createRadialGradient(cx - R * .42, cy - R * .50, R * .02, cx, cy, S * .50);
+  g.beginPath(); g.arc(cx, cy, G * .4985, 0, 6.2832); g.clip();
+  var bg = g.createRadialGradient(cx - R * .42, cy - R * .50, R * .02, cx, cy, G * .50);
   bg.addColorStop(0, 'rgba(158,166,176,0.50)');   /* верхний блик хрома (темнее) */
   bg.addColorStop(0.18, 'rgba(86,92,100,0.58)');
   bg.addColorStop(0.42, 'rgba(34,38,42,0.78)');
@@ -2621,7 +2623,7 @@ function orbGridDraw(canvas, t){
   bg.addColorStop(1, 'rgba(1,1,2,0.97)');
   g.fillStyle = bg;
   g.fillRect(0, 0, S, S);
-  var rl = g.createRadialGradient(cx + R * .34, cy + R * .78, R * .02, cx + R * .20, cy + R * .55, S * .50);
+  var rl = g.createRadialGradient(cx + R * .34, cy + R * .78, R * .02, cx + R * .20, cy + R * .55, G * .50);
   rl.addColorStop(0, 'rgba(120,128,138,0.22)');   /* нижний отражённый свет (как у ёлочного шара) */
   rl.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = rl;
@@ -2647,7 +2649,7 @@ function orbGridDraw(canvas, t){
       o: depth,
       px: cx + x1 * R * sc * 2.78,
       py: cy + y2 * R * sc * 2.78,
-      s: S * .020 * (.80 + depth * .35) * (1 + mv * .60),
+      s: G * .020 * (.80 + depth * .35) * (1 + mv * .60),
       a: 1,
       r: cg[0] + (co[0] - cg[0]) * mv,
       g: cg[1] + (co[1] - cg[1]) * mv,
