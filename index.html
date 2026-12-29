@@ -2609,7 +2609,7 @@ function orbGridDraw(canvas, t){
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, S, S);
   var PTS = orbGridPts();
-  var K = 0.90;                                    /* V11 black: чуть меньше — сфера ~22 px при боксе 24 (как classic/globe) */
+  var K = 0.86;                                    /* V11 black: чуть меньше — сфера ~21 px при боксе 24 */
   var G = S * K;
   var cx = S / 2, cy = S / 2, R = G * .455;
   /* V11 black: зеркальный металл-шар (хром), квадраты крупные, редкие золотые блёстки */
