@@ -1177,7 +1177,7 @@ body::before {
   box-shadow: inset 0 .12em .3em rgba(255,255,255,.16), inset 0 -.22em .5em rgba(0,0,0,.9), 0 .3em .9em rgba(0,0,0,.7), 0 0 0 1px #34383f, 0 0 .6em rgba(var(--acc-rgb), .14);
   animation: orbGoShift 3.2s ease-in-out infinite; }
 .orb-goldorb .gsphere::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
-  background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 .1em, transparent .1em .3em), linear-gradient(90deg, transparent 0%, rgba(255,255,255,.1) 45%, transparent 62%);
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 .1em, transparent .1em .3em), linear-gradient(90deg, transparent 0%, rgba(255,255,255,.10) 36%, rgba(255,255,255,.34) 50%, rgba(255,255,255,.10) 64%, transparent 82%);
   background-size: 2.8em 100%, 200% 100%;
   animation: orbGoMetal 1.8s linear infinite; }
 .orb-goldorb .gsphere::after { content: ''; position: absolute; top: .35em; left: .7em; width: 1.5em; height: .7em; border-radius: 50%;
@@ -1188,8 +1188,8 @@ body::before {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -1px 0 rgba(0,0,0,.9), 0 0 .35em rgba(0,0,0,.7);
   animation: orbGoBand 3.2s ease-in-out infinite; }
 .orb-goldorb .wire { position: absolute; left: .25em; right: .25em; top: 50%; height: .12em; transform: translateY(-50%); border-radius: .1em;
-  background: linear-gradient(90deg, transparent, var(--acc-mid) 12%, var(--acc) 50%, var(--acc-mid) 88%, transparent);
-  box-shadow: 0 0 .45em rgba(var(--acc-rgb), .62);
+  background: linear-gradient(90deg, transparent, var(--acc-mid) 10%, var(--acc-hi) 34%, #ffffff 50%, var(--acc-hi) 66%, var(--acc-mid) 90%, transparent);
+  box-shadow: 0 0 .55em rgba(var(--acc-rgb), .85), 0 0 .18em rgba(255,255,255,.75);
   animation: orbGoWire 2.4s ease-in-out infinite; }
 .orb-goldorb .sp { --dy: 0; position: absolute; top: 50%; left: 0; width: .16em; height: .16em; margin-top: -.08em; border-radius: 50%;
   background: radial-gradient(circle, var(--acc-hi) 0%, var(--acc) 55%, var(--acc-mid) 100%);
@@ -1206,7 +1206,7 @@ body::before {
 @keyframes orbGoMetal { from { background-position: 0 0, 0 0; } to { background-position: 2.8em 0, 200% 0; } }
 @keyframes orbGoGlint { 0%, 100% { opacity: .35; transform: translateX(-.12em); } 50% { opacity: .85; transform: translateX(.12em); } }
 @keyframes orbGoBand { 0%, 100% { filter: brightness(.9); } 50% { filter: brightness(1.15); } }
-@keyframes orbGoWire { 0%, 100% { opacity: .55; filter: brightness(.88); } 50% { opacity: 1; filter: brightness(1.12); } }
+@keyframes orbGoWire { 0%, 100% { opacity: .72; filter: brightness(1); } 50% { opacity: 1; filter: brightness(1.25); } }
 @keyframes orbGoSpark {
   0% { opacity: 0; transform: translate(.2em, var(--dy)) scale(.4); }
   12% { opacity: 1; transform: translate(.5em, var(--dy)) scale(1.15); }
