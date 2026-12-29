@@ -29,6 +29,14 @@ MCP_FILE = DATA / "mcp.json"
 CACHE_FILE = DATA / "mcp_tools_cache.json"
 WORKSPACE_DIR = BASE_DIR / "workspace"
 
+NET_CAP = 2_000_000        # байт: максимум, сколько читаем из сетевого ответа
+
+
+def read_capped(resp, cap: int = NET_CAP) -> bytes:
+    """Прочитать из HTTP-ответа не больше cap байт (вместо безлимитного resp.read())."""
+    return resp.read(cap)
+
+
 PROTO = "2025-06-18"
 INIT_TIMEOUT = 40
 CALL_TIMEOUT = 60
@@ -441,7 +449,7 @@ class HttpSession:
             sid = resp.headers.get("Mcp-Session-Id") or resp.headers.get("mcp-session-id")
             if sid:
                 self.session_id = sid
-            raw = resp.read().decode("utf-8", "replace")
+            raw = read_capped(resp).decode("utf-8", "replace")
             ctype = (resp.headers.get("Content-Type") or "").lower()
         if "text/event-stream" in ctype or raw.lstrip().startswith("data:"):
             out = []
@@ -711,7 +719,7 @@ def _format_result(res) -> str:
     return txt or "(пустой ответ MCP)"
 
 
-def call_tool(server_id: str, tool_name: str, args: dict) -> str:
+def call_tool(server_id: str, tool_name: str, args: dict, timeout: int = None) -> str:
     srv = next((s for s in _load_raw().get("servers", []) if s.get("id") == server_id), None)
     if not srv:
         return f"ОШИБКА MCP: сервер «{server_id}» не найден"
@@ -719,14 +727,14 @@ def call_tool(server_id: str, tool_name: str, args: dict) -> str:
         return f"ОШИБКА MCP: сервер «{srv.get('name') or server_id}» выключен в настройках"
     try:
         sess = _get_session(srv)
-        res = sess.request("tools/call", {"name": tool_name, "arguments": args or {}}, timeout=CALL_TIMEOUT)
+        res = sess.request("tools/call", {"name": tool_name, "arguments": args or {}}, timeout=(int(timeout) if timeout else CALL_TIMEOUT))
         return _format_result(res)
     except Exception as e:
         _drop_session(server_id)
         return f"ОШИБКА MCP ({srv.get('name') or server_id}): {e}"
 
 
-def call_tool_by_name(prefixed: str, args: dict) -> str:
+def call_tool_by_name(prefixed: str, args: dict, timeout: int = None) -> str:
     reg = get_registry()
     entry = next((t for t in (reg.get("tools") or []) if t.get("name") == prefixed), None)
     if not entry:
@@ -736,7 +744,7 @@ def call_tool_by_name(prefixed: str, args: dict) -> str:
         return f"ОШИБКА MCP: инструмент «{prefixed}» не найден среди подключённых MCP-серверов"
     if entry.get("disabled"):
         return f"ОШИБКА MCP: инструмент «{prefixed}» отключён в настройках MCP"
-    return call_tool(entry.get("server") or "", entry.get("tool") or "", args if isinstance(args, dict) else {})
+    return call_tool(entry.get("server") or "", entry.get("tool") or "", args if isinstance(args, dict) else {}, timeout=timeout)
 
 
 def toggle_tool(sid: str, tool_name: str, enabled: bool) -> dict:

@@ -18,7 +18,7 @@ import time
 import urllib.request
 import urllib.error
 
-from real_tools import TOOLS, run_tool, append_chat_log
+from real_tools import TOOLS, run_tool, append_chat_log, read_capped, _run_with_timeout
 from planner import plan_and_execute
 import mcp_client
 import providers
@@ -214,7 +214,7 @@ def llm_chat_as(model_id: str, messages, timeout: int = 120) -> str:
     req = urllib.request.Request(cfg["baseUrl"] + "/chat/completions", data=body,
                                 headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        data = json.loads(read_capped(resp).decode("utf-8", errors="replace"))
     return data["choices"][0]["message"]["content"]
 
 
@@ -861,7 +861,7 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
         )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+                data = json.loads(read_capped(resp).decode("utf-8"))
                 content = data["choices"][0]["message"]["content"]
                 if usage_out is not None:
                     if not _usage_add(usage_out, data.get("usage")):
@@ -870,7 +870,7 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
         except urllib.error.HTTPError as e:
             raw = b""
             try:
-                raw = e.read()
+                raw = read_capped(e)
             except Exception:
                 pass
             detail = raw.decode("utf-8", "replace")[:300]
@@ -1721,8 +1721,15 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         if tool in set(settings.load().get("tools_disabled") or []):
             result = f"ОШИБКА: инструмент {tool} отключён в настройках"
         elif is_mcp:
+            # общий предохранитель: у MCP-запроса свой deadline (CALL_TIMEOUT), снаружи — ещё +10 с на прочие шаги (session/initialize)
+            _mcp_tmo = int(getattr(mcp_client, "CALL_TIMEOUT", 60)) + 10
             try:
-                result = mcp_client.call_tool_by_name(tool, args if isinstance(args, dict) else {})
+                result = _run_with_timeout(
+                    lambda: mcp_client.call_tool_by_name(tool, args if isinstance(args, dict) else {}, timeout=int(getattr(mcp_client, "CALL_TIMEOUT", 60))),
+                    _mcp_tmo,
+                )
+            except TimeoutError as _te:
+                result = f"ОШИБКА MCP: {tool}: {_te}"
             except Exception as e:
                 result = f"ОШИБКА MCP: {e}"
         else:

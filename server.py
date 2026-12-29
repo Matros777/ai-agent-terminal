@@ -37,7 +37,7 @@ from datetime import datetime
 import sys
 
 from agent import run_agent, run_agent_stream, get_models_list, set_model, get_model, set_llm_session
-from real_tools import TOOLS, load_chat_log, _load_memory, _save_memory, GENERATED_DIR
+from real_tools import TOOLS, load_chat_log, _load_memory, _save_memory, GENERATED_DIR, read_capped
 import chats as chat_store
 from domino import DominoGame
 import cards as cardgames
@@ -433,7 +433,7 @@ def _gh_json(url: str, timeout: float = 15.0):
         headers["Authorization"] = "Bearer " + tok
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+        return json.loads(read_capped(r).decode("utf-8", "replace"))
 
 
 def _gh_text(url: str, timeout: float = 15.0, limit: int = 20000) -> str:

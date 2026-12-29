@@ -1358,10 +1358,10 @@ def tool_generate_image(args: dict) -> str:
         try:
             req = urllib.request.Request(api_url, data=payload, headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=150) as resp:
-                j = json.loads(resp.read().decode("utf-8", errors="replace"))
+                j = json.loads(read_capped(resp).decode("utf-8", errors="replace"))
         except urllib.error.HTTPError as e:
             try:
-                body = e.read().decode("utf-8", errors="replace")[:150]
+                body = read_capped(e, 4096).decode("utf-8", errors="replace")[:150]
             except Exception:
                 body = str(e.reason)
             errors.append(f"{size}: HTTP {e.code} {body}")
@@ -1549,7 +1549,7 @@ def tool_web_search(args: dict) -> str:
     try:
         req = urllib.request.Request(url, headers=WEB_HEADERS)
         with urllib.request.urlopen(req, timeout=30) as resp:
-            page = resp.read().decode("utf-8", errors="replace")
+            page = read_capped(resp).decode("utf-8", errors="replace")
     except Exception as e:
         return f"ОШИБКА поиска: {e}"
 
@@ -1585,7 +1585,7 @@ BTC_API = (os.environ.get("BTC_API_BASE") or "https://btc-observer.ivanbenks7-e9
 def _btc_get(path: str) -> Any:
     req = urllib.request.Request(BTC_API + path, headers=WEB_HEADERS)
     with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+        return json.loads(read_capped(resp).decode("utf-8", errors="replace"))
 
 
 def _num(v, digits=2):
@@ -1815,7 +1815,7 @@ def tool_crypto_news(args: dict) -> str:
         try:
             req = urllib.request.Request(url, headers=WEB_HEADERS)
             with urllib.request.urlopen(req, timeout=25) as resp:
-                xml = resp.read().decode("utf-8", errors="replace")
+                xml = read_capped(resp).decode("utf-8", errors="replace")
             items.extend(_parse_rss(xml, name))
         except Exception:
             continue
@@ -1861,7 +1861,7 @@ def tool_news_search(args: dict) -> str:
         try:
             req = urllib.request.Request(url, headers=WEB_HEADERS)
             with urllib.request.urlopen(req, timeout=25) as resp:
-                xml = resp.read().decode("utf-8", errors="replace")
+                xml = read_capped(resp).decode("utf-8", errors="replace")
             items.extend(_parse_rss(xml, "news"))
         except Exception:
             continue
@@ -1986,7 +1986,7 @@ def _suggest_google(q: str, lang: str = "ru", limit: int = 10) -> list:
     try:
         req = urllib.request.Request(url, headers=WEB_HEADERS)
         with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read().decode("utf-8", errors="replace"))
+            data = json.loads(read_capped(r).decode("utf-8", errors="replace"))
         return [s for s in (data[1] if len(data) > 1 else [])][:limit]
     except Exception:
         return []
@@ -1997,7 +1997,7 @@ def _suggest_yandex(q: str, limit: int = 10) -> list:
     try:
         req = urllib.request.Request(url, headers=WEB_HEADERS)
         with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read().decode("utf-8", errors="replace"))
+            data = json.loads(read_capped(r).decode("utf-8", errors="replace"))
         return [s for s in (data[1] if len(data) > 1 else [])][:limit]
     except Exception:
         return []
@@ -2097,9 +2097,9 @@ def tool_exa_search(args: dict) -> str:
     )
     try:
         with urllib.request.urlopen(req, timeout=45) as r:
-            data = json.loads(r.read().decode("utf-8", errors="replace"))
+            data = json.loads(read_capped(r).decode("utf-8", errors="replace"))
     except urllib.error.HTTPError as e:
-        return f"Exa HTTP {e.code}: {e.read().decode('utf-8', errors='replace')[:200]}"
+        return f"Exa HTTP {e.code}: {read_capped(e, 4096).decode('utf-8', errors='replace')[:200]}"
     except Exception as e:
         return f"Exa ошибка: {e}"
 
@@ -2224,7 +2224,7 @@ def tool_art_search(args: dict) -> str:
     def get_json(url):
         req = urllib.request.Request(url, headers=API_HEADERS)
         with urllib.request.urlopen(req, timeout=25) as resp:
-            return json.loads(resp.read().decode("utf-8", "replace"))
+            return json.loads(read_capped(resp).decode("utf-8", "replace"))
 
     def search_ids(extra: str, pages: int = 2):
         ids = []
@@ -2950,6 +2950,14 @@ TOOLS: dict[str, dict[str, Any]] = {
         "args": '{"name": "имя или id MCP-сервера (напр. memory)", "reason": "коротко 1–2 фразы: зачем удаляем (необязательно, покажется в карточке)"}',
     },
 }
+
+
+NET_CAP = 2_000_000        # байт: максимум, сколько читаем из сетевого ответа (защита памяти от гигантских ответов)
+
+
+def read_capped(resp, cap: int = NET_CAP) -> bytes:
+    """Прочитать из HTTP-ответа не больше cap байт (вместо безлимитного resp.read())."""
+    return resp.read(cap)
 
 
 # ---- предохранитель на вызов инструмента: зависание не блокирует агента навсегда ----
