@@ -293,6 +293,8 @@ class StdioSession:
         self.err = []
         self.lock = threading.Lock()
         self.next_id = 0
+        self._waiters = {}          # rid -> queue.Queue (per-request ответы: параллельные вызовы не перехватывают чужой id)
+        self._waiters_lock = threading.Lock()
 
     def alive(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -326,6 +328,12 @@ class StdioSession:
                     msg = json.loads(line.decode("utf-8", "replace"))
                 except Exception:
                     continue
+                if isinstance(msg, dict) and msg.get("id") is not None:
+                    with self._waiters_lock:
+                        _w = self._waiters.get(msg.get("id"))
+                    if _w is not None:
+                        _w.put(msg)
+                        continue
                 self.q.put(msg)
         except Exception:
             pass
@@ -351,25 +359,38 @@ class StdioSession:
         self._send({"jsonrpc": "2.0", "method": method, "params": params or {}})
 
     def request(self, method, params=None, timeout=30):
+        # per-request очередь: ответ приходит ровно тому, кто спросил (параллельные вызовы не воруют чужой id)
+        waiter = queue.Queue()
         with self.lock:
             self.next_id += 1
             rid = self.next_id
-            self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
-        deadline = time.time() + timeout
-        while time.time() < deadline:
+            with self._waiters_lock:
+                self._waiters[rid] = waiter
             try:
-                msg = self.q.get(timeout=max(0.05, deadline - time.time()))
-            except queue.Empty:
-                break
-            if isinstance(msg, dict) and msg.get("id") == rid:
-                if "error" in msg:
-                    err = msg.get("error")
-                    if isinstance(err, dict):
-                        raise RuntimeError(str(err.get("message") or err))
-                    raise RuntimeError(str(err))
-                return msg.get("result") or {}
-        tail = " | ".join(self.err[-5:])[:300]
-        raise RuntimeError(f"MCP timeout: {method}" + ((" — " + tail) if tail else ""))
+                self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
+            except Exception:
+                with self._waiters_lock:
+                    self._waiters.pop(rid, None)
+                raise
+        try:
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                try:
+                    msg = waiter.get(timeout=max(0.05, deadline - time.time()))
+                except queue.Empty:
+                    break
+                if isinstance(msg, dict) and msg.get("id") == rid:
+                    if "error" in msg:
+                        err = msg.get("error")
+                        if isinstance(err, dict):
+                            raise RuntimeError(str(err.get("message") or err))
+                        raise RuntimeError(str(err))
+                    return msg.get("result") or {}
+            tail = " | ".join(self.err[-5:])[:300]
+            raise RuntimeError(f"MCP timeout: {method}" + ((" — " + tail) if tail else ""))
+        finally:
+            with self._waiters_lock:
+                self._waiters.pop(rid, None)
 
     def close(self):
         try:

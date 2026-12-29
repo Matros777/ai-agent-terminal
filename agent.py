@@ -1489,7 +1489,8 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     # Бюджет шагов считается по ВЫПОЛНЕННЫМ инструментам (len(steps)), а не по итерациям цикла:
     # ошибки формата, неизвестные/дублирующиеся вызовы и пачки JSON больше не сжигают лимит.
     # _max_iters — только страховка от зацикливания (модель может долго повторять ошибочные вызовы).
-    _max_iters = _steps * 2 + 20
+    # При steps_limit=500 не даём разогнаться до 1020 итераций LLM (перебор одного аргумента по кругу).
+    _max_iters = min(_steps * 2 + 20, 500)
     _iters = 0
     while len(steps) < _steps and _iters < _max_iters:
         _iters += 1

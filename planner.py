@@ -14,6 +14,18 @@ import json
 import re
 from real_tools import run_tool
 
+try:
+    import settings as _settings
+except Exception:  # noqa: BLE001
+    _settings = None
+
+
+def _disabled_tools() -> set:
+    try:
+        return set((_settings.load() if _settings else {}).get("tools_disabled") or [])
+    except Exception:
+        return set()
+
 
 def plan_and_execute(message: str, log=print) -> dict:
     """Составить план по сообщению и выполнить его. Возвращает steps+final."""
@@ -22,7 +34,10 @@ def plan_and_execute(message: str, log=print) -> dict:
 
     def do(tool: str, args: dict):
         log(f"  🔧 {tool}({json.dumps(args, ensure_ascii=False)})")
-        result = run_tool(tool, args)
+        if tool in _disabled_tools():
+            result = f"ОШИБКА: инструмент {tool} отключён в настройках"
+        else:
+            result = run_tool(tool, args)
         steps.append({"tool": tool, "args": args, "result": result})
         log(f"     ↳ {result[:150]}")
         return result

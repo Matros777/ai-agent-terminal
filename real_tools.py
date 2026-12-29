@@ -858,6 +858,90 @@ DANGEROUS_CMD = (
 )
 
 
+SHELL_OUTPUT_CAP = 200_000   # символов на поток (stdout / stderr) — защита памяти от yes / find /
+
+
+def _kill_proc_group(proc) -> None:
+    """Убить процесс вместе с дочерними (своя сессия через start_new_session; на Windows — taskkill /T)."""
+    try:
+        if os.name == "posix":
+            try:
+                os.killpg(os.getpgid(proc.pid), 9)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+        else:
+            try:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                               capture_output=True, timeout=5)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+
+def _popen_capture(argv, shell: bool, timeout: int, cwd=None, env=None, cap: int = SHELL_OUTPUT_CAP):
+    """Запуск команды в отдельной сессии; вывод читается с потолком cap символов на поток.
+    По таймауту убивается вся группа процессов (sh и фоновые дети).
+    Возвращает (returncode, stdout, stderr, timed_out, truncated)."""
+    import threading as _thr
+    proc = subprocess.Popen(
+        argv, shell=shell, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, errors="replace",
+        cwd=cwd, env=env,
+        start_new_session=(os.name == "posix"),
+    )
+    out_chunks, err_chunks = [], []
+    state = {"out": 0, "err": 0, "trunc": False}
+
+    def _reader(stream, chunks, key):
+        try:
+            while True:
+                chunk = stream.read(4096)
+                if not chunk:
+                    break
+                if state[key] < cap:
+                    take = chunk[: cap - state[key]]
+                    chunks.append(take)
+                    state[key] += len(take)
+                    if len(take) < len(chunk):
+                        state["trunc"] = True
+                else:
+                    state["trunc"] = True
+        except Exception:
+            pass
+
+    t_out = _thr.Thread(target=_reader, args=(proc.stdout, out_chunks, "out"), daemon=True)
+    t_err = _thr.Thread(target=_reader, args=(proc.stderr, err_chunks, "err"), daemon=True)
+    t_out.start()
+    t_err.start()
+
+    timed_out = False
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _kill_proc_group(proc)
+        try:
+            proc.wait(timeout=3)
+        except Exception:
+            pass
+    t_out.join(timeout=2)
+    t_err.join(timeout=2)
+    for _st in (proc.stdout, proc.stderr):
+        try:
+            _st.close()
+        except Exception:
+            pass
+    return proc.returncode, "".join(out_chunks), "".join(err_chunks), timed_out, bool(state["trunc"])
+
+
 def tool_shell(args: dict) -> str:
     """Выполнить shell-команду и вернуть вывод."""
     cmd = args.get("command", "").strip()
@@ -900,29 +984,31 @@ def tool_shell(args: dict) -> str:
                 _git_pref = _sandbox_git_env_prefix(sandbox_user)
             except Exception:
                 _git_pref = "export GIT_TERMINAL_PROMPT=0; "
-            r = subprocess.run(
+            _rc, _out_s, _err_s, _tmo, _trunc = _popen_capture(
                 ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c",
                  "umask " + _workspace_umask() + "; " + _git_pref + cmd],
-                capture_output=True, text=True, timeout=timeout,
-                cwd=str(WORKSPACE_DIR), env=_safe_env,
+                False, timeout, cwd=str(WORKSPACE_DIR), env=_safe_env,
             )
         else:
             _cmd = (("umask " + _workspace_umask() + "; export GIT_TERMINAL_PROMPT=0; ") + cmd) if os.name == "posix" else cmd
-            r = subprocess.run(
-                _cmd, shell=True, capture_output=True, text=True, timeout=timeout,
-                cwd=str(WORKSPACE_DIR),
+            _rc, _out_s, _err_s, _tmo, _trunc = _popen_capture(
+                _cmd, True, timeout, cwd=str(WORKSPACE_DIR),
             )
-        out = (r.stdout or "").strip()
-        err = (r.stderr or "").strip()
+        if _tmo:
+            return f"ОШИБКА: команда превысила таймаут {timeout}s"
+        out = (_out_s or "").strip()
+        err = (_err_s or "").strip()
         result = ""
         if out:
             result += out + "\n"
         if err:
             result += "STDERR: " + err + "\n"
-        result += f"[код выхода: {r.returncode}]"
+        if _trunc:
+            result += f"[вывод обрезан: лимит {SHELL_OUTPUT_CAP} симв. на поток]\n"
+        result += f"[код выхода: {_rc}]"
         return result.strip()
-    except subprocess.TimeoutExpired:
-        return f"ОШИБКА: команда превысила таймаут {timeout}s"
+    except Exception as e:
+        return f"ОШИБКА: {e}"
 
 
 def _pdf_extract_text(path, max_pages=None):
@@ -1139,8 +1225,11 @@ def tool_http_get(args: dict) -> str:
     try:
         req = urllib.request.Request(url, headers=API_HEADERS)
         with urllib.request.urlopen(req, timeout=15) as resp:
-            body = resp.read().decode("utf-8", errors="replace")
-            return f"HTTP {resp.status}: {body[:limit]}" + ("..." if len(body) > limit else "")
+            _cap = max(4096, min(limit * 4 + 64, 2_000_000))   # не тянем гигабайтный ответ целиком
+            raw = resp.read(_cap)
+            body = raw.decode("utf-8", errors="replace")
+            more = len(body) > limit or len(raw) >= _cap
+            return f"HTTP {resp.status}: {body[:limit]}" + ("..." if more else "")
     except urllib.error.HTTPError as e:
         return f"ОШИБКА HTTP {e.code}: {e.reason}"
     except Exception as e:
@@ -2863,12 +2952,43 @@ TOOLS: dict[str, dict[str, Any]] = {
 }
 
 
+# ---- предохранитель на вызов инструмента: зависание не блокирует агента навсегда ----
+TOOL_TIMEOUT_DEFAULT = 180      # сек на любой вызов инструмента
+TOOL_TIMEOUTS = {               # у каких инструментов легитимно долгие прогоны
+    "generate_image": 600,      # 4 размера x 150 с (fallback по размерам)
+}
+
+
+def _run_with_timeout(fn, timeout: int):
+    """Выполнить fn в отдельном daemon-потоке; по таймауту бросить TimeoutError (поток не держит процесс)."""
+    import threading as _thr
+    box = {}
+
+    def _target():
+        try:
+            box["result"] = fn()
+        except BaseException as e:  # noqa: BLE001 — ошибку вернём вызывающему
+            box["error"] = e
+
+    t = _thr.Thread(target=_target, daemon=True, name="tool-call")
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        raise TimeoutError(f"нет ответа за {timeout}s — вызов прерван")
+    if "error" in box:
+        raise box["error"]
+    return box.get("result")
+
+
 def run_tool(name: str, args: dict) -> str:
     """Выполнить инструмент по имени."""
     if name not in TOOLS:
         return f"ОШИБКА: неизвестный инструмент «{name}». Доступны: {', '.join(TOOLS)}"
+    timeout = int(TOOL_TIMEOUTS.get(name, TOOL_TIMEOUT_DEFAULT))
     try:
-        return str(TOOLS[name]["fn"](args or {}))
+        return str(_run_with_timeout(lambda: TOOLS[name]["fn"](args or {}), timeout))
+    except TimeoutError as e:
+        return f"ОШИБКА выполнения {name}: таймаут {timeout}s — {e}"
     except Exception as e:
         return f"ОШИБКА выполнения {name}: {e}"
 
