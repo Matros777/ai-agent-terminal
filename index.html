@@ -609,7 +609,7 @@ const I18N = {
     "indicator.scan": "Scan — dots → terminal",
     "indicator.face": "Terminal face (V14)",
     "indicator.facecode": "Terminal face + code (V14)",
-    "indicator.grid": "Metal grid — sphere of squares",
+    "indicator.grid": "Metal grid black — sphere of squares",
     "indicator.classic": "Classic — glossy ball",
     "indicator.cortex": "Cortex (V7) — swarm of squares",
     "indicator.quantum": "Quantum (V8) — orbits",
@@ -1113,7 +1113,7 @@ const I18N = {
     "indicator.scan": "Scan — точки → терминал",
     "indicator.face": "Терминал с лицом (V14)",
     "indicator.facecode": "Терминал с лицом + код (V14)",
-    "indicator.grid": "Metal grid — шар из квадратов",
+    "indicator.grid": "Metal grid black — шар из квадратов",
     "indicator.classic": "Classic — глянцевый шарик",
     "indicator.cortex": "Cortex (V7) — рой квадратиков",
     "indicator.quantum": "Quantum (V8) — орбиты",
@@ -2561,9 +2561,9 @@ function bubble(cls,whoClass,who,text,anchorTop,msgId,whoKey){
  }
  return m;
 }
-/* === Индикатор работы: METAL GRID (V11) — шар из ~880 металлических квадратов: в покое серые, пришли в движение (подпрыг) → вспыхивают золотом accent #cdbba4 (hsl 34 29% 72%) ===
+/* === Индикатор работы: METAL GRID BLACK (V11) — чёрный хромовый шар из ~880 квадратов с редкими золотыми блёстками ===
    Точки разложены по сфере золотым углом; каждый кадр поворот вокруг оси Y + лёгкий наклон X,
-   перспектива и яркость по глубине (сортировка по Z), у каждого квадрата свой «подпрыг» sin^3. */
+   перспектива и яркость по глубине (сортировка по Z), ~3% граней вспыхивают чистым золотом (sin^16). */
 var ORB_N = 880, ORB_GA = 2.3999632;
 var _orbPts = null, _orbRaf = 0, _orbReduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 function orbGridPts(){
@@ -2610,6 +2610,23 @@ function orbGridDraw(canvas, t){
   g.clearRect(0, 0, S, S);
   var PTS = orbGridPts();
   var cx = S / 2, cy = S / 2, R = S * .455;
+  /* V11 black: зеркальный металл-шар (хром), квадраты крупные, редкие золотые блёстки */
+  g.save();
+  g.beginPath(); g.arc(cx, cy, S * .4985, 0, 6.2832); g.clip();
+  var bg = g.createRadialGradient(cx - R * .42, cy - R * .50, R * .02, cx, cy, S * .50);
+  bg.addColorStop(0, 'rgba(158,166,176,0.50)');   /* верхний блик хрома (темнее) */
+  bg.addColorStop(0.18, 'rgba(86,92,100,0.58)');
+  bg.addColorStop(0.42, 'rgba(34,38,42,0.78)');
+  bg.addColorStop(0.70, 'rgba(12,13,15,0.90)');
+  bg.addColorStop(1, 'rgba(1,1,2,0.97)');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, S, S);
+  var rl = g.createRadialGradient(cx + R * .34, cy + R * .78, R * .02, cx + R * .20, cy + R * .55, S * .50);
+  rl.addColorStop(0, 'rgba(120,128,138,0.22)');   /* нижний отражённый свет (как у ёлочного шара) */
+  rl.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rl;
+  g.fillRect(0, 0, S, S);
+  g.restore();
   var ay = t * .55;
   var ax = -0.30 + Math.sin(t * .4) * .07;
   var cy_ = Math.cos(ay), sy = Math.sin(ay), cx_ = Math.cos(ax), sx = Math.sin(ax);
@@ -2621,19 +2638,17 @@ function orbGridDraw(canvas, t){
     var y2 = p.y * cx_ - z1 * sx;
     var z2 = p.y * sx + z1 * cx_;
     var mv = _orbReduce ? 0 : Math.max(0, Math.sin(t * p.sp + p.ph));
-    mv = mv * mv * mv;                     // 0..1: квадрат «пришёл в движение» → вспыхивает золотом (accent #cdbba4)
-    var hop = mv * 0.22;
-    var rad = 1 + hop;
+    mv = Math.pow(mv, 16);                          /* V11 black: редкие резкие блёстки (~3% граней) */
     var sc = 1 / (2.6 - z2 * 0.55);
     var depth = (z2 + 1) / 2;
-    var cg = orbHslRgb(215, 9, Math.min(100, 48 + depth * 34 + hop * 90));    // серый металл в покое (сталь)
-    var co = orbAccentColor(44 + depth * 26 + hop * 70);                      // цвет акцента темы (золото #cdbba4 / металлик)
+    var cg = orbHslRgb(212, 10, Math.min(100, 8 + depth * 34));   /* V11 black: чёрная сталь 8% -> 42% */
+    var co = [255, 214, 84];                                      /* V11 black: чистое золото блёсток */
     items.push({
       o: depth,
-      px: cx + x1 * rad * R * sc * 1.97,
-      py: cy + y2 * rad * R * sc * 1.97,
-      s: S * .020 * p.sz * (.55 + depth * .85),
-      a: .20 + depth * .70,
+      px: cx + x1 * R * sc * 2.78,
+      py: cy + y2 * R * sc * 2.78,
+      s: S * .020 * (.80 + depth * .35) * (1 + mv * .60),
+      a: 1,
       r: cg[0] + (co[0] - cg[0]) * mv,
       g: cg[1] + (co[1] - cg[1]) * mv,
       b: cg[2] + (co[2] - cg[2]) * mv

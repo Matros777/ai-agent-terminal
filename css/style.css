@@ -1418,7 +1418,7 @@ body::before {
 .orb.orb-classic { flex: 0 0 24px; width: 24px; height: 24px; }
 .orb.orb-classic .orb-glints { inset: 2px; }
 
-/* === ИНДИКАТОР «РАБОТАЕТ»: METAL GRID (V11) — шар из ~880 серых металлических квадратов (canvas: 3D-вращение вокруг оси + независимый «подпрыг») === */
+/* === ИНДИКАТОР «РАБОТАЕТ»: METAL GRID BLACK (V11) — чёрный хромовый шар из ~880 квадратов с золотыми блёстками (canvas, 24px) === */
 .orb.orb-grid {
   flex: 0 0 24px;
   width: 24px;
@@ -1440,9 +1440,10 @@ body::before {
   transform: none;
   animation: none;
   pointer-events: none;
+  /* V11 black: глянец без «грязи» — яркий верхний блик, лёгкое нижнее затемнение */
   background:
-    radial-gradient(circle at 31% 25%, rgba(255,238,200,.16) 0%, rgba(255,225,170,.05) 24%, rgba(255,225,170,0) 50%),
-    radial-gradient(circle at 70% 80%, rgba(0,0,0,.55) 0%, rgba(0,0,0,.18) 46%, rgba(0,0,0,0) 70%);
+    radial-gradient(circle at 30% 24%, rgba(255,255,255,.22) 0%, rgba(255,255,255,.08) 26%, rgba(255,255,255,0) 54%),
+    radial-gradient(circle at 70% 80%, rgba(0,0,0,.14) 0%, rgba(0,0,0,.05) 46%, rgba(0,0,0,0) 72%);
 }
 
 .typing-label {
