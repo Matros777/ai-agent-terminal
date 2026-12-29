@@ -1495,8 +1495,9 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     # Бюджет шагов считается по ВЫПОЛНЕННЫМ инструментам (len(steps)), а не по итерациям цикла:
     # ошибки формата, неизвестные/дублирующиеся вызовы и пачки JSON больше не сжигают лимит.
     # _max_iters — только страховка от зацикливания (модель может долго повторять ошибочные вызовы).
-    # При steps_limit=500 не даём разогнаться до 1020 итераций LLM (перебор одного аргумента по кругу).
-    _max_iters = min(_steps * 2 + 20, 500)
+    # Без общего капа 500: запас всегда +20 сверх удвоенного лимита шагов (500 шагов -> 1020 итераций),
+    # чтобы холостые итерации (битый JSON, дубли, неизвестные инструменты) не съедали бюджет шагов.
+    _max_iters = _steps * 2 + 20
     _iters = 0
     while len(steps) < _steps and _iters < _max_iters:
         _iters += 1
@@ -1769,7 +1770,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         # шаги кончились — просим финальный ответ без инструментов
         try:
             messages.append({"role": "user", "content":
-                f"Лимит шагов ({_steps}) исчерпан. Сейчас дай финальный ответ {{\"final\": \"...\"}} "
+                f"Лимит ({_steps}) исчерпан. Сейчас дай финальный ответ {{\"final\": \"...\"}} "
                 "по тому, что уже известно. Без новых вызовов инструментов."})
             _u = {}
             raw, used_model, fell_back = _llm_chat_safe(messages, log, usage_out=_u)
@@ -1793,7 +1794,12 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                 final = raw.strip()
         except Exception:
             final = ""
-    _step_msg = (f"Step limit ({_steps}) reached." if _en else f"Лимит шагов ({_steps}) исчерпан.")
+    if len(steps) >= _steps:
+        _step_msg = (f"Step limit ({_steps}) reached." if _en else f"Лимит шагов ({_steps}) исчерпан.")
+    else:
+        _step_msg = ((f"Loop guard reached: {_iters} LLM calls, {len(steps)} of {_steps} tool steps executed.")
+                     if _en else
+                     (f"Сработала страховка от зацикливания: {_iters} обращений к модели, выполнено {len(steps)} из {_steps} шагов."))
     if cancelled:
         result_final = final or ""   # отменено пользователем: без «Лимит шагов» и без пустого ответа
     else:
