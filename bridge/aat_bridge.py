@@ -123,7 +123,7 @@ def probe_cdp(port: int, timeout: float = 1.5):
     """→ dict из /json/version, если CDP отвечает, иначе None."""
     try:
         with urllib.request.urlopen("http://127.0.0.1:%d/json/version" % port, timeout=timeout) as r:
-            j = json.loads(r.read().decode("utf-8", "replace"))
+            j = json.loads(r.read(2_000_000).decode("utf-8", "replace"))
             if isinstance(j, dict) and j.get("webSocketDebuggerUrl"):
                 return j
     except Exception:

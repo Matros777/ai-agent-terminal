@@ -288,7 +288,7 @@ def send_email(to: str, code: str, lang: str = "ru") -> bool:
             return 200 <= r.status < 300
     except urllib.error.HTTPError as e:
         try:
-            body = e.read().decode("utf-8", "replace")[:300]
+            body = e.read(4096).decode("utf-8", "replace")[:300]
         except Exception:
             body = ""
         print(f"[auth] resend HTTP {e.code}: {body}")
