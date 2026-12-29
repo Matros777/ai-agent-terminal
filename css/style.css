@@ -1168,6 +1168,8 @@ body::before {
   overflow: visible;
   background: none;
   box-shadow: none;
+  transform: scale(.75);       /* V19: шар 18 px (как Metal grid black / спиннер OpenCode 18 px), бокс остаётся 24x24 */
+  transform-origin: center;
 }
 .orb.orb-goldorb::after { content: none; display: none; animation: none; }
 .orb-goldorb .gsphere { position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
