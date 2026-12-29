@@ -1661,7 +1661,15 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                 messages.append({"role": "assistant", "content": raw})
                 _steer_drain(steer, messages, emit)
                 continue
-            final = decision["final"]
+            _ftext = decision.get("final")
+            if not (isinstance(_ftext, str) and _ftext.strip()):
+                # пустой final ({"final": ""} / null) — это не финальный ответ:
+                # без этой проверки пустой final обрывал цикл и показывался как «Лимит шагов исчерпан»
+                messages.append({"role": "assistant", "content": raw})
+                messages.append({"role": "user", "content":
+                    "ПУСТОЙ final. Пришли непустой {\"final\": \"текст\"} или вызови инструмент."})
+                continue
+            final = _ftext
             break
         tool, args = decision.get("tool", ""), decision.get("args", {})
         if _steer_cancelled(steer):
@@ -1766,8 +1774,9 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         messages.append({"role": "user",
                          "content": f"РЕЗУЛЬТАТ {tool}:\n{result}\n\nПродолжай: следующий инструмент или финальный ответ {hint}"})
 
-    if not final and not cancelled:
-        # шаги кончились — просим финальный ответ без инструментов
+    _limit_hit = (len(steps) >= _steps) or (_iters >= _max_iters)
+    if not final and not cancelled and _limit_hit:
+        # шаги/итерации кончились — просим финальный ответ без инструментов
         try:
             messages.append({"role": "user", "content":
                 f"Лимит ({_steps}) исчерпан. Сейчас дай финальный ответ {{\"final\": \"...\"}} "
@@ -1796,10 +1805,12 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
             final = ""
     if len(steps) >= _steps:
         _step_msg = (f"Step limit ({_steps}) reached." if _en else f"Лимит шагов ({_steps}) исчерпан.")
-    else:
+    elif _limit_hit:
         _step_msg = ((f"Loop guard reached: {_iters} LLM calls, {len(steps)} of {_steps} tool steps executed.")
                      if _en else
                      (f"Сработала страховка от зацикливания: {_iters} обращений к модели, выполнено {len(steps)} из {_steps} шагов."))
+    else:
+        _step_msg = ("The agent stopped without a final answer." if _en else "Агент остановился без финального ответа.")
     if cancelled:
         result_final = final or ""   # отменено пользователем: без «Лимит шагов» и без пустого ответа
     else:
