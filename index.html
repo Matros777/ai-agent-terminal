@@ -2642,7 +2642,7 @@ function orbGridDraw(canvas, t){
     var sc = 1 / (2.6 - z2 * 0.55);
     var depth = (z2 + 1) / 2;
     var cg = orbHslRgb(212, 10, Math.min(100, 8 + depth * 34));   /* V11 black: чёрная сталь 8% -> 42% */
-    var co = [255, 214, 84];                                      /* V11 black: чистое золото блёсток */
+    var co = orbAccentColor(68);                                  /* V11 black: блёстки в цвет акцента темы (рамки) */
     items.push({
       o: depth,
       px: cx + x1 * R * sc * 2.78,
