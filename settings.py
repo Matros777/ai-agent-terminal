@@ -189,7 +189,7 @@ def save(patch: dict) -> dict:
         cur["theme"] = _th if _th in ("gold", "metal") else "gold"
     if "max_tokens" in patch:
         try:
-            cur["max_tokens"] = max(0, min(32000, int(patch["max_tokens"])))
+            cur["max_tokens"] = max(0, min(128000, int(patch["max_tokens"])))
         except Exception:
             pass
     if "timeout" in patch:

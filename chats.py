@@ -393,8 +393,8 @@ def carry_to_new_chat(old_chat_id: str, n: int = 16) -> dict:
         txt = (r["content"] or "").strip()
         if not txt:
             continue
-        if len(txt) > 4000:
-            txt = txt[:4000] + " …[обрезано]"
+        if len(txt) > 20000:
+            txt = txt[:20000] + " …[обрезано]"
         who = "ПОЛЬЗОВАТЕЛЬ" if r["role"] == "user" else "АГЕНТ"
         parts.append("%s: %s" % (who, txt))
     base_title = ((old["title"] if old else "") or "Чат").strip()

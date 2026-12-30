@@ -6344,7 +6344,7 @@ async function renderGeneral(){
     + '<div class="set-row"><label>' + t('settings.timeout') + '</label>'
     + '<input id="sgTimeout" type="number" min="10" max="600" value="' + (cfg.timeout || 180) + '"></div>'
     + '<div class="set-row"><label>' + t('settings.maxTokens') + '</label>'
-    + '<input id="sgMaxTokens" type="number" min="0" max="32000" value="' + (cfg.max_tokens || 0) + '"></div>'
+    + '<input id="sgMaxTokens" type="number" min="0" max="128000" value="' + (cfg.max_tokens || 0) + '"></div>'
     + '</div>'
     + '<div class="set-row"><label>' + t('settings.exaKey') + '</label>'
     + '<input id="sgExa" type="password" placeholder="exa-..." value="' + escapeHtml(cfg.exa_api_key || '') + '"></div>'

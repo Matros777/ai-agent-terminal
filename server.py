@@ -198,7 +198,7 @@ def _store_steps(steps) -> list:
     for st in (steps or []):
         try:
             out.append({"tool": str(st.get("tool") or ""), "args": st.get("args") or {},
-                        "result": str(st.get("result") or "")[:20000]})
+                        "result": str(st.get("result") or "")[:60000]})
         except Exception:
             pass
     return out

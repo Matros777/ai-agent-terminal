@@ -171,13 +171,13 @@ def _provider_config(model_id: str) -> dict:
         _extra = {"reasoning_effort": "none"} if ":11434" in _pbase else {}
         return {"baseUrl": _pbase,
                 "apiKey": prov.get("api_key") or "",
-                "maxTokens": 4000, "extraBody": _extra,
+                "maxTokens": 16000, "extraBody": _extra,
                 "model": real_model or model_id}
 
     m = _MODEL_INDEX.get(model_id, {})
     if m.get("provider") == "farm":
         return {"baseUrl": FARM_BASE_URL, "apiKey": FARM_API_KEY,
-                "maxTokens": 3000, "extraBody": {"reasoning_effort": "none"},
+                "maxTokens": 8000, "extraBody": {"reasoning_effort": "none"},
                 "model": model_id}
     # по умолчанию — ASI1 (reasoning на минимум: экономия токенов и времени)
     # ключ: из .env (LLM_API_KEY), иначе из сохранённого провайдера ASI1 (Settings → Providers)
