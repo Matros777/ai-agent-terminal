@@ -886,6 +886,12 @@ def _llm_chat(messages, timeout: int = 180, retries: int = LLM_MAX_ATTEMPTS, mod
                 data = json.loads(read_capped(resp).decode("utf-8"))
                 content = data["choices"][0]["message"]["content"]
                 if usage_out is not None:
+                    try:
+                        _fr = (data.get("choices") or [{}])[0].get("finish_reason")
+                        if _fr:
+                            usage_out["__finish__"] = _fr
+                    except Exception:
+                        pass
                     if not _usage_add(usage_out, data.get("usage")):
                         _usage_estimate(usage_out, messages, content or "")
                 return content
@@ -988,7 +994,10 @@ def _llm_chat_stream(messages, timeout: int = 180, model: str = None, usage_out=
                     if j.get("usage") and usage_out is not None:
                         if _usage_add(usage_out, j.get("usage")):
                             got_usage = True
-                    delta = (j.get("choices") or [{}])[0].get("delta") or {}
+                    _ch0 = (j.get("choices") or [{}])[0] or {}
+                    if usage_out is not None and _ch0.get("finish_reason"):
+                        usage_out["__finish__"] = _ch0.get("finish_reason")
+                    delta = _ch0.get("delta") or {}
                     txt = delta.get("content") or ""
                     if txt:
                         chunks_text.append(txt)
@@ -1511,6 +1520,7 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
     vision_retry = False
     vision_note = None
     seen = {}
+    _last_fin = None   # finish_reason последнего ответа модели (length = оборван лимитом длины)
     _steps = max(30, min(500, int(settings.load().get('steps_limit') or 30)))
     decisions_q = []   # очередь вызовов, если модель прислала несколько JSON-решений в одном ответе
     cancelled = False  # Stop в UI: сервер пометил прогон отменённым (_RunSteer.cancel)
@@ -1575,6 +1585,10 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
                         log("  ⏹ прогон отменён пользователем (Stop)")
                         break
                 _usage_merge(usage_total, _u)
+                try:
+                    _last_fin = _u.get("__finish__") or _last_fin
+                except Exception:
+                    pass
                 try:
                     if used_model and used_model not in models_used:
                         models_used.append(used_model)
@@ -1802,6 +1816,32 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         messages.append({"role": "user",
                          "content": f"РЕЗУЛЬТАТ {tool}:\n{result}\n\nПродолжай: следующий инструмент или финальный ответ {hint}"})
 
+    # === авто-продолжение финального ответа, если модель оборвала его лимитом длины (finish_reason=length) ===
+    _cont_n = 0
+    while final and _last_fin == "length" and _cont_n < 4 and not cancelled:
+        _cont_n += 1
+        log("  ↻ финальный ответ оборван лимитом длины — прошу продолжить (%d)" % _cont_n)
+        messages.append({"role": "assistant", "content": raw})
+        messages.append({"role": "user", "content":
+            "ТВОЙ ОТВЕТ ОБОРВАЛСЯ ПО ЛИМИТУ ДЛИНЫ — ты не дописал. Продолжи ровно с того места, где оборвался, "
+            "без повторов уже написанного, и закончи ответ. Формат прежний: {\"final\": \"...продолжение...\"}"})
+        try:
+            _u2 = {}
+            _raw2, _used2, _fb2 = _llm_chat_safe(messages, log, usage_out=_u2)
+            _usage_merge(usage_total, _u2)
+            _last_fin = _u2.get("__finish__") or "stop"
+            raw = _raw2
+            try:
+                _d2 = _normalize_decision(_parse_json(_raw2))
+                _t2 = _d2.get("final")
+            except Exception:
+                _t2 = _raw2.strip()
+            if not (isinstance(_t2, str) and _t2.strip()):
+                _t2 = _raw2.strip()
+            final = (final or "") + _t2
+        except Exception as _e:
+            log("  ↻ продолжение не удалось: %s" % _e)
+            break
     _limit_hit = (len(steps) >= _steps) or (_iters >= _max_iters)
     if not final and not cancelled and _limit_hit:
         # шаги/итерации кончились — просим финальный ответ без инструментов
