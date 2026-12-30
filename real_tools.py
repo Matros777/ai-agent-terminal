@@ -1004,11 +1004,23 @@ def _bg_state_save() -> None:
     try:
         items = []
         with _bg_lock():
-            for s in _BG_SHELLS.values():
-                items.append({"id": s["id"], "pid": s.get("pid"), "cmd": s.get("cmd") or "",
-                              "log": s.get("log"), "started": s.get("started"),
-                              "persistent": bool(s.get("persistent"))})
+            snapshot = list(_BG_SHELLS.values())
             seq = _BG_SEQ[0]
+        for s in snapshot:
+            proc = s.get("proc")
+            alive = False
+            try:
+                if proc is not None:
+                    alive = proc.poll() is None
+                else:
+                    alive = _pid_alive(int(s.get("pid") or 0))
+            except Exception:
+                alive = False
+            if not alive:
+                continue            # мёртвые/убитые в state.json не пишем (вкладка не должна воскресать)
+            items.append({"id": s["id"], "pid": s.get("pid"), "cmd": s.get("cmd") or "",
+                          "log": s.get("log"), "started": s.get("started"),
+                          "persistent": bool(s.get("persistent"))})
         _bg_state_path().write_text(json.dumps({"seq": seq, "items": items}, ensure_ascii=False), encoding="utf-8")
     except Exception:
         pass
@@ -1038,6 +1050,11 @@ def _bg_state_load() -> None:
                 _BG_SEQ[0] = max(_BG_SEQ[0], int(str(sid).split("-")[-1]))
             except Exception:
                 pass
+            try:
+                if not _pid_alive(int(it.get("pid") or 0)):
+                    continue        # процесс умер/убит — запись не подхватываем (и убираем из state при следующем сохранении)
+            except Exception:
+                continue
             with _bg_lock():
                 if sid in _BG_SHELLS:
                     continue
@@ -1046,6 +1063,10 @@ def _bg_state_load() -> None:
                                    "log": it.get("log"), "persistent": bool(it.get("persistent"))}
         except Exception:
             continue
+    try:
+        _bg_state_save()        # подчистить state.json от мёртвых записей
+    except Exception:
+        pass
 
 
 try:
@@ -1054,9 +1075,14 @@ except Exception:
     pass
 
 
-def bg_shell_snapshot() -> list:
-    """Список фоновых оболочек (для инструмента и UI): id, pid, cmd, started, persistent, running, exit, log."""
+BG_DEAD_SHOW_SEC = 8            # сколько секунд UI ещё видит только что остановленную оболочку (без свечения)
+
+
+def bg_shell_snapshot(only_running: bool = False) -> list:
+    """Список фоновых оболочек (id, pid, cmd, started, persistent, running, exit, log).
+    only_running=True (для UI/API): только работающие + только что остановленные (BG_DEAD_SHOW_SEC секунд)."""
     out = []
+    now = time.time()
     with _bg_lock():
         items = list(_BG_SHELLS.values())
     for s in items:
@@ -1071,9 +1097,17 @@ def bg_shell_snapshot() -> list:
                 running = _pid_alive(int(s.get("pid") or 0))
         except Exception:
             running = False
-        out.append({"id": s["id"], "pid": s.get("pid"), "cmd": s.get("cmd") or "",
-                    "started": s.get("started"), "persistent": bool(s.get("persistent")),
-                    "running": bool(running), "exit": rc, "log": s.get("log")})
+        if running:
+            s["_dead_at"] = None
+        elif s.get("_dead_at") is None:
+            s["_dead_at"] = now
+        rec = {"id": s["id"], "pid": s.get("pid"), "cmd": s.get("cmd") or "",
+               "started": s.get("started"), "persistent": bool(s.get("persistent")),
+               "running": bool(running), "exit": rc, "log": s.get("log")}
+        if only_running and not running:
+            if (now - float(s.get("_dead_at") or now)) >= BG_DEAD_SHOW_SEC:
+                continue
+        out.append(rec)
     out.sort(key=lambda x: x.get("started") or 0)
     return out
 

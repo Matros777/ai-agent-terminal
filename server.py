@@ -1714,7 +1714,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 import real_tools as _rt
                 res = _rt.bg_shell_kill(vid)
-                return self._json({"ok": True, "result": res, "shells": _rt.bg_shell_snapshot()})
+                return self._json({"ok": True, "result": res, "shells": _rt.bg_shell_snapshot(only_running=True)})
             except Exception as e:
                 return self._json({"ok": False, "error": str(e)}, 500)
 
@@ -2379,7 +2379,7 @@ class Handler(SimpleHTTPRequestHandler):
         if _path == "/api/shells":
             try:
                 import real_tools as _rt
-                return self._json({"shells": _rt.bg_shell_snapshot()})
+                return self._json({"shells": _rt.bg_shell_snapshot(only_running=True)})
             except Exception as e:
                 return self._json({"shells": [], "error": str(e)})
 
