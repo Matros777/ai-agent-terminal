@@ -1202,6 +1202,21 @@ def _bg_is_running(s) -> bool:
         return False
 
 
+def bg_shell_kill_ephemeral() -> list:
+    """Погасить фоновые оболочки с persistent=False — вызывается по завершении ответа агента."""
+    ids = []
+    with _bg_lock():
+        for s in _BG_SHELLS.values():
+            if not s.get("persistent"):
+                ids.append(s.get("id"))
+    for sid in ids:
+        try:
+            bg_shell_kill(sid)
+        except Exception:
+            pass
+    return ids
+
+
 def _bg_shell_start(cmd: str, persistent: bool = False) -> str:
     """Запустить команду в фоне (отдельная сессия, вывод в лог-файл) и вернуть id/pid/лог сразу."""
     with _bg_lock():
@@ -1337,6 +1352,78 @@ def _bg_shell_action(args: dict) -> str:
     return "ОШИБКА: неизвестное action=%r (можно: list, status, logs, kill)" % action
 
 
+_PORT_SCAN_CODE = r"""
+import os, sys
+inodes = set(sys.argv[1:])
+for pid in os.listdir("/proc"):
+    if not pid.isdigit():
+        continue
+    d = "/proc/%s/fd" % pid
+    try:
+        fds = os.listdir(d)
+    except Exception:
+        continue
+    for fd in fds:
+        try:
+            link = os.readlink(d + "/" + fd)
+        except Exception:
+            continue
+        if link.startswith("socket:[") and link[8:-1] in inodes:
+            try:
+                cmd = open("/proc/%s/cmdline" % pid, "rb").read().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+            except Exception:
+                cmd = ""
+            print("pid %s: %s" % (pid, cmd[:160] or "?"))
+            sys.exit(0)
+print("")
+"""
+
+
+def _port_holder(port) -> str:
+    """Кто слушает TCP-порт (pid + команда): через /proc (без ss/lsof); ищем от текущего пользователя, затем от sandbox."""
+    try:
+        port = int(port)
+    except Exception:
+        return ""
+    if port <= 0 or os.name != "posix":
+        return ""
+    inodes = set()
+    for fn in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            with open(fn, "r", encoding="ascii", errors="ignore") as f:
+                next(f, None)
+                for line in f:
+                    parts = line.split()
+                    if len(parts) < 10 or parts[3] != "0A":
+                        continue
+                    try:
+                        p = int(parts[1].split(":")[1], 16)
+                    except Exception:
+                        continue
+                    if p == port:
+                        inodes.add(parts[9])
+        except Exception:
+            continue
+    if not inodes:
+        return ""
+    args = ["python3", "-c", _PORT_SCAN_CODE] + sorted(inodes)
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=6)
+        out = (r.stdout or "").strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    try:
+        r = subprocess.run(["sudo", "-n", "-H", "-u", SANDBOX_USER] + args, capture_output=True, text=True, timeout=8)
+        out = (r.stdout or "").strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    return ""
+
+
 def tool_shell(args: dict) -> str:
     """Выполнить shell-команду (обычный или фоновый режим) и вернуть вывод."""
     _act = str(args.get("action") or "").strip().lower()
@@ -1362,7 +1449,7 @@ def tool_shell(args: dict) -> str:
     if args.get("background"):
         return _bg_shell_start(cmd, bool(args.get("persistent")))
 
-    timeout = min(int(args.get("timeout", 30)), 120)
+    timeout = min(int(args.get("timeout", 30)), 300)
 
     sandbox_user = ""
     if _isolate_shell_on():
@@ -1398,7 +1485,8 @@ def tool_shell(args: dict) -> str:
                 _cmd, True, timeout, cwd=str(WORKSPACE_DIR),
             )
         if _tmo:
-            return f"ОШИБКА: команда превысила таймаут {timeout}s"
+            return (f"ОШИБКА: команда превысила таймаут {timeout}s — если она может идти дольше, запусти её в фоне: "
+                    "shell {\"command\": \"...\", \"background\": true} (и потом проверь логи/останови: \"action\": \"logs\" / \"kill\").")
         out = (_out_s or "").strip()
         err = (_err_s or "").strip()
         result = ""
@@ -1408,6 +1496,15 @@ def tool_shell(args: dict) -> str:
             result += "STDERR: " + err + "\n"
         if _trunc:
             result += f"[вывод обрезан: лимит {SHELL_OUTPUT_CAP} симв. на поток]\n"
+        if "Address already in use" in (out or "") or "Address already in use" in (err or ""):
+            try:
+                _pm = re.search(r"http\.server\s+(\d{2,5})", cmd) or re.search(r"(?:-p|--port)\s+(\d{2,5})", cmd)
+                if _pm:
+                    _prt = int(_pm.group(1))
+                    _hold = _port_holder(_prt)
+                    result += ("порт %d уже занят: %s\n" % (_prt, _hold)) if _hold else ("порт %d уже занят другим процессом\n" % _prt)
+            except Exception:
+                pass
         result += f"[код выхода: {_rc}]"
         return result.strip()
     except Exception as e:
@@ -3176,7 +3273,7 @@ def tool_git_commit(args: dict) -> str:
 TOOLS: dict[str, dict[str, Any]] = {
     "shell": {
         "fn": tool_shell,
-        "description": "Выполнить shell-команду (cwd = workspace; пути относительно workspace, без префикса workspace/). Обычный запуск ждёт конца (timeout 30 по умолчанию, макс 120с). background=true — запустить в фоне (HTTP-сервер, долгое скачивание, сборка) и сразу получить id/pid/лог; одновременно допускается только ОДНА фоновая оболочка (сначала останови текущую: action=kill); persistent=true — не убивать после задачи. Управление фоновой оболочкой: action=list (список), action=status/logs/kill + id. В чате у пользователя появляется вкладка с кнопкой «Стоп».",
+        "description": "Выполнить shell-команду (cwd = workspace; пути относительно workspace, без префикса workspace/). Обычный запуск ждёт конца (timeout 30 по умолчанию, макс 300с). background=true — запустить в фоне (HTTP-сервер, долгое скачивание, сборка) и сразу получить id/pid/лог; одновременно допускается только ОДНА фоновая оболочка (сначала останови текущую: action=kill); persistent=true — не убивать после задачи. Управление фоновой оболочкой: action=list (список), action=status/logs/kill + id. В чате у пользователя появляется вкладка с кнопкой «Стоп».",
         "args": '{"command": "...", "timeout": 30} | {"command": "...", "background": true, "persistent": false} | {"action": "list"} | {"id": "sh-1", "action": "status"|"logs"|"kill"}',
     },
     "read_file": {
@@ -3367,6 +3464,7 @@ def read_capped(resp, cap: int = NET_CAP) -> bytes:
 TOOL_TIMEOUT_DEFAULT = 180      # сек на любой вызов инструмента
 TOOL_TIMEOUTS = {               # у каких инструментов легитимно долгие прогоны
     "generate_image": 600,      # 4 размера x 150 с (fallback по размерам)
+    "shell": 330,               # shell: свой таймаут до 300 с — обёртке даём запас
 }
 
 

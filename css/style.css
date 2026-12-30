@@ -1526,15 +1526,13 @@ body::before {
 /* === ФОНОВЫЕ ОБОЛОЧКИ (background shell): маленькая прямоугольная вкладка над полем ввода, с кнопкой «Стоп» === */
 .composer .bg-shells {
   position: absolute;
-  left: auto;
-  right: 76px;               /* вправо, к кнопкам: левее кнопки автоскролла (она right:33px, 34px), не вплотную к краю */
+  left: 22px;                /* от начала поля ввода */
+  right: 76px;               /* до кнопки автоскролла (она right:33px, 34px) */
   bottom: 100%;
   margin-bottom: 6px;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 6px;
-  max-width: calc(100% - 100px);
   z-index: 40;
   pointer-events: none;
 }
@@ -1549,7 +1547,7 @@ body::before {
   background: #111214;
   border: 1px solid rgba(255,255,255,.12);
   border-radius: 7px;
-  max-width: 340px;
+  width: 100%;               /* полоса на всю ширину: от начала поля ввода до кнопки автоскролла */
   min-width: 0;
   overflow: hidden;
 }
@@ -1562,13 +1560,13 @@ body::before {
   box-shadow: 0 0 6px rgba(var(--acc-rgb, 205,187,164), .8);
 }
 .composer .bg-shell .bg-cmd {
+  flex: 1 1 auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
   color: #c9ccd1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 230px;
   min-width: 0;
 }
 .composer .bg-shell .bg-stop {
@@ -1644,17 +1642,15 @@ body::before {
   white-space: pre-wrap; word-break: break-word;
 }
 @media (max-width: 860px) {
-  /* кнопка автоскролла на узких экранах right:20px, 32px -> вкладку ставим левее неё */
-  .composer .bg-shells { right: 60px; max-width: calc(100% - 80px); }
+  /* кнопка автоскролла на узких экранах right:20px, 32px -> полоса до неё */
+  .composer .bg-shells { right: 60px; }
   .composer .bg-shell-log { right: 60px; width: min(680px, calc(100vw - 80px)); }
   .chat.has-shell-tab { padding-bottom: 46px; }
 }
 @media (max-width: 560px) {
   .composer .bg-shell-log { left: 10px; right: 10px; width: auto; margin-bottom: 42px; }
-  .composer .bg-shells { left: 10px; right: 58px; max-width: none; }
-  /* мобилка: своя компактная вкладка (~230px: текст до 150px), не как на десктопе и не за край экрана */
-  .composer .bg-shell { max-width: 100%; min-width: 0; }
-  .composer .bg-shell .bg-cmd { max-width: 110px; min-width: 0; }
+  /* полоса от начала поля ввода (left:10) до кнопки автоскролла (right:58) */
+  .composer .bg-shells { left: 10px; right: 58px; }
   .chat.has-shell-tab { padding-bottom: 52px; }
 }
 

@@ -2220,6 +2220,11 @@ class Handler(SimpleHTTPRequestHandler):
                     with _ACTIVE_RUNS_LOCK:
                         if _ACTIVE_RUNS.get(chat_id) is steer:
                             _ACTIVE_RUNS.pop(chat_id, None)
+                try:
+                    import real_tools as _rt_ephem
+                    _rt_ephem.bg_shell_kill_ephemeral()   # persistent=False гасим по завершении ответа
+                except Exception:
+                    pass
                 _cancel = bool(result.get("cancelled")) or steer.is_cancelled()
                 final = _autosave_svg(result.get("final") or "")
                 result["final"] = final
@@ -2292,6 +2297,11 @@ class Handler(SimpleHTTPRequestHandler):
                     _lang = "en"
                 set_llm_session(chat_id)   # x-opencode-session для OpenCode Go = id чата
                 result = run_agent(msg, attachments=att, history=history, lang=_lang)
+                try:
+                    import real_tools as _rt_ephem
+                    _rt_ephem.bg_shell_kill_ephemeral()   # persistent=False гасим по завершении ответа
+                except Exception:
+                    pass
                 result["final"] = _autosave_svg(result.get("final") or "")
                 asst_mid = chat_store.add_message(chat_id, "assistant", result.get("final") or "", steps=_store_steps(result.get("steps")), tokens=result.get("tokens"))
                 _schedule_compaction(chat_id)
