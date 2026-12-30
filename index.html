@@ -2433,7 +2433,10 @@ function bgShellsRender(list){
   host.hidden = false;
   if(chatEl){
     chatEl.classList.add('has-shell-tab');   /* нижний отступ чата — футер (модель, токены) не прячется под вкладкой */
-    if(wasHidden){ try { chatScrollBottom(); } catch(e){} }
+    try {
+      var nearBottom = (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight) < 90;
+      if(wasHidden || nearBottom) chatScrollBottom();   /* лента подкручивается вниз: футер (модель, токены) над вкладкой */
+    } catch(e){}
   }
   host.innerHTML = list.map(function(s){
     var id = escapeHtml(String(s.id || ''));
