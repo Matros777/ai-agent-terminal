@@ -636,6 +636,8 @@ const I18N = {
     "indicator.rubikgd": "Rubik cube (V22) — black cube, gold tiles (frame) ⚡",
     "indicator.rubiksv2": "Rubik cube (V22) — steel tiles, silver flashes, 19 px ⚡",
     "indicator.rubikgd2": "Rubik cube (V22) — steel tiles, gold flashes (frame), 19 px ⚡",
+    "indicator.cube2sv": "Rubik cube (V23) — metal tiles, silver flashes, 19 px ⚡",
+    "indicator.cube2gd": "Rubik cube (V23) — metal tiles, frame-color flashes, 19 px ⚡",
     "indicator.goldorb": "Gold orb (V19) — metal + sparks",
     "indicator.ds4": "Death Star D4 — pulse + sparks",
     "indicator.dstalk": "Death Star D4 TALK — living eyes",
@@ -1158,6 +1160,8 @@ const I18N = {
     "indicator.rubikgd": "Кубик Рубика (V22) — чёрный кубик, грани золото (под рамку) ⚡",
     "indicator.rubiksv2": "Кубик Рубика (V22) — стальные грани, серебро, 19 px ⚡",
     "indicator.rubikgd2": "Кубик Рубика (V22) — стальные грани, золото (под рамку), 19 px ⚡",
+    "indicator.cube2sv": "Кубик Рубика (V23) — металлические грани, серебро, 19 px ⚡",
+    "indicator.cube2gd": "Кубик Рубика (V23) — металлические грани, цвет рамки подсветки, 19 px ⚡",
     "indicator.goldorb": "Gold orb (V19) — металл + искры",
     "indicator.ds4": "Death Star D4 — пульс + искры",
     "indicator.dstalk": "Death Star D4 TALK — живые глаза",
@@ -1877,7 +1881,7 @@ let chatIndicator = 'rubikgd2';
 function applyChatIndicatorSetting(v){
   if (v === 'globe') v = 'goldgrid';   /* старый ключ Globe 3D (V9) -> Gold grid (V20) */
   if (v === 'rubik') v = 'rubikgd';    /* ключ из v0.1.139 -> кубик с гранями под рамку */
-  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'goldgrid' || v === 'rubiksv' || v === 'rubikgd' || v === 'rubiksv2' || v === 'rubikgd2' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'rubikgd2';
+  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'goldgrid' || v === 'rubiksv' || v === 'rubikgd' || v === 'rubiksv2' || v === 'rubikgd2' || v === 'cube2sv' || v === 'cube2gd' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'rubikgd2';
 }
 /* настройка «Тема» (theme, по умолчанию gold): gold | metal | metal-dark — весь золотистый акцент → металлик */
 let appTheme = 'gold';
@@ -1905,6 +1909,8 @@ function orbIndicatorHtml(){
   if(chatIndicator === 'rubikgd') return '<span class="orb orb-rubik orb-rubik-gd" aria-hidden="true"><canvas></canvas></span>';
   if(chatIndicator === 'rubiksv2') return '<span class="orb orb-rubik orb-rubik-sv orb-rubik19" aria-hidden="true"><canvas></canvas></span>';
   if(chatIndicator === 'rubikgd2') return '<span class="orb orb-rubik orb-rubik-gd orb-rubik19" aria-hidden="true"><canvas></canvas></span>';
+  if(chatIndicator === 'cube2sv') return '<span class="orb orb-rubik orb-cube2 orb-cube2-sv orb-rubik19" aria-hidden="true"><canvas></canvas></span>';
+  if(chatIndicator === 'cube2gd') return '<span class="orb orb-rubik orb-cube2 orb-cube2-gd orb-rubik19" aria-hidden="true"><canvas></canvas></span>';
   if(chatIndicator === 'goldorb') return '<span class="orb orb-goldorb" aria-hidden="true"><span class="gsphere"><span class="band"><span class="wire"></span></span><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i><i class="sp"></i></span></span>';
   if(chatIndicator === 'ds4') return '<span class="orb orb-ds4" aria-hidden="true"><span class="trench"></span><span class="eye a"></span><span class="eye b"></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
   if(chatIndicator === 'dstalk') return '<span class="orb orb-ds4 orb-dstalk" aria-hidden="true"><span class="trench"></span><span class="eye a"><i class="pupil"></i><i class="lid"></i></span><span class="eye b"><i class="pupil"></i><i class="lid"></i></span><span class="wire"></span><i class="sp"></i><i class="sp"></i><i class="sp"></i></span>';
@@ -2973,6 +2979,151 @@ function orbRubikDraw(cv, t, kind){
     g.stroke();
   }
 }
+
+/* === CUBE 2 (V23): кубик из orb-lab/chat-indicators/cube-indicator-pair.html (19 px, tiny-режим) ===
+   Металлические грани; вспышки: 'gd' — цвет рамки подсветки (акцент темы), 'sv' — серебро. */
+var _CB2_H = 0.42, _CB2_CORE = 1.42, _CB2_RAD = 1.5 * Math.sqrt(3), _CB2_SPEED = 1.55;
+function _cb2norm(v){ var l = Math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
+var _CB2_LIGHT = _cb2norm([-0.36, 0.55, 0.76]);
+var _CB2_HALF = _cb2norm([_CB2_LIGHT[0], _CB2_LIGHT[1], _CB2_LIGHT[2] + 1]);
+var _CB2_F = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+var _CB2_CORNERS = [[-1,-1],[1,-1],[1,1],[-1,1]];
+function _cb2uv(n){
+  if(n[0] !== 0) return [[0,0,1],[0,1,0]];
+  if(n[1] !== 0) return [[1,0,0],[0,0,1]];
+  return [[1,0,0],[0,1,0]];
+}
+function orbCube2State(cv){
+  if(cv.__cube2) return cv.__cube2;
+  var cubies = [], x, y, z;
+  for(x = -1; x <= 1; x++) for(y = -1; y <= 1; y++) for(z = -1; z <= 1; z++)
+    cubies.push({ p:[x,y,z], ph:Math.random()*6.283, dph:Math.random()*6.283, sp:0.9 + Math.random()*2.0 });
+  cv.__cube2 = { cubies: cubies, move: null, nextAt: 0.6 };
+  return cv.__cube2;
+}
+function orbCube2Draw(cv, t, kind){
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var box = cv.getBoundingClientRect();
+  var S = Math.max(8, box.width);
+  if(!S) return;
+  if(cv.width !== Math.round(S*dpr)){ cv.width = Math.round(S*dpr); cv.height = Math.round(S*dpr); }
+  var g = cv.getContext('2d');
+  if(!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, S, S);
+  var st = orbCube2State(cv);
+  var cubies = st.cubies;
+  var C = (kind === 'sv') ? [184, 192, 200] : (orbAccentCache || [205, 187, 164]);   /* вспышки: серебро / цвет рамки подсветки */
+  var H = _CB2_H, CORE = _CB2_CORE, F = _CB2_F, CORNERS = _CB2_CORNERS, LIGHT = _CB2_LIGHT, HALF = _CB2_HALF;
+  var tt = t * _CB2_SPEED;
+  if(!_orbReduce){
+    if(!st.move && tt >= st.nextAt){
+      st.move = { axis: Math.floor(Math.random()*3), layer: [-1,0,1][Math.floor(Math.random()*3)], from: tt, dur: 0.42, dir: Math.random() < 0.5 ? 1 : -1 };
+      st.nextAt = tt + 0.42 + 0.16 + Math.random()*0.55;
+    }
+    if(st.move && tt >= st.move.from + st.move.dur){
+      var mv = st.move, RR = _rbRot(mv.axis, mv.dir * Math.PI/2);
+      for(var ci0 = 0; ci0 < cubies.length; ci0++){
+        var cb0 = cubies[ci0];
+        if(cb0.p[mv.axis] !== mv.layer) continue;
+        cb0.p = _rbApply(RR, cb0.p).map(Math.round);
+      }
+      st.move = null;
+    }
+  }
+  var move = st.move;
+  var cx = S/2, cy = S/2, k = (S * 0.47) / _CB2_RAD;
+  var ay = tt * 0.30, axr = 0.62 + Math.sin(tt * 0.23) * 0.10, roll = tt * 0.16;
+  var cyw = Math.cos(ay), syw = Math.sin(ay), cxw = Math.cos(axr), sxw = Math.sin(axr);
+  var ckl = Math.cos(roll), skl = Math.sin(roll);
+  var mR = move ? _rbRot(move.axis, move.dir * (Math.PI/2) * ((tt - move.from) / move.dur)) : null;
+  function rot3(v){
+    var x1 = v[0]*cyw - v[2]*syw, z1 = v[0]*syw + v[2]*cyw;
+    var y2 = v[1]*cxw - z1*sxw, z2 = v[1]*sxw + z1*cxw;
+    return [x1*ckl - y2*skl, x1*skl + y2*ckl, z2];
+  }
+  function toScreen(v){ var r = rot3(v); return [cx + r[0]*k, cy - r[1]*k, r[2]]; }
+  var breath = 0.5 + 0.5*Math.sin(tt * 1.15);
+  /* 1) чёрное ядро */
+  for(var f = 0; f < 6; f++){
+    var n = F[f], nv = rot3(n);
+    if(nv[2] <= 0) continue;
+    var q = _cb2uv(n), c = [n[0]*CORE, n[1]*CORE, n[2]*CORE], pts = [];
+    for(var i = 0; i < 4; i++){
+      var a = CORNERS[i];
+      pts.push(toScreen([c[0] + q[0][0]*a[0]*CORE + q[1][0]*a[1]*CORE,
+                         c[1] + q[0][1]*a[0]*CORE + q[1][1]*a[1]*CORE,
+                         c[2] + q[0][2]*a[0]*CORE + q[1][2]*a[1]*CORE]));
+    }
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for(var j = 1; j < 4; j++) g.lineTo(pts[j][0], pts[j][1]);
+    g.closePath();
+    var cg = g.createLinearGradient(pts[0][0], pts[0][1], pts[2][0], pts[2][1]);
+    cg.addColorStop(0, '#030406'); cg.addColorStop(1, '#070a0f');
+    g.fillStyle = cg; g.fill();
+  }
+  /* 2) металлические грани */
+  var items = [];
+  for(var ci = 0; ci < cubies.length; ci++){
+    var cb = cubies[ci];
+    for(var f2 = 0; f2 < 6; f2++){
+      var n2 = F[f2];
+      if(cb.p[0]*n2[0] + cb.p[1]*n2[1] + cb.p[2]*n2[2] !== 1) continue;
+      var moving = !!(move && cb.p[move.axis] === move.layer);
+      var nv2 = rot3(moving ? _rbApply(mR, n2) : n2);
+      if(nv2[2] <= 0.03) continue;
+      var q2 = _cb2uv(n2);
+      var c2 = [cb.p[0] + n2[0]*0.5, cb.p[1] + n2[1]*0.5, cb.p[2] + n2[2]*0.5];
+      var pts2 = [], zs = 0;
+      for(var i2 = 0; i2 < 4; i2++){
+        var a2 = CORNERS[i2];
+        var lp = [c2[0] + q2[0][0]*a2[0]*H + q2[1][0]*a2[1]*H,
+                  c2[1] + q2[0][1]*a2[0]*H + q2[1][1]*a2[1]*H,
+                  c2[2] + q2[0][2]*a2[0]*H + q2[1][2]*a2[1]*H];
+        if(moving) lp = _rbApply(mR, lp);
+        var pr = toScreen(lp); pts2.push(pr); zs += pr[2];
+      }
+      items.push({ z: zs/4, pts: pts2, nv: nv2, cb: cb, f: f2, world: c2 });
+    }
+  }
+  items.sort(function(a, b){ return a.z - b.z; });
+  var glowAmt = 1.35 + 0.5*breath;
+  for(var w = 0; w < items.length; w++){
+    var it = items[w], p = it.pts, nv3 = it.nv, cb2 = it.cb;
+    var d = Math.max(0, nv3[0]*LIGHT[0] + nv3[1]*LIGHT[1] + nv3[2]*LIGHT[2]);
+    var hs = Math.max(0, nv3[0]*HALF[0] + nv3[1]*HALF[1] + nv3[2]*HALF[2]);
+    var spec = Math.pow(hs, 32);
+    var rim = Math.pow(1 - Math.min(1, Math.abs(nv3[2])), 2.2);
+    var pulse = Math.pow(Math.max(0, Math.sin(tt*(0.7 + cb2.sp*0.5) + cb2.ph + it.f*1.7)), 6);
+    var wave = Math.pow(Math.max(0, 0.5 + 0.5*Math.sin(tt*1.5 - (it.world[0] + it.world[1] + it.world[2])*0.8)), 6);
+    var wsum = it.world[0] + it.world[1] + it.world[2];
+    var dark = 0.98*Math.pow(Math.max(0, Math.sin(tt*1.05 + wsum*0.72 + it.f*0.6 + cb2.dph*0.25)), 5);
+    dark = Math.max(dark, 0.86*Math.pow(Math.max(0, Math.sin(tt*1.72 + wsum*1.08 + it.f*0.9 - cb2.ph)), 6));
+    dark = Math.min(1, dark);
+    var sheen = Math.pow(Math.max(0, hs), 6);
+    var b = 15 + 30*d + 17*rim + 12*sheen;
+    b = b*(1 - 0.86*dark) + 9*dark;
+    var r = b*1.00, gg = b*1.02, bb = b*(1.12 - 0.13*dark);
+    var gAdd = (0.80*spec + 0.95*pulse*glowAmt + 0.10*rim + 0.12*wave + 0.12*sheen)*(1 - 0.80*dark);
+    r = Math.min(255, r + C[0]*gAdd);
+    gg = Math.min(255, gg + C[1]*gAdd);
+    bb = Math.min(255, bb + C[2]*gAdd);
+    var ea = (0.16 + 0.60*pulse + 0.45*spec + 0.30*wave)*(1 - 0.92*dark);
+    g.lineJoin = 'round';
+    g.lineWidth = 0.55;
+    var strokeCol = 'rgba(' + Math.round(C[0]) + ',' + Math.round(Math.min(255, C[1] + 50*spec)) + ',' + Math.round(C[2]) + ',' + Math.min(0.9, ea).toFixed(3) + ')';
+    var grd = g.createLinearGradient(p[0][0], p[0][1], p[2][0], p[2][1]);
+    grd.addColorStop(0,    'rgb(' + Math.round(r*0.60) + ',' + Math.round(gg*0.60) + ',' + Math.round(bb*0.60) + ')');
+    grd.addColorStop(0.50, 'rgb(' + Math.round(r) + ',' + Math.round(gg) + ',' + Math.round(bb) + ')');
+    grd.addColorStop(0.74, 'rgb(' + Math.round(Math.min(255, r*1.22)) + ',' + Math.round(Math.min(255, gg*1.22)) + ',' + Math.round(Math.min(255, bb*1.16)) + ')');
+    grd.addColorStop(1,    'rgb(' + Math.round(Math.min(255, r*0.78)) + ',' + Math.round(Math.min(255, gg*0.78)) + ',' + Math.round(Math.min(255, bb*0.84)) + ')');
+    g.beginPath(); g.moveTo(p[0][0], p[0][1]);
+    for(var q3 = 1; q3 < 4; q3++) g.lineTo(p[q3][0], p[q3][1]);
+    g.closePath();
+    g.fillStyle = grd; g.fill();
+    g.strokeStyle = strokeCol; g.stroke();
+  }
+}
 function orbGridLoop(ts){
   var n = 0, i;
   var gg = document.querySelectorAll('.orb-goldgrid canvas');
@@ -2984,9 +3135,17 @@ function orbGridLoop(ts){
   var rb = document.querySelectorAll('.orb-rubik canvas');
   for(i = 0; i < rb.length; i++){
     if(!rb[i].isConnected || rb[i].clientWidth <= 0) continue;
+    if(rb[i].closest && rb[i].closest('.orb-cube2')) continue;   /* кубик V23 рисуется своим циклом ниже */
     var sv = rb[i].closest && rb[i].closest('.orb-rubik-sv');
     var v2 = rb[i].closest && rb[i].closest('.orb-rubik19');
     orbRubikDraw(rb[i], ts / 1000, (sv ? 'sv' : 'gd') + (v2 ? '2' : ''));
+    n++;
+  }
+  var cb2c = document.querySelectorAll('.orb-cube2 canvas');
+  for(i = 0; i < cb2c.length; i++){
+    if(!cb2c[i].isConnected || cb2c[i].clientWidth <= 0) continue;
+    var gd2 = cb2c[i].closest && cb2c[i].closest('.orb-cube2-gd');
+    orbCube2Draw(cb2c[i], ts / 1000, gd2 ? 'gd' : 'sv');
     n++;
   }
   var cvs = document.querySelectorAll('.orb-grid canvas');
@@ -6334,7 +6493,7 @@ function orbHtmlFor(k){
   chatIndicator = prev;
   return out;
 }
-var INDICATOR_KEYS = ['scan', 'face', 'facecode', 'grid', 'classic', 'cortex', 'quantum', 'goldgrid', 'rubiksv', 'rubikgd', 'rubiksv2', 'rubikgd2', 'goldorb', 'ds4', 'dstalk', 'ds8'];
+var INDICATOR_KEYS = ['scan', 'face', 'facecode', 'grid', 'classic', 'cortex', 'quantum', 'goldgrid', 'rubiksv', 'rubikgd', 'rubiksv2', 'rubikgd2', 'cube2sv', 'cube2gd', 'goldorb', 'ds4', 'dstalk', 'ds8'];
 function indicatorPickerHtml(sel){
   sel = String(sel || 'rubikgd2');
   if(INDICATOR_KEYS.indexOf(sel) < 0) sel = 'rubikgd2';
