@@ -1521,6 +1521,100 @@ body::before {
 
 /* Composer */
 .composer { position: relative; padding: 0 22px calc(20px + env(safe-area-inset-bottom)); }
+/* === ФОНОВЫЕ ОБОЛОЧКИ (background shell): маленькая прямоугольная вкладка над полем ввода, с кнопкой «Стоп» === */
+.composer .bg-shells {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 100%;
+  margin-bottom: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 40;
+  pointer-events: none;
+}
+.composer .bg-shells[hidden] { display: none; }
+.composer .bg-shell {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 5px 0 9px;
+  background: #111214;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 7px;
+  max-width: 340px;
+}
+.composer .bg-shell .bg-dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--acc, #cdbba4);
+  box-shadow: 0 0 6px rgba(var(--acc-rgb, 205,187,164), .8);
+}
+.composer .bg-shell .bg-cmd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #c9ccd1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 230px;
+}
+.composer .bg-shell .bg-stop {
+  border: 1px solid rgba(255,255,255,.14);
+  background: #1a1b1e;
+  color: #e2e2e2;
+  font-size: 11px;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.composer .bg-shell .bg-stop:hover { border-color: #c46b71; color: #fff; }
+.composer .bg-shell { cursor: pointer; }
+.composer .bg-shell-log {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 100%;
+  margin-bottom: 42px;
+  max-width: 680px;
+  background: #0d0e10;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 9px;
+  z-index: 41;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,.6);
+}
+.composer .bg-shell-log[hidden] { display: none; }
+.composer .bg-shell-log .bg-log-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; font-size: 11px; color: #a8aeb5;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.composer .bg-shell-log .bg-log-id { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--acc, #cdbba4); }
+.composer .bg-shell-log .bg-log-cmd { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer .bg-shell-log .bg-log-st { font-size: 10px; color: #7c828a; }
+.composer .bg-shell-log .bg-log-x { border: 1px solid rgba(255,255,255,.14); background: #1a1b1e; color: #e2e2e2; font-size: 11px; line-height: 1; padding: 4px 7px; border-radius: 5px; cursor: pointer; }
+.composer .bg-shell-log .bg-log-x:hover { border-color: #c46b71; color: #fff; }
+.composer .bg-shell-log .bg-log-pre {
+  margin: 0; padding: 8px 10px; max-height: 200px; overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px; line-height: 1.45; color: #c9ccd1;
+  white-space: pre-wrap; word-break: break-word;
+}
+@media (max-width: 560px) {
+  .composer .bg-shell-log { left: 10px; right: 10px; margin-bottom: 42px; }
+}
+@media (max-width: 560px) {
+  .composer .bg-shells { left: 10px; right: 10px; }
+  .composer .bg-shell .bg-cmd { max-width: 150px; }
+}
 
 .box {
   background: var(--bg-card);

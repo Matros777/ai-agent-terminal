@@ -170,6 +170,8 @@
       </div>
 
       <div class="composer">
+        <div id="bgShells" class="bg-shells" hidden></div>
+        <div id="bgShellLog" class="bg-shell-log" hidden></div>
         <button type="button" class="scroll-down" id="scrollDown" title="Scroll to bottom" aria-label="Scroll to bottom" data-i18n-title="scroll.down" data-i18n-aria="scroll.down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 9.5 12 16l6.5-6.5"/></svg></button>
         <div class="box" id="composerBox">
           <div class="attach-chips" id="attachChips" hidden></div>
@@ -606,6 +608,10 @@ const I18N = {
     "theme.metal": "Metallic",
     "settings.chatIndicator": "Chat indicator",
     "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Rubik cube (V22) — steel tiles, gold flashes (frame), 19 px. Applied to new messages.",
+    "shells.stop": "Stop",
+    "shells.clickLog": "Show log",
+    "shells.close": "Close",
+    "shells.logEmpty": "(empty)",
     "indicator.scan": "Scan — dots → terminal",
     "indicator.face": "Terminal face (V14)",
     "indicator.facecode": "Terminal face + code (V14)",
@@ -1114,6 +1120,10 @@ const I18N = {
     "theme.metal": "Металлик",
     "settings.chatIndicator": "Индикатор в чате",
     "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: кубик Рубика (V22) — стальные грани, золото (под рамку), 19 px. Применяется к новым сообщениям.",
+    "shells.stop": "Стоп",
+    "shells.clickLog": "Показать лог",
+    "shells.close": "Закрыть",
+    "shells.logEmpty": "(пусто)",
     "indicator.scan": "Scan — точки → терминал",
     "indicator.face": "Терминал с лицом (V14)",
     "indicator.facecode": "Терминал с лицом + код (V14)",
@@ -1888,6 +1898,7 @@ try {
     try { if(d && d.theme !== undefined) applyThemeSetting(d.theme); } catch(e){}
   }).catch(function(){});
 } catch(e){}
+try { if(typeof bgShellsRefresh === 'function') bgShellsRefresh(); } catch(e){}
 function stopAutoRead(){
   if(autoReadTimer){ try{ clearTimeout(autoReadTimer); }catch(e){} autoReadTimer = 0; }
   if(autoReadRaf){ try{ cancelAnimationFrame(autoReadRaf); }catch(e){} autoReadRaf = 0; }
@@ -2401,6 +2412,75 @@ try {
 } catch(e){}
 
 
+/* === ФОНОВЫЕ ОБОЛОЧКИ (background shell, как в OpenCode): маленькая вкладка с командой и кнопкой «Стоп» === */
+function bgShellShort(cmd){
+  cmd = String(cmd || '').replace(/\s+/g, ' ').trim();
+  return cmd.length > 44 ? (cmd.slice(0, 43) + '…') : cmd;
+}
+function bgShellsRender(list){
+  var host = document.getElementById('bgShells');
+  if(!host) return;
+  list = (list || []).filter(function(s){ return s && s.running; });
+  if(bgShellLogId && !list.some(function(s){ return String(s.id) === String(bgShellLogId); })) { try { bgShellLogClose(); } catch(e){} }
+  if(!list.length){ host.hidden = true; host.innerHTML = ''; return; }
+  host.hidden = false;
+  host.innerHTML = list.map(function(s){
+    var id = escapeHtml(String(s.id || ''));
+    return '<span class="bg-shell" data-id="' + id + '" title="' + escapeHtml(String(s.cmd || '') + ' — ' + t('shells.clickLog')) + '" onclick="bgShellOpenLog(\'' + id + '\')">'
+      + '<i class="bg-dot"></i><span class="bg-cmd">' + escapeHtml(bgShellShort(s.cmd)) + '</span>'
+      + '<button type="button" class="bg-stop" onclick="event.stopPropagation();bgShellStop(\'' + id + '\')">' + escapeHtml(t('shells.stop')) + '</button></span>';
+  }).join('');
+}
+async function bgShellsRefresh(){
+  try { var d = await (await fetch('/api/shells', {cache:'no-store'})).json(); bgShellsRender(d.shells || []); } catch(e){}
+}
+async function bgShellStop(id){
+  try {
+    var r = await fetch('/api/shells/kill', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
+    var d = await r.json();
+    if(d && d.shells) bgShellsRender(d.shells); else bgShellsRefresh();
+  } catch(e){ bgShellsRefresh(); }
+}
+/* клик по вкладке — показать лог фоновой оболочки (обновляется, пока панель открыта) */
+var bgShellLogId = null, bgShellLogTimer = 0;
+function bgShellLogPaint(id, d){
+  var panel = document.getElementById('bgShellLog');
+  if(!panel) return;
+  var head = panel.querySelector('.bg-log-head'), pre = panel.querySelector('.bg-log-pre');
+  if(head) head.innerHTML = '<span class="bg-log-id">' + escapeHtml(String(id)) + '</span>'
+    + '<span class="bg-log-cmd">' + escapeHtml(String((d && d.cmd) || '')) + '</span>'
+    + '<span class="bg-log-st">' + escapeHtml(d && d.running ? '●' : ('■ ' + (d && d.exit !== null && d.exit !== undefined ? d.exit : ''))) + '</span>'
+    + '<button type="button" class="bg-log-x" title="' + escapeHtml(t('shells.close')) + '" onclick="bgShellLogClose()">✕</button>';
+  if(pre){ pre.textContent = (d && d.text) ? d.text : t('shells.logEmpty'); pre.scrollTop = pre.scrollHeight; }
+}
+async function bgShellOpenLog(id){
+  var panel = document.getElementById('bgShellLog');
+  if(!panel) return;
+  if(bgShellLogId === id && !panel.hidden){ bgShellLogClose(); return; }
+  bgShellLogId = id;
+  panel.hidden = false;
+  if(!panel.querySelector('.bg-log-head')){
+    panel.innerHTML = '<div class="bg-log-head"></div><pre class="bg-log-pre"></pre>';
+  }
+  try {
+    var d = await (await fetch('/api/shells/logs?id=' + encodeURIComponent(id) + '&lines=200', {cache:'no-store'})).json();
+    bgShellLogPaint(id, d);
+  } catch(e){}
+  if(bgShellLogTimer) clearInterval(bgShellLogTimer);
+  bgShellLogTimer = setInterval(async function(){
+    if(!bgShellLogId) return;
+    try {
+      var d = await (await fetch('/api/shells/logs?id=' + encodeURIComponent(bgShellLogId) + '&lines=200', {cache:'no-store'})).json();
+      bgShellLogPaint(bgShellLogId, d);
+    } catch(e){}
+  }, 2000);
+}
+function bgShellLogClose(){
+  bgShellLogId = null;
+  if(bgShellLogTimer){ clearInterval(bgShellLogTimer); bgShellLogTimer = 0; }
+  var panel = document.getElementById('bgShellLog');
+  if(panel) panel.hidden = true;
+}
 function toolChip(s){
   const info = toolInfo(s.tool, s.args);
   const ok = !/^(ОШИБКА|error)/i.test(String(s.result || ''));
@@ -3153,6 +3233,8 @@ async function submit(){
       } else if(ev.type === 'mcp_propose'){
         ensureBot();
         try { addMcpProposalCard(ev.proposal, flowEl); } catch(e){}
+      } else if(ev.type === 'shells'){
+        try { bgShellsRender(ev.shells || []); } catch(e){}
       } else if(ev.type === 'text'){
         ensureBot();
         if(flowEl) toolFlowWorking(flowEl, false);
@@ -3170,6 +3252,7 @@ async function submit(){
       } else if(ev.type === 'steer'){
         freezeForSteer();
       } else if(ev.type === 'done'){
+        try { bgShellsRefresh(); } catch(e){}
         if(ev.chat_id) currentChatId = ev.chat_id;
         if(ev.assistant_mid && botMsg) botMsg.dataset.mid = ev.assistant_mid;
         if(ev.tokens && botMsg){ try{ renderMsgTokens(botMsg, ev.tokens); }catch(e){} }

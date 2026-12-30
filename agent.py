@@ -364,6 +364,12 @@ def hello():
 - write_file / read_file / list_dir / search_text / edit_file / glob — наоборот, от корня проекта, с префиксом workspace/: write_file {"path": "workspace/visuals/wizard.gif"}.
 - В ссылках и markdown-картинках для чата указывай путь от корня проекта: [файл](workspace/visuals/x.html), ![gif](workspace/visuals/x.gif). Никогда не ссылайся на workspace/workspace/....
 
+=== ФОНОВЫЕ ОБОЛОЧКИ (background shell) ===
+- Долгие процессы (скачивание большого файла, HTTP/dev-сервер, сборка, долгая конвертация) запускай в ФОНЕ: shell {"command": "...", "background": true} — вызов сразу вернёт id (sh-N), pid и путь к логу, процесс живёт после ответа. Добавь "persistent": true, если процесс нужен и после завершения задачи (сервер, который остаётся работать). ВАЖНО: одновременно можно держать только ОДНУ фоновую оболочку — перед новым запуском останови текущую (shell {"id": "sh-N", "action": "kill"}), если она больше не нужна.
+- Проверить/посмотреть лог/остановить: shell {"id": "sh-N", "action": "status"} | {"id": "sh-N", "action": "logs", "lines": 40} | {"id": "sh-N", "action": "kill"}; список всех: shell {"action": "list"}.
+- Решай сам, когда запускать в фоне: если команда может идти дольше ~20-30 с, или это сервер/процесс, который нужен после ответа. Для коротких быстрых команд (ls, cat, grep) background не нужен — обычный shell.
+- В чате у пользователя при этом появляется маленькая вкладка с командой и кнопкой «Стоп» — не оставляй мусорные процессы: после проверки сервер останавливай (action kill), если он больше не нужен.
+
 === ИСТОРИЯ ЧАТОВ (БАЗА) ===
 - История чатов хранится в SQLite-базе data/chats.db в КОНТЕЙНЕРЕ ПРИЛОЖЕНИЯ, а НЕ в песочнице агента (в sandbox она не смонтирована).
 - НЕ ищи историю чатов через shell / find / read_file — для доступа к истории используй только инструмент chat_history.
@@ -372,9 +378,9 @@ def hello():
 === ЛОКАЛЬНЫЕ HTML-СТРАНИЦЫ (ОБЯЗАТЕЛЬНО) ===
 - НИКОГДА не открывай локальные файлы через file:// в Playwright — протокол заблокирован (ошибка «Access to "file:" protocol is blocked»).
 - Чтобы открыть/проверить/сделать скриншот локальной HTML-страницы (только для себя, через Playwright):
-  1. Подними локальный сервер на СВОБОДНОМ порту 8099. НЕ используй порт 8020 — его занимает само приложение (будет «OSError: [Errno 98] Address already in use»). Команда: shell → `cd <папка> && python3 -m http.server 8099 --bind 127.0.0.1 &` (или `npx serve -p 8099`).
+  1. Подними локальный сервер на СВОБОДНОМ порту 8099 в фоне: shell {"command": "python3 -m http.server 8099 --bind 127.0.0.1", "background": true} (cwd уже workspace; или `npx serve -p 8099`) — НЕ используй порт 8020 (его занимает приложение).
   2. Открой через mcp_playwright_browser_navigate → `http://localhost:8099/<файл>.html`.
-  3. После проверки ОБЯЗАТЕЛЬНО останови сервер: `kill %1` или `pkill -f "http.server 8099"` — иначе он останется висеть и займёт порт.
+  3. После проверки ОБЯЗАТЕЛЬНО останови сервер: shell {"id": "<id из ответа>", "action": "kill"} — иначе он останется висеть и займёт порт.
 - Для пользователя ссылки на http://localhost/... НЕ давай: localhost — это его компьютер, а не контейнер, порты 80xx наружу не проброшены. В чате давай ссылку от корня проекта: `[имя.html](workspace/visuals/имя.html)` — она открывается во встроенном просмотре (Live preview) приложения.
 - Это правило действует всегда, без исключений — даже для быстрой проверки одной страницы.
 
@@ -503,6 +509,12 @@ IMPORTANT: generate_image does NOT generate GIFs or video — always a single st
 - write_file / read_file / list_dir / search_text / edit_file / glob — on the contrary, are relative to the project root, with the workspace/ prefix: write_file {"path": "workspace/visuals/wizard.gif"}.
 - In links and markdown images for the chat use a path from the project root: [file](workspace/visuals/x.html), ![gif](workspace/visuals/x.gif). Never link to workspace/workspace/....
 
+=== BACKGROUND SHELLS ===
+- Run long processes in the BACKGROUND (large downloads, HTTP/dev servers, builds, slow conversions): shell {"command": "...", "background": true} — returns at once with id (sh-N), pid and the log path; the process keeps running after the reply. Add "persistent": true if it must survive the end of the task (a server that should stay up). IMPORTANT: only ONE background shell can run at a time — stop the current one first (shell {"id": "sh-N", "action": "kill"}) if it is no longer needed.
+- Check / read the log / stop it: shell {"id": "sh-N", "action": "status"} | {"id": "sh-N", "action": "logs", "lines": 40} | {"id": "sh-N", "action": "kill"}; list all: shell {"action": "list"}.
+- Decide yourself when to go background: a command that may take longer than ~20-30 s, or a server/process needed after the answer. Short fast commands (ls, cat, grep) stay normal shell.
+- The chat shows a small tab with the command and a Stop button — do not leave junk processes: stop a server (action kill) after checking when it is not needed.
+
 === CHAT HISTORY (DATABASE) ===
 - The chat history is stored in the SQLite database data/chats.db in the APPLICATION CONTAINER, not in the agent sandbox (it is not mounted in the sandbox).
 - Do NOT look for it via shell / find / read_file — use only the chat_history tool to access the chat history.
@@ -511,9 +523,9 @@ IMPORTANT: generate_image does NOT generate GIFs or video — always a single st
 === LOCAL HTML PAGES (MANDATORY) ===
 - NEVER open local files via file:// in Playwright — the protocol is blocked (error “Access to "file:" protocol is blocked”).
 - To open/check/screenshot a local HTML page (for yourself, via Playwright):
-  1. Start a local server on a FREE port 8099. Do NOT use port 8020 — the app itself listens on it ("OSError: [Errno 98] Address already in use"). Command: shell → `cd <folder> && python3 -m http.server 8099 --bind 127.0.0.1 &` (or `npx serve -p 8099`).
+  1. Start a local server on a FREE port 8099 in the background: shell {"command": "python3 -m http.server 8099 --bind 127.0.0.1", "background": true} (cwd is already workspace; or `npx serve -p 8099`) — do NOT use port 8020 (the app itself listens on it).
   2. Open via mcp_playwright_browser_navigate → `http://localhost:8099/<file>.html`.
-  3. After checking, ALWAYS stop the server: `kill %1` or `pkill -f "http.server 8099"` — otherwise it keeps running and holds the port.
+  3. After checking, ALWAYS stop the server: shell {"id": "<id from the reply>", "action": "kill"} — otherwise it keeps running and holds the port.
 - NEVER give the user http://localhost/... links: localhost is their computer, not the container, and ports 80xx are not published. In chat give a link from the project root: `[name.html](workspace/visuals/name.html)` — it opens in the app's built-in viewer (Live preview).
 - This rule always applies, no exceptions — even for a quick check of a single page.
 
@@ -1752,6 +1764,12 @@ def _run_llm_cycle(user_message: str, log=print, emit=None, attachments=None, hi
         steps.append({"tool": tool, "args": args, "result": result})
         if emit is not None:
             emit({"type": "step", "step": {"tool": tool, "args": args, "result": result}})
+        if emit is not None and tool == "shell":
+            try:
+                import real_tools as _rt_shells
+                emit({"type": "shells", "shells": _rt_shells.bg_shell_snapshot()})
+            except Exception:
+                pass
         if tool in ("propose_mcp", "remove_mcp"):
             try:
                 _prop = mcp_client.take_unannounced_proposal()

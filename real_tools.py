@@ -942,12 +942,269 @@ def _popen_capture(argv, shell: bool, timeout: int, cwd=None, env=None, cap: int
     return proc.returncode, "".join(out_chunks), "".join(err_chunks), timed_out, bool(state["trunc"])
 
 
+
+# ================= ФОНОВЫЕ ОБОЛОЧКИ (background / persistent shell, как в OpenCode) =================
+BG_SHELL_MAX = 1                 # одновременно можно держать только ОДНУ фоновую оболочку
+BG_LOG_READ_CAP = 200_000        # символов лога, читаемых за раз (хвост)
+_BG_SHELLS: dict = {}            # id -> {id, pid, proc, cmd, started, log, persistent}
+_BG_SEQ = [0]
+_BG_LOCK = None
+
+
+def _bg_lock():
+    global _BG_LOCK
+    if _BG_LOCK is None:
+        import threading as _thr
+        _BG_LOCK = _thr.Lock()
+    return _BG_LOCK
+
+
+def _bg_logs_dir():
+    d = WORKSPACE_DIR / ".shells"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+    return d
+
+
+def bg_shell_snapshot() -> list:
+    """Список фоновых оболочек (для инструмента и UI): id, pid, cmd, started, persistent, running, exit, log."""
+    out = []
+    with _bg_lock():
+        items = list(_BG_SHELLS.values())
+    for s in items:
+        proc = s.get("proc")
+        rc = None
+        running = False
+        try:
+            if proc is not None:
+                rc = proc.poll()
+                running = rc is None
+        except Exception:
+            running = False
+        out.append({"id": s["id"], "pid": s.get("pid"), "cmd": s.get("cmd") or "",
+                    "started": s.get("started"), "persistent": bool(s.get("persistent")),
+                    "running": bool(running), "exit": rc, "log": s.get("log")})
+    out.sort(key=lambda x: x.get("started") or 0)
+    return out
+
+
+def bg_shell_kill(sid: str) -> str:
+    """Остановить фоновую оболочку (всю группу процессов)."""
+    sid = str(sid or "").strip()
+    with _bg_lock():
+        s = _BG_SHELLS.get(sid)
+    if not s:
+        return "ОШИБКА: фоновая оболочка %r не найдена. Список: shell({\"action\": \"list\"})" % sid
+    proc = s.get("proc")
+    pid = s.get("pid")
+    was = None
+    try:
+        if proc is not None:
+            was = proc.poll()
+    except Exception:
+        was = None
+    if was is None:
+        try:
+            if os.name == "posix" and pid:
+                try:
+                    os.killpg(os.getpgid(int(pid)), 9)
+                except Exception:
+                    pass
+            if proc is not None:
+                try:
+                    if proc.poll() is None:
+                        proc.kill()
+                except Exception:
+                    pass
+            if proc is not None:
+                try:
+                    proc.wait(timeout=3)
+                except Exception:
+                    pass
+        except Exception as e:
+            return "ОШИБКА остановки %s: %s" % (sid, e)
+    rc = None
+    try:
+        rc = proc.poll() if proc is not None else None
+    except Exception:
+        rc = None
+    return "Фоновая оболочка %s остановлена." % sid + (" (код выхода: %s)" % rc if rc is not None else "")
+
+
+def bg_shell_logs(sid: str, lines: int = 0) -> dict:
+    """Текст лога фоновой оболочки (для UI и инструмента). lines>0 — только последние N строк."""
+    sid = str(sid or "").strip()
+    with _bg_lock():
+        s = _BG_SHELLS.get(sid)
+    if not s:
+        return {"ok": False, "error": "not found", "id": sid}
+    proc = s.get("proc")
+    rc = None
+    running = False
+    try:
+        if proc is not None:
+            rc = proc.poll()
+            running = rc is None
+    except Exception:
+        pass
+    text = ""
+    try:
+        p = Path(s.get("log") or "")
+        if p.is_file():
+            data = p.read_bytes()[-BG_LOG_READ_CAP:]
+            text = data.decode("utf-8", "replace")
+            if lines and lines > 0:
+                text = "\n".join(text.splitlines()[-lines:])
+    except Exception as e:
+        text = "(ошибка чтения лога: %s)" % e
+    return {"ok": True, "id": sid, "cmd": s.get("cmd") or "", "running": bool(running), "exit": rc, "text": text}
+
+
+def _bg_shell_start(cmd: str, persistent: bool = False) -> str:
+    """Запустить команду в фоне (отдельная сессия, вывод в лог-файл) и вернуть id/pid/лог сразу."""
+    with _bg_lock():
+        alive = 0
+        for s in _BG_SHELLS.values():
+            try:
+                if s.get("proc") is not None and s["proc"].poll() is None:
+                    alive += 1
+            except Exception:
+                pass
+        if alive >= BG_SHELL_MAX:
+            cur_ids = []
+            for s in _BG_SHELLS.values():
+                try:
+                    if s.get("proc") is not None and s["proc"].poll() is None:
+                        cur_ids.append(s["id"])
+                except Exception:
+                    pass
+            return ("ОШИБКА: можно запустить только ОДНУ фоновую оболочку, а сейчас уже работает: %s. "
+                    "Останови её: shell({\"id\": \"%s\", \"action\": \"kill\"}) — или посмотри: "
+                    "shell({\"id\": \"%s\", \"action\": \"logs\"}) — и запусти новую." % (
+                        ", ".join(cur_ids) or "sh", (cur_ids or ["sh-1"])[0], (cur_ids or ["sh-1"])[0]))
+        _BG_SEQ[0] += 1
+        sid = "sh-%d" % _BG_SEQ[0]
+    log_dir = _bg_logs_dir()
+    log_path = log_dir / (sid + ".log")
+    sandbox_user = ""
+    if _isolate_shell_on():
+        sandbox_user, why = _sandbox_check()
+        if not sandbox_user:
+            return ("ОШИБКА: включена настройка «Изоляция shell», но изолированный пользователь "
+                    "недоступен в этом окружении (%s). Запусти агента в Docker-образе AI Agent Terminal "
+                    "или отключи настройку в Настройках → Общие." % why)
+    fh = None
+    try:
+        fh = open(log_path, "wb")
+        env = None
+        if sandbox_user:
+            import pwd as _pwd
+            _ent = _pwd.getpwnam(sandbox_user)
+            env = {
+                "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "HOME": _ent.pw_dir,
+                "USER": sandbox_user,
+                "LOGNAME": sandbox_user,
+                "LANG": "C.UTF-8",
+                "TERM": "xterm",
+            }
+            try:
+                _git_pref = _sandbox_git_env_prefix(sandbox_user)
+            except Exception:
+                _git_pref = "export GIT_TERMINAL_PROMPT=0; "
+            argv = ["sudo", "-n", "-H", "-u", sandbox_user, "sh", "-c",
+                    "umask " + _workspace_umask() + "; export PYTHONUNBUFFERED=1; " + _git_pref + cmd]
+            use_shell = False
+        else:
+            argv = (("umask " + _workspace_umask() + "; export GIT_TERMINAL_PROMPT=0; export PYTHONUNBUFFERED=1; ") + cmd) if os.name == "posix" else cmd
+            use_shell = True
+        proc = subprocess.Popen(
+            argv, shell=use_shell, stdin=subprocess.DEVNULL,
+            stdout=fh, stderr=subprocess.STDOUT, cwd=str(WORKSPACE_DIR), env=env,
+            start_new_session=(os.name == "posix"),
+        )
+        fh.close()
+    except Exception as e:
+        try:
+            if fh is not None:
+                fh.close()
+        except Exception:
+            pass
+        return "ОШИБКА запуска в фоне: %s" % e
+    with _bg_lock():
+        _BG_SHELLS[sid] = {"id": sid, "pid": proc.pid, "proc": proc, "cmd": cmd,
+                           "started": time.time(), "log": str(log_path), "persistent": bool(persistent)}
+    rel_log = ".shells/%s.log" % sid
+    return ("Запущено в фоне: id=%s, pid=%s%s\n"
+            "Лог: workspace/%s\n"
+            "Статус: shell({\"id\": \"%s\", \"action\": \"status\"}) | лог: shell({\"id\": \"%s\", \"action\": \"logs\"}) | "
+            "стоп: shell({\"id\": \"%s\", \"action\": \"kill\"}) | список: shell({\"action\": \"list\"})\n"
+            "Процесс живёт после ответа%s; в чате у пользователя вкладка с кнопкой «Стоп»." % (
+                sid, proc.pid, (" (persistent)" if persistent else ""), rel_log, sid, sid, sid,
+                ", пока его не остановить или не перезапустится контейнер" if persistent else ""))
+
+
+def _bg_shell_action(args: dict) -> str:
+    """Действия с фоновыми оболочками: list / status / logs / kill."""
+    action = str(args.get("action") or "").strip().lower()
+    sid = str(args.get("id") or "").strip()
+    if not action:
+        action = "status" if sid else "list"
+    if action == "list":
+        snap = bg_shell_snapshot()
+        if not snap:
+            return "Фоновых оболочек нет."
+        lines = ["Фоновые оболочки (%d):" % len(snap)]
+        for s in snap:
+            st = "работает" if s["running"] else ("завершена (код %s)" % s["exit"])
+            lines.append("- %s | pid %s | %s | %s | %s" % (s["id"], s["pid"], st, (s.get("cmd") or "")[:120], s.get("log")))
+        return "\n".join(lines)
+    if not sid:
+        return "ОШИБКА: нужен id фоновой оболочки (например \"sh-1\"). Список: shell({\"action\": \"list\"})"
+    with _bg_lock():
+        s = _BG_SHELLS.get(sid)
+    if not s:
+        return "ОШИБКА: фоновая оболочка %s не найдена. Список: shell({\"action\": \"list\"})" % sid
+    proc = s.get("proc")
+    rc = None
+    running = False
+    try:
+        if proc is not None:
+            rc = proc.poll()
+            running = rc is None
+    except Exception:
+        pass
+    if action == "status":
+        return "%s: %s | pid %s | %s | лог: %s" % (
+            sid, "работает" if running else ("завершена (код %s)" % rc), s.get("pid"), (s.get("cmd") or "")[:160], s.get("log"))
+    if action == "logs":
+        try:
+            lines_n = int(args.get("lines") or 0)
+        except Exception:
+            lines_n = 0
+        res = bg_shell_logs(sid, lines_n)
+        if not res.get("ok"):
+            return "ОШИБКА: фоновая оболочка %s не найдена." % sid
+        txt = res.get("text") or ""
+        if not txt.strip():
+            txt = "(пусто)"
+        head = "Лог %s (%s, %s):" % (sid, "работает" if res.get("running") else ("завершена (код %s)" % res.get("exit")), s.get("log"))
+        return head + "\n" + txt[-BG_LOG_READ_CAP:]
+    if action == "kill":
+        return bg_shell_kill(sid)
+    return "ОШИБКА: неизвестное action=%r (можно: list, status, logs, kill)" % action
+
+
 def tool_shell(args: dict) -> str:
-    """Выполнить shell-команду и вернуть вывод."""
+    """Выполнить shell-команду (обычный или фоновый режим) и вернуть вывод."""
+    _act = str(args.get("action") or "").strip().lower()
+    if _act in ("list", "status", "logs", "kill") or (args.get("id") and not args.get("command")):
+        return _bg_shell_action(args)
     cmd = args.get("command", "").strip()
     if not cmd:
         return "ОШИБКА: пустая команда"
-    timeout = min(int(args.get("timeout", 30)), 120)
 
     # защита опасных команд
     try:
@@ -961,6 +1218,12 @@ def tool_shell(args: dict) -> str:
                 return ("ЗАБЛОКИРОВАНО (Approvals): команда выглядит опасной — "
                         "нужно подтверждение пользователя. Попроси подтвердить вручную "
                         "или отключи Approvals в Настройках → Общие.")
+
+    if args.get("background"):
+        return _bg_shell_start(cmd, bool(args.get("persistent")))
+
+    timeout = min(int(args.get("timeout", 30)), 120)
+
     sandbox_user = ""
     if _isolate_shell_on():
         sandbox_user, why = _sandbox_check()
@@ -2773,8 +3036,8 @@ def tool_git_commit(args: dict) -> str:
 TOOLS: dict[str, dict[str, Any]] = {
     "shell": {
         "fn": tool_shell,
-        "description": "Выполнить shell-команду (cwd = workspace; пути относительно workspace, без префикса workspace/)",
-        "args": '{"command": "...", "timeout": 30}',
+        "description": "Выполнить shell-команду (cwd = workspace; пути относительно workspace, без префикса workspace/). Обычный запуск ждёт конца (timeout 30 по умолчанию, макс 120с). background=true — запустить в фоне (HTTP-сервер, долгое скачивание, сборка) и сразу получить id/pid/лог; одновременно допускается только ОДНА фоновая оболочка (сначала останови текущую: action=kill); persistent=true — не убивать после задачи. Управление фоновой оболочкой: action=list (список), action=status/logs/kill + id. В чате у пользователя появляется вкладка с кнопкой «Стоп».",
+        "args": '{"command": "...", "timeout": 30} | {"command": "...", "background": true, "persistent": false} | {"action": "list"} | {"id": "sh-1", "action": "status"|"logs"|"kill"}',
     },
     "read_file": {
         "fn": tool_read_file,

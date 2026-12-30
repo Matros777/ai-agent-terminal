@@ -1708,6 +1708,16 @@ class Handler(SimpleHTTPRequestHandler):
             auth.revoke(self._cookie(SESSION_COOKIE))
             return self._json_cookie({"ok": True}, clear=True)
 
+        if self.path == "/api/shells/kill":
+            data = self._body()
+            vid = str((data or {}).get("id") or "").strip()
+            try:
+                import real_tools as _rt
+                res = _rt.bg_shell_kill(vid)
+                return self._json({"ok": True, "result": res, "shells": _rt.bg_shell_snapshot()})
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+
         if self.path == "/api/settings":
             _patch = self._body()
             _s_res = settings.save(_patch)
@@ -2365,6 +2375,26 @@ class Handler(SimpleHTTPRequestHandler):
 
         if _path == "/api/settings":
             return self._json(settings.load())
+
+        if _path == "/api/shells":
+            try:
+                import real_tools as _rt
+                return self._json({"shells": _rt.bg_shell_snapshot()})
+            except Exception as e:
+                return self._json({"shells": [], "error": str(e)})
+
+        if _path == "/api/shells/logs":
+            _qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            _sid = ((_qs.get("id") or [""])[0] or "").strip()
+            try:
+                _ln = int((_qs.get("lines") or ["200"])[0])
+            except Exception:
+                _ln = 200
+            try:
+                import real_tools as _rt
+                return self._json(_rt.bg_shell_logs(_sid, _ln))
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)})
 
         if _path == "/api/update/check":
             _uqs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
