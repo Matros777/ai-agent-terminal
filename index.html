@@ -3032,7 +3032,7 @@ function orbCube2Draw(cv, t, kind){
     }
   }
   var move = st.move;
-  var cx = S/2, cy = S/2, k = (S * 0.47) / _CB2_RAD;
+  var cx = S/2, cy = S/2, k = S * 0.30;   /* как у V22 (rubikgd2): k = S*0.30 — иначе кубик V23 рисуется на ~40% меньше своего бокса */
   var ay = tt * 0.30, axr = 0.62 + Math.sin(tt * 0.23) * 0.10, roll = tt * 0.16;
   var cyw = Math.cos(ay), syw = Math.sin(ay), cxw = Math.cos(axr), sxw = Math.sin(axr);
   var ckl = Math.cos(roll), skl = Math.sin(roll);
