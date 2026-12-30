@@ -29,7 +29,7 @@ DEFAULTS = {
     "compact_batch": 128,     # после скольких несжатых сообщений предлагать сжатие (128 / 256 / 500 ...)
     "autoread": 1,            # автопрокрутка ответа (авто-чтение): 0 = выкл (стриминговая печать), 1 = 1×, 1.5, 2, 3, 4 = быстрее
     "field_glow": True,       # подсветка рамки поля ввода (по умолчанию включена; кнопки Stop/микрофон не зависят)
-    "chat_indicator": "rubikgd2",  # индикатор «работает» в чате (по умолчанию — кубик Рубика V22, стальные грани, золото под рамку, 19px): scan (V12) | face (V14 глаза) | facecode (V14 глаза → код) | grid (V11 METAL GRID) | classic (шарик) | cortex (V7 CORTEX) | quantum (V8 QUANTUM) | globe (V9 GLOBE 3D) | goldorb (V19 GOLD ORB) | ds4 (Death Star D4 PULSE) | dstalk (D4 TALK — глаза) | ds8 (ACTOR TERMINAL — прямоугольник с глазами)
+    "chat_indicator": "cube2gd",  # индикатор «работает» в чате (по умолчанию — кубик Рубика V22, стальные грани, золото под рамку, 19px): scan (V12) | face (V14 глаза) | facecode (V14 глаза → код) | grid (V11 METAL GRID) | classic (шарик) | cortex (V7 CORTEX) | quantum (V8 QUANTUM) | globe (V9 GLOBE 3D) | goldorb (V19 GOLD ORB) | ds4 (Death Star D4 PULSE) | dstalk (D4 TALK — глаза) | ds8 (ACTOR TERMINAL — прямоугольник с глазами)
     "chat_indicator_migrated": False,  # внутр. флаг: однократная миграция старого дефолта индикатора dstalk -> rubikgd2
     "theme": "gold",           # тема акцента: gold (золото, по умолчанию) | metal (металлик)
     "mcp_auto_install": False,  # True = модель может ставить MCP без подтверждения в чате
@@ -148,8 +148,8 @@ def load() -> dict:
                 for k in DEFAULTS:
                     if k in data:
                         out[k] = data[k]
-                # однократная миграция: старый дефолт индикатора dstalk -> новый дефолт rubikgd2
-                if out.get("chat_indicator") == "dstalk" and not data.get("chat_indicator_migrated"):
+                # однократная миграция старых дефолтов индикатора (dstalk, rubikgd2) -> новый дефолт cube2gd
+                if out.get("chat_indicator") in ("dstalk", "rubikgd2") and not data.get("chat_indicator_migrated"):
                     out["chat_indicator"] = DEFAULTS["chat_indicator"]
         except Exception:
             pass
@@ -179,6 +179,7 @@ def save(patch: dict) -> dict:
             _ci = "rubikgd"             # ключ из v0.1.139 -> кубик с гранями под рамку
         if _ci in ("scan", "face", "facecode", "grid", "classic", "cortex", "quantum",
                    "goldgrid", "rubiksv", "rubikgd", "rubiksv2", "rubikgd2",
+                   "cube2sv", "cube2gd",
                    "goldorb", "ds4", "dstalk", "ds8"):
             cur["chat_indicator"] = _ci
         else:

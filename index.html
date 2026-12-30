@@ -619,7 +619,7 @@ const I18N = {
     "theme.gold": "Gold (default)",
     "theme.metal": "Metallic",
     "settings.chatIndicator": "Chat indicator",
-    "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Rubik cube (V22) — steel tiles, gold flashes (frame), 19 px. Applied to new messages.",
+    "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Rubik cube (V23) — metal tiles, frame-color flashes, 19 px (18 px desktop / 20 px mobile). Applied to new messages.",
     "shells.stop": "Stop",
     "shells.clickLog": "Show log",
     "shells.close": "Close",
@@ -1143,7 +1143,7 @@ const I18N = {
     "theme.gold": "Золото (по умолчанию)",
     "theme.metal": "Металлик",
     "settings.chatIndicator": "Индикатор в чате",
-    "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: кубик Рубика (V22) — стальные грани, золото (под рамку), 19 px. Применяется к новым сообщениям.",
+    "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: кубик Рубика (V23) — металлические грани, цвет рамки подсветки, 19 px (18 px десктоп / 20 px мобилка). Применяется к новым сообщениям.",
     "shells.stop": "Стоп",
     "shells.clickLog": "Показать лог",
     "shells.close": "Закрыть",
@@ -1877,11 +1877,11 @@ function applyFieldGlowSetting(v){
   try { applyComposerGlow(); } catch(e){}
 }
 /* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
-let chatIndicator = 'rubikgd2';
+let chatIndicator = 'cube2gd';
 function applyChatIndicatorSetting(v){
   if (v === 'globe') v = 'goldgrid';   /* старый ключ Globe 3D (V9) -> Gold grid (V20) */
   if (v === 'rubik') v = 'rubikgd';    /* ключ из v0.1.139 -> кубик с гранями под рамку */
-  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'goldgrid' || v === 'rubiksv' || v === 'rubikgd' || v === 'rubiksv2' || v === 'rubikgd2' || v === 'cube2sv' || v === 'cube2gd' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'rubikgd2';
+  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'goldgrid' || v === 'rubiksv' || v === 'rubikgd' || v === 'rubiksv2' || v === 'rubikgd2' || v === 'cube2sv' || v === 'cube2gd' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'cube2gd';
 }
 /* настройка «Тема» (theme, по умолчанию gold): gold | metal | metal-dark — весь золотистый акцент → металлик */
 let appTheme = 'gold';
@@ -6495,8 +6495,8 @@ function orbHtmlFor(k){
 }
 var INDICATOR_KEYS = ['scan', 'face', 'facecode', 'grid', 'classic', 'cortex', 'quantum', 'goldgrid', 'rubiksv', 'rubikgd', 'rubiksv2', 'rubikgd2', 'cube2sv', 'cube2gd', 'goldorb', 'ds4', 'dstalk', 'ds8'];
 function indicatorPickerHtml(sel){
-  sel = String(sel || 'rubikgd2');
-  if(INDICATOR_KEYS.indexOf(sel) < 0) sel = 'rubikgd2';
+  sel = String(sel || 'cube2gd');
+  if(INDICATOR_KEYS.indexOf(sel) < 0) sel = 'cube2gd';
   var opts = INDICATOR_KEYS.map(function(k){
     return '<button type="button" class="ind-opt' + (k === sel ? ' active' : '') + '" role="option" aria-selected="' + (k === sel ? 'true' : 'false') + '" data-k="' + k + '" onclick="pickIndicator(\'' + k + '\')">'
       + '<span class="ind-opt-orb">' + orbHtmlFor(k) + '</span>'
@@ -6839,7 +6839,7 @@ async function saveGeneral(){
     compact_batch: parseInt((document.getElementById('sgCompactBatch') || {}).value || '128', 10),
     autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
     field_glow: ((document.getElementById('sgFieldGlow') || {}).value || '1') === '1',
-    chat_indicator: ((document.getElementById('sgIndicator') || {}).value || 'rubikgd2'),
+    chat_indicator: ((document.getElementById('sgIndicator') || {}).value || 'cube2gd'),
     theme: ((document.getElementById('sgTheme') || {}).value || 'gold'),
     chrome_cdp_url: ((document.getElementById('sgCdpUrl') || {}).value || '').trim(),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
