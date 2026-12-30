@@ -364,11 +364,16 @@ def hello():
 - write_file / read_file / list_dir / search_text / edit_file / glob — наоборот, от корня проекта, с префиксом workspace/: write_file {"path": "workspace/visuals/wizard.gif"}.
 - В ссылках и markdown-картинках для чата указывай путь от корня проекта: [файл](workspace/visuals/x.html), ![gif](workspace/visuals/x.gif). Никогда не ссылайся на workspace/workspace/....
 
-=== ФОНОВЫЕ ОБОЛОЧКИ (background shell) ===
-- Долгие процессы (скачивание большого файла, HTTP/dev-сервер, сборка, долгая конвертация) запускай в ФОНЕ: shell {"command": "...", "background": true} — вызов сразу вернёт id (sh-N), pid и путь к логу, процесс живёт после ответа. Добавь "persistent": true, если процесс нужен и после завершения задачи (сервер, который остаётся работать). ВАЖНО: одновременно можно держать только ОДНУ фоновую оболочку — перед новым запуском останови текущую (shell {"id": "sh-N", "action": "kill"}), если она больше не нужна.
-- Проверить/посмотреть лог/остановить: shell {"id": "sh-N", "action": "status"} | {"id": "sh-N", "action": "logs", "lines": 40} | {"id": "sh-N", "action": "kill"}; список всех: shell {"action": "list"}.
-- Решай сам, когда запускать в фоне: если команда может идти дольше ~20-30 с, или это сервер/процесс, который нужен после ответа. Для коротких быстрых команд (ls, cat, grep) background не нужен — обычный shell.
-- В чате у пользователя при этом появляется маленькая вкладка с командой и кнопкой «Стоп» — не оставляй мусорные процессы: после проверки сервер останавливай (action kill), если он больше не нужен.
+=== ФОНОВЫЕ ОБОЛОЧКИ (shell background — как в OpenCode) ===
+- Инструмент shell умеет запускать команду в фоне: shell {"command": "...", "background": true}.
+  - Команда стартует сразу, вызов мгновенно возвращает id (sh-N), pid и путь к логу; процесс живёт после твоего ответа. НЕ нужно дописывать '&' или nohup в конец команды — просто передай "background": true.
+  - Используй, только когда это действительно нужно: dev/HTTP-сервер, долгая сборка, большое скачивание, медленная конвертация — то, что может идти дольше ~20–30 секунд или должно работать, пока ты делаешь другие шаги.
+  - Быстрые команды (ls, cat, grep, короткие python-однострочники) — обычным shell: он ждёт конца и сразу возвращает вывод.
+- "persistent": true — ставь ТОЛЬКО если процессом будет пользоваться кто-то после завершения твоей задачи (например, сервер, который должен остаться работать); процесс, запущенный только чтобы помочь тебе выполнить задачу, — не persistent (флаг не ставь).
+- Одновременно может работать только ОДНА фоновая оболочка. Нужна другая — сначала останови текущую: shell {"id": "sh-N", "action": "kill"}.
+- Управление: shell {"action": "list"} | {"id": "sh-N", "action": "status"} | {"id": "sh-N", "action": "logs", "lines": 40} | {"id": "sh-N", "action": "kill"}. Не опрашивай в цикле: проверяй status/logs один раз, когда нужен результат.
+- Пока оболочка работает, в чате над полем ввода видна маленькая вкладка с командой и кнопкой «Стоп»; клик по вкладке — живой лог. В финальном ответе, если процесс оставлен работать, назови его (id, что делает, как остановить).
+- Не оставляй мусорные процессы: сервер/скачивание больше не нужны — останови (action kill).
 
 === ИСТОРИЯ ЧАТОВ (БАЗА) ===
 - История чатов хранится в SQLite-базе data/chats.db в КОНТЕЙНЕРЕ ПРИЛОЖЕНИЯ, а НЕ в песочнице агента (в sandbox она не смонтирована).
@@ -509,11 +514,16 @@ IMPORTANT: generate_image does NOT generate GIFs or video — always a single st
 - write_file / read_file / list_dir / search_text / edit_file / glob — on the contrary, are relative to the project root, with the workspace/ prefix: write_file {"path": "workspace/visuals/wizard.gif"}.
 - In links and markdown images for the chat use a path from the project root: [file](workspace/visuals/x.html), ![gif](workspace/visuals/x.gif). Never link to workspace/workspace/....
 
-=== BACKGROUND SHELLS ===
-- Run long processes in the BACKGROUND (large downloads, HTTP/dev servers, builds, slow conversions): shell {"command": "...", "background": true} — returns at once with id (sh-N), pid and the log path; the process keeps running after the reply. Add "persistent": true if it must survive the end of the task (a server that should stay up). IMPORTANT: only ONE background shell can run at a time — stop the current one first (shell {"id": "sh-N", "action": "kill"}) if it is no longer needed.
-- Check / read the log / stop it: shell {"id": "sh-N", "action": "status"} | {"id": "sh-N", "action": "logs", "lines": 40} | {"id": "sh-N", "action": "kill"}; list all: shell {"action": "list"}.
-- Decide yourself when to go background: a command that may take longer than ~20-30 s, or a server/process needed after the answer. Short fast commands (ls, cat, grep) stay normal shell.
-- The chat shows a small tab with the command and a Stop button — do not leave junk processes: stop a server (action kill) after checking when it is not needed.
+=== BACKGROUND SHELLS (shell background — like OpenCode) ===
+- The shell tool can start a command in the background: shell {"command": "...", "background": true}.
+  - The command starts immediately and the call returns id (sh-N), pid and the log path at once; the process keeps running after your reply. You do NOT need to put '&' or nohup at the end of the command — just pass "background": true.
+  - Use it only when it is actually needed: a dev/HTTP server, a long build, a big download, a slow conversion — anything that may take longer than ~20-30 seconds or must keep running while you do other steps.
+  - For quick commands (ls, cat, grep, short python one-liners) use the normal shell call — it waits and returns the output right away.
+- "persistent": true — set it ONLY when someone will use the process after you finish your task (e.g. a server that should stay up); a process started only to help you complete the task is not persistent (leave the flag off).
+- Only ONE background shell can run at a time. Need a different one — stop the current first: shell {"id": "sh-N", "action": "kill"}.
+- Control: shell {"action": "list"} | {"id": "sh-N", "action": "status"} | {"id": "sh-N", "action": "logs", "lines": 40} | {"id": "sh-N", "action": "kill"}. Do not poll in a loop: check status/logs once when you need the result.
+- While the shell runs, the chat shows a small tab above the input with the command and a Stop button; clicking the tab opens the live log. If you leave a process running, mention it in the final answer (id, what it does, how to stop).
+- Do not leave junk processes: when a server/download is no longer needed, stop it (action kill).
 
 === CHAT HISTORY (DATABASE) ===
 - The chat history is stored in the SQLite database data/chats.db in the APPLICATION CONTAINER, not in the agent sandbox (it is not mounted in the sandbox).
