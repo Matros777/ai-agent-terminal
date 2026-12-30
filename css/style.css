@@ -4701,7 +4701,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 @media (hover: none) { .ci-more { opacity: 1; } }
 
 .chat-menu {
-  position: fixed; z-index: 10040; min-width: 176px; padding: 4px;
+  position: fixed; z-index: 10040; min-width: 212px; padding: 4px;
   background: var(--surface-1); border: 1px solid var(--line-1);
   border-radius: var(--r-m); box-shadow: var(--sh-2), var(--inset-hi);
 }

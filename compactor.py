@@ -123,14 +123,20 @@ def cancel(chat_id):
         return False
 
 
-def compact_chat(chat_id, model=None, log=_log):
-    """Сжать ровно batch_size() самых старых несжатых сообщений в ОДНО саммари (запускается по подтверждению)."""
+def compact_chat(chat_id, model=None, log=_log, force=False):
+    """Сжать ровно batch_size() самых старых несжатых сообщений в ОДНО саммари (запускается по подтверждению).
+    force=True — ручной «Компакт» из меню чата: сжать ВСЕ несжатые сообщения чата (без порога batch_size)."""
     import agent
     stats = {"chat_id": chat_id, "compacted": 0, "summaries": 0, "left": 0, "error": ""}
     chats.set_compact_pending(chat_id, False)
     b = batch_size()
     msgs = chats.uncompacted_messages(chat_id)
+    if force:
+        b = len(msgs)
     stats["left"] = len(msgs)
+    if force and b < 2:
+        stats["error"] = "недостаточно сообщений для сжатия (нужно хотя бы 2)"
+        return stats
     if len(msgs) < b:
         return stats
     batch = msgs[:b]

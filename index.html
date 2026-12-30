@@ -287,6 +287,8 @@
   <!-- Маленькое меню чата (⋮): переименовать / удалить -->
   <div class="chat-menu" id="chatMenu" hidden>
     <button type="button" class="cm-item" id="cmRename" onclick="chatMenuRename()">Rename</button>
+    <button type="button" class="cm-item" id="cmCompact" onclick="chatMenuCompact()">Compact</button>
+    <button type="button" class="cm-item" id="cmCarry" onclick="chatMenuCarry()">Move to a new chat</button>
     <button type="button" class="cm-item danger" id="cmDelete" onclick="chatMenuDelete()">Delete</button>
   </div>
 
@@ -477,6 +479,16 @@ const I18N = {
     "chats.renamePh": "Chat title",
     "chats.save": "Save",
     "chats.renameFail": "Could not rename: ",
+    "chats.compact": "Compact history",
+    "chats.compactTitle": "Compact this chat?",
+    "chats.compactText": "All uncompacted messages will be folded into a short summary and hidden in the chat. The model keeps remembering the last messages according to the context settings.",
+    "chats.compactOk": "Compact",
+    "chats.compactFail": "Could not compact: ",
+    "chats.carry": "Move to a new chat",
+    "chats.carryTitle": "Move context to a new chat?",
+    "chats.carryText": "A new chat will be created and the last messages of this chat will be carried over to it - as many as the context setting loads into the model.",
+    "chats.carryOk": "Move",
+    "chats.carryFail": "Could not move: ",
     "chats.error": "Error: ",
     "chats.searchFallback": "chat",
     "chats.nothingFound": "Nothing found",
@@ -989,6 +1001,16 @@ const I18N = {
     "chats.renamePh": "Название чата",
     "chats.save": "Сохранить",
     "chats.renameFail": "Не удалось переименовать: ",
+    "chats.compact": "Компакт (сжать историю)",
+    "chats.compactTitle": "Сжать историю чата?",
+    "chats.compactText": "Все несжатые сообщения свернутся в краткое резюме и скроются в чате. Модель продолжит помнить последние сообщения по настройке контекста.",
+    "chats.compactOk": "Сжать",
+    "chats.compactFail": "Не удалось сжать: ",
+    "chats.carry": "Перенести в новый чат",
+    "chats.carryTitle": "Перенести контекст в новый чат?",
+    "chats.carryText": "Создастся новый чат; в него перенесутся последние сообщения этого чата - столько, сколько настроено загружать в контекст модели.",
+    "chats.carryOk": "Перенести",
+    "chats.carryFail": "Не удалось перенести: ",
     "chats.error": "Ошибка: ",
     "chats.searchFallback": "чат",
     "chats.nothingFound": "Ничего не найдено",
@@ -5349,6 +5371,9 @@ function chatMenu(ev, id, btn){
   const rn = document.getElementById('cmRename'), dl = document.getElementById('cmDelete');
   if(rn) rn.textContent = t('chats.rename');
   if(dl) dl.textContent = t('chats.delete');
+  const cp = document.getElementById('cmCompact'), cr = document.getElementById('cmCarry');
+  if(cp) cp.textContent = t('chats.compact');
+  if(cr) cr.textContent = t('chats.carry');
   m.hidden = false;
   const r = btn.getBoundingClientRect();
   const mw = m.offsetWidth || 176, mh = m.offsetHeight || 78;
@@ -5404,6 +5429,48 @@ function chatMenuDelete(){
   closeChatMenu();
   if(!id) return;
   deleteChat(null, id);
+}
+
+/* --- ⋮ меню: компакт (сжать историю вручную) и перенос контекста в новый чат --- */
+async function chatMenuCompact(){
+  const id = chatMenuId;
+  closeChatMenu();
+  if(!id) return;
+  const ok = await askConfirm({
+    title: t('chats.compactTitle'),
+    text: t('chats.compactText'),
+    ok: t('chats.compactOk'),
+    cancel: t('common.cancel'),
+    okClass: 'primary'
+  });
+  if(!ok) return;
+  try{
+    const r = await fetch('/api/chats/compact', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: id, manual: true})});
+    const d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || d.ok === false){ alert(t('chats.compactFail') + (d.error || ('HTTP ' + r.status))); }
+  }catch(e){ alert(t('chats.compactFail') + e); }
+  if(currentChatId === id) openChat(id); else loadChats();
+}
+async function chatMenuCarry(){
+  const id = chatMenuId;
+  closeChatMenu();
+  if(!id) return;
+  const ok = await askConfirm({
+    title: t('chats.carryTitle'),
+    text: t('chats.carryText'),
+    ok: t('chats.carryOk'),
+    cancel: t('common.cancel'),
+    okClass: 'primary'
+  });
+  if(!ok) return;
+  try{
+    const r = await fetch('/api/chats/carry', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({chat_id: id})});
+    const d = await r.json().catch(function(){ return {}; });
+    if(r.ok && d.ok && d.chat_id){ await openChat(d.chat_id); try{ loadChats(); }catch(e){} return; }
+    alert(t('chats.carryFail') + (d.error || ('HTTP ' + r.status)));
+  }catch(e){ alert(t('chats.carryFail') + e); }
 }
 
 /* --- тематическое окно ввода (askPrompt) --- */

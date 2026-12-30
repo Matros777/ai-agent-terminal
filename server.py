@@ -2122,13 +2122,15 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"ok": True})
 
         if self.path == "/api/chats/compact":
-            # Подтверждение сжатия: сжать ровно 128 самых старых несжатых сообщений (текущая модель)
-            cid = (self._body().get("chat_id") or "").strip()
+            # Подтверждение сжатия: сжать ровно 128 самых старых несжатых сообщений (текущая модель).
+            # manual=true (пункт «Компакт» в меню чата) — сжать все несжатые сообщения чата, без порога.
+            _data = self._body()
+            cid = (_data.get("chat_id") or "").strip()
             if not cid:
                 return self._json({"ok": False, "error": "Нужен chat_id"}, 400)
             try:
                 import compactor
-                st = compactor.compact_chat(cid, model=get_model())
+                st = compactor.compact_chat(cid, model=get_model(), force=bool(_data.get("manual")))
                 return self._json({"ok": not st.get("error"), "stats": st, "error": st.get("error") or ""})
             except Exception as e:
                 return self._json({"ok": False, "error": str(e)}, 500)
