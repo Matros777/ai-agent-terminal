@@ -605,7 +605,7 @@ const I18N = {
     "theme.gold": "Gold (default)",
     "theme.metal": "Metallic",
     "settings.chatIndicator": "Chat indicator",
-    "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Death Star D4 TALK. Applied to new messages.",
+    "settings.chatIndicatorHint": "Animation shown while the agent is working (chat bubble and the tool flow row). Default: Rubik cube (V22) — steel tiles, gold flashes (frame), 19 px. Applied to new messages.",
     "indicator.scan": "Scan — dots → terminal",
     "indicator.face": "Terminal face (V14)",
     "indicator.facecode": "Terminal face + code (V14)",
@@ -1113,7 +1113,7 @@ const I18N = {
     "theme.gold": "Золото (по умолчанию)",
     "theme.metal": "Металлик",
     "settings.chatIndicator": "Индикатор в чате",
-    "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: Death Star D4 TALK. Применяется к новым сообщениям.",
+    "settings.chatIndicatorHint": "Анимация, пока агент работает (пузырь в чате и строка инструментов). По умолчанию: кубик Рубика (V22) — стальные грани, золото (под рамку), 19 px. Применяется к новым сообщениям.",
     "indicator.scan": "Scan — точки → терминал",
     "indicator.face": "Терминал с лицом (V14)",
     "indicator.facecode": "Терминал с лицом + код (V14)",
@@ -1841,11 +1841,11 @@ function applyFieldGlowSetting(v){
   try { applyComposerGlow(); } catch(e){}
 }
 /* настройка «Индикатор в чате» (chat_indicator, по умолчанию SCAN — три точки → терминал) */
-let chatIndicator = 'dstalk';
+let chatIndicator = 'rubikgd2';
 function applyChatIndicatorSetting(v){
   if (v === 'globe') v = 'goldgrid';   /* старый ключ Globe 3D (V9) -> Gold grid (V20) */
   if (v === 'rubik') v = 'rubikgd';    /* ключ из v0.1.139 -> кубик с гранями под рамку */
-  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'goldgrid' || v === 'rubiksv' || v === 'rubikgd' || v === 'rubiksv2' || v === 'rubikgd2' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'dstalk';
+  chatIndicator = (v === 'face' || v === 'facecode' || v === 'grid' || v === 'goldgrid' || v === 'rubiksv' || v === 'rubikgd' || v === 'rubiksv2' || v === 'rubikgd2' || v === 'classic' || v === 'cortex' || v === 'quantum' || v === 'goldorb' || v === 'ds4' || v === 'dstalk' || v === 'ds8' || v === 'scan') ? v : 'rubikgd2';
 }
 /* настройка «Тема» (theme, по умолчанию gold): gold | metal | metal-dark — весь золотистый акцент → металлик */
 let appTheme = 'gold';
@@ -6171,8 +6171,8 @@ function orbHtmlFor(k){
 }
 var INDICATOR_KEYS = ['scan', 'face', 'facecode', 'grid', 'classic', 'cortex', 'quantum', 'goldgrid', 'rubiksv', 'rubikgd', 'rubiksv2', 'rubikgd2', 'goldorb', 'ds4', 'dstalk', 'ds8'];
 function indicatorPickerHtml(sel){
-  sel = String(sel || 'dstalk');
-  if(INDICATOR_KEYS.indexOf(sel) < 0) sel = 'dstalk';
+  sel = String(sel || 'rubikgd2');
+  if(INDICATOR_KEYS.indexOf(sel) < 0) sel = 'rubikgd2';
   var opts = INDICATOR_KEYS.map(function(k){
     return '<button type="button" class="ind-opt' + (k === sel ? ' active' : '') + '" role="option" aria-selected="' + (k === sel ? 'true' : 'false') + '" data-k="' + k + '" onclick="pickIndicator(\'' + k + '\')">'
       + '<span class="ind-opt-orb">' + orbHtmlFor(k) + '</span>'
@@ -6515,7 +6515,7 @@ async function saveGeneral(){
     compact_batch: parseInt((document.getElementById('sgCompactBatch') || {}).value || '128', 10),
     autoread: parseFloat((document.getElementById('sgAutoread') || {}).value || '1'),
     field_glow: ((document.getElementById('sgFieldGlow') || {}).value || '1') === '1',
-    chat_indicator: ((document.getElementById('sgIndicator') || {}).value || 'scan'),
+    chat_indicator: ((document.getElementById('sgIndicator') || {}).value || 'rubikgd2'),
     theme: ((document.getElementById('sgTheme') || {}).value || 'gold'),
     chrome_cdp_url: ((document.getElementById('sgCdpUrl') || {}).value || '').trim(),
     auth_email: ((document.getElementById('sgAuthEmail') || {}).value || '').trim(),
