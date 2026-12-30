@@ -1489,9 +1489,7 @@ body::before {
 .orb.orb-rubik canvas { display: block; width: 100%; height: 100%; border-radius: 0; }
 .orb.orb-rubik::after { content: none; display: none; animation: none; }
 .orb.orb-rubik.orb-rubik19 { flex: 0 0 19px; width: 19px; height: 19px; }
-/* кубик V23 (cube2gd/cube2sv): десктоп 18 px, мобилка 20 px */
-.orb.orb-rubik.orb-cube2.orb-rubik19 { flex: 0 0 18px; width: 18px; height: 18px; }
-@media (max-width: 560px) { .orb.orb-rubik.orb-cube2.orb-rubik19 { flex: 0 0 20px; width: 20px; height: 20px; } }
+/* кубик V23 (cube2gd/cube2sv): 19 px — как все rubik19 */
 
 .typing-label {
   font-size: 14px;
