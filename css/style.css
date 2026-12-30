@@ -1490,7 +1490,7 @@ body::before {
 .orb.orb-rubik::after { content: none; display: none; animation: none; }
 .orb.orb-rubik.orb-rubik19 { flex: 0 0 19px; width: 19px; height: 19px; }
 /* кубик V23 (cube2gd/cube2sv): 20 px везде (только для двух новых кубиков) */
-.orb.orb-rubik.orb-cube2.orb-rubik19 { flex: 0 0 20px; width: 20px; height: 20px; }
+.orb.orb-rubik.orb-cube2.orb-rubik19 { flex: 0 0 20px !important; width: 20px !important; height: 20px !important; }
 
 .typing-label {
   font-size: 14px;
