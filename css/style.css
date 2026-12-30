@@ -1651,8 +1651,8 @@ body::before {
 }
 @media (max-width: 560px) {
   .composer .bg-shell-log { left: 10px; right: 10px; width: auto; margin-bottom: 42px; }
-  .composer .bg-shells { left: 10px; right: 58px; max-width: none; }
-  /* мобилка: своя компактная вкладка (~230px: текст до 150px), не как на десктопе и не за край экрана */
+  /* мобилка: вкладка по центру и короче, чем на десктопе (~190px) */
+  .composer .bg-shells { left: 10px; right: 10px; max-width: none; justify-content: center; }
   .composer .bg-shell { max-width: 100%; min-width: 0; }
   .composer .bg-shell .bg-cmd { max-width: 110px; min-width: 0; }
   .chat.has-shell-tab { padding-bottom: 52px; }
