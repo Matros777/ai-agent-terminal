@@ -453,6 +453,8 @@ body::before {
   position: relative;
   z-index: 2;
 }
+/* когда видна вкладка фоновой оболочки — добавка снизу, чтобы последнее сообщение (модель/токены) поднималось над вкладкой */
+.chat.has-shell-tab { padding-bottom: 42px; }
 
 .chat::-webkit-scrollbar { width: 8px; }
 .chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
@@ -1642,15 +1644,13 @@ body::before {
   /* кнопка автоскролла на узких экранах right:20px, 32px -> вкладку ставим левее неё */
   .composer .bg-shells { right: 60px; max-width: calc(100% - 80px); }
   .composer .bg-shell-log { right: 60px; width: min(680px, calc(100vw - 80px)); }
-  .composer .bg-shell .bg-cmd { max-width: 140px; }
+  .chat.has-shell-tab { padding-bottom: 46px; }
 }
 @media (max-width: 560px) {
   .composer .bg-shell-log { left: 10px; right: 10px; width: auto; margin-bottom: 42px; }
   .composer .bg-shells { left: 10px; right: 58px; max-width: none; }
-  /* мобилка: вкладка уже — не наезжает на счётчик токенов в чате */
-  .composer .bg-shell { height: 24px; gap: 6px; padding: 0 4px 0 7px; max-width: calc(100vw - 130px); }
-  .composer .bg-shell .bg-cmd { max-width: 88px; font-size: 10.5px; }
-  .composer .bg-shell .bg-stop { padding: 4px 6px; font-size: 10.5px; }
+  /* мобилка: размеры вкладки — как на десктопе (длинная); чат поднимается за счёт .chat.has-shell-tab */
+  .chat.has-shell-tab { padding-bottom: 44px; }
 }
 
 .box {

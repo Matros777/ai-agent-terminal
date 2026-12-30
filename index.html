@@ -2423,8 +2423,18 @@ function bgShellsRender(list){
   if(!host) return;
   list = (list || []).filter(function(s){ return s && s.running; });
   if(bgShellLogId && !list.some(function(s){ return String(s.id) === String(bgShellLogId); })) { try { bgShellLogClose(); } catch(e){} }
-  if(!list.length){ host.hidden = true; host.innerHTML = ''; return; }
+  var chatEl = document.getElementById('chat');
+  if(!list.length){
+    host.hidden = true; host.innerHTML = '';
+    if(chatEl) chatEl.classList.remove('has-shell-tab');
+    return;
+  }
+  var wasHidden = host.hidden;
   host.hidden = false;
+  if(chatEl){
+    chatEl.classList.add('has-shell-tab');   /* нижний отступ чата — футер (модель, токены) не прячется под вкладкой */
+    if(wasHidden){ try { chatScrollBottom(); } catch(e){} }
+  }
   host.innerHTML = list.map(function(s){
     var id = escapeHtml(String(s.id || ''));
     return '<span class="bg-shell run" data-id="' + id + '" title="' + escapeHtml(String(s.cmd || '') + ' — ' + t('shells.clickLog')) + '" onclick="bgShellOpenLog(\'' + id + '\')">'
