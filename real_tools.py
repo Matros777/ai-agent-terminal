@@ -1145,6 +1145,12 @@ def bg_shell_kill(sid: str) -> str:
         rc = proc.poll() if proc is not None else None
     except Exception:
         rc = None
+    # удалить запись: из памяти и из state.json (и для кнопки Стоп в UI, и для shell {id, action: kill} — одна и та же функция)
+    try:
+        with _bg_lock():
+            _BG_SHELLS.pop(sid, None)
+    except Exception:
+        pass
     try:
         _bg_state_save()
     except Exception:
