@@ -968,6 +968,92 @@ def _bg_logs_dir():
     return d
 
 
+def _bg_kill_group(pid) -> None:
+    """Убить группу процессов фоновой оболочки.
+    Сервер работает от user, а дети — от sandbox: killpg от user по ним не проходит (EPERM).
+    Поэтому сначала kill группы от sandbox (как _term_kill_group в server.py), затем прямой killpg."""
+    try:
+        pid = int(pid)
+    except Exception:
+        return
+    if pid <= 0:
+        return
+    try:
+        subprocess.run(
+            ["sudo", "-n", "-H", "-u", SANDBOX_USER, "sh", "-c",
+             "kill -9 -%d 2>/dev/null || true" % pid],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4,
+        )
+    except Exception:
+        pass
+    try:
+        os.killpg(pid, 9)          # pid = лидер сессии/группы (start_new_session)
+    except Exception:
+        try:
+            os.kill(pid, 9)
+        except Exception:
+            pass
+
+
+def _bg_state_path():
+    return _bg_logs_dir() / "state.json"
+
+
+def _bg_state_save() -> None:
+    """Сохранить список фоновых оболочек и счётчик id на диск (переживает перезапуск сервера)."""
+    try:
+        items = []
+        with _bg_lock():
+            for s in _BG_SHELLS.values():
+                items.append({"id": s["id"], "pid": s.get("pid"), "cmd": s.get("cmd") or "",
+                              "log": s.get("log"), "started": s.get("started"),
+                              "persistent": bool(s.get("persistent"))})
+            seq = _BG_SEQ[0]
+        _bg_state_path().write_text(json.dumps({"seq": seq, "items": items}, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _bg_state_load() -> None:
+    """Подхватить записи о фоновых оболочках с диска (после перезапуска сервера): id, pid, лог, команда."""
+    p = _bg_state_path()
+    if not p.is_file():
+        return
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    if not isinstance(d, dict):
+        return
+    try:
+        _BG_SEQ[0] = max(_BG_SEQ[0], int(d.get("seq") or 0))
+    except Exception:
+        pass
+    for it in d.get("items") or []:
+        try:
+            sid = str(it.get("id") or "")
+            if not sid:
+                continue
+            try:
+                _BG_SEQ[0] = max(_BG_SEQ[0], int(str(sid).split("-")[-1]))
+            except Exception:
+                pass
+            with _bg_lock():
+                if sid in _BG_SHELLS:
+                    continue
+                _BG_SHELLS[sid] = {"id": sid, "pid": it.get("pid"), "proc": None,
+                                   "cmd": it.get("cmd") or "", "started": it.get("started"),
+                                   "log": it.get("log"), "persistent": bool(it.get("persistent"))}
+        except Exception:
+            continue
+
+
+try:
+    _bg_state_load()
+except Exception:
+    pass
+
+
 def bg_shell_snapshot() -> list:
     """Список фоновых оболочек (для инструмента и UI): id, pid, cmd, started, persistent, running, exit, log."""
     out = []
@@ -981,6 +1067,8 @@ def bg_shell_snapshot() -> list:
             if proc is not None:
                 rc = proc.poll()
                 running = rc is None
+            else:
+                running = _pid_alive(int(s.get("pid") or 0))
         except Exception:
             running = False
         out.append({"id": s["id"], "pid": s.get("pid"), "cmd": s.get("cmd") or "",
@@ -991,7 +1079,7 @@ def bg_shell_snapshot() -> list:
 
 
 def bg_shell_kill(sid: str) -> str:
-    """Остановить фоновую оболочку (всю группу процессов)."""
+    """Остановить фоновую оболочку: убить всю группу процессов (включая детей под sandbox)."""
     sid = str(sid or "").strip()
     with _bg_lock():
         s = _BG_SHELLS.get(sid)
@@ -999,37 +1087,35 @@ def bg_shell_kill(sid: str) -> str:
         return "ОШИБКА: фоновая оболочка %r не найдена. Список: shell({\"action\": \"list\"})" % sid
     proc = s.get("proc")
     pid = s.get("pid")
-    was = None
     try:
+        if os.name == "posix" and pid:
+            _bg_kill_group(pid)       # сначала от sandbox, потом напрямую — сносит и сирот
         if proc is not None:
-            was = proc.poll()
-    except Exception:
-        was = None
-    if was is None:
-        try:
-            if os.name == "posix" and pid:
-                try:
-                    os.killpg(os.getpgid(int(pid)), 9)
-                except Exception:
-                    pass
-            if proc is not None:
-                try:
-                    if proc.poll() is None:
-                        proc.kill()
-                except Exception:
-                    pass
-            if proc is not None:
-                try:
-                    proc.wait(timeout=3)
-                except Exception:
-                    pass
-        except Exception as e:
-            return "ОШИБКА остановки %s: %s" % (sid, e)
+            try:
+                if proc.poll() is None:
+                    proc.kill()
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=3)
+            except Exception:
+                pass
+        else:
+            try:
+                _bg_kill_group(pid)
+            except Exception:
+                pass
+    except Exception as e:
+        return "ОШИБКА остановки %s: %s" % (sid, e)
     rc = None
     try:
         rc = proc.poll() if proc is not None else None
     except Exception:
         rc = None
+    try:
+        _bg_state_save()
+    except Exception:
+        pass
     return "Фоновая оболочка %s остановлена." % sid + (" (код выхода: %s)" % rc if rc is not None else "")
 
 
@@ -1047,6 +1133,8 @@ def bg_shell_logs(sid: str, lines: int = 0) -> dict:
         if proc is not None:
             rc = proc.poll()
             running = rc is None
+        else:
+            running = _pid_alive(int(s.get("pid") or 0))
     except Exception:
         pass
     text = ""
@@ -1136,6 +1224,10 @@ def _bg_shell_start(cmd: str, persistent: bool = False) -> str:
     with _bg_lock():
         _BG_SHELLS[sid] = {"id": sid, "pid": proc.pid, "proc": proc, "cmd": cmd,
                            "started": time.time(), "log": str(log_path), "persistent": bool(persistent)}
+    try:
+        _bg_state_save()
+    except Exception:
+        pass
     rel_log = ".shells/%s.log" % sid
     return ("Запущено в фоне: id=%s, pid=%s%s\n"
             "Лог: workspace/%s\n"
@@ -1174,6 +1266,8 @@ def _bg_shell_action(args: dict) -> str:
         if proc is not None:
             rc = proc.poll()
             running = rc is None
+        else:
+            running = _pid_alive(int(s.get("pid") or 0))
     except Exception:
         pass
     if action == "status":

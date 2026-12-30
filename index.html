@@ -1899,6 +1899,7 @@ try {
   }).catch(function(){});
 } catch(e){}
 try { if(typeof bgShellsRefresh === 'function') bgShellsRefresh(); } catch(e){}
+try { setInterval(function(){ if(typeof bgShellsRefresh === 'function') bgShellsRefresh(); }, 5000); } catch(e){}
 function stopAutoRead(){
   if(autoReadTimer){ try{ clearTimeout(autoReadTimer); }catch(e){} autoReadTimer = 0; }
   if(autoReadRaf){ try{ cancelAnimationFrame(autoReadRaf); }catch(e){} autoReadRaf = 0; }
@@ -2417,19 +2418,41 @@ function bgShellShort(cmd){
   cmd = String(cmd || '').replace(/\s+/g, ' ').trim();
   return cmd.length > 44 ? (cmd.slice(0, 43) + '…') : cmd;
 }
+var bgShellStoppedAt = {};
 function bgShellsRender(list){
   var host = document.getElementById('bgShells');
   if(!host) return;
-  list = (list || []).filter(function(s){ return s && s.running; });
-  if(bgShellLogId && !list.some(function(s){ return String(s.id) === String(bgShellLogId); })) { try { bgShellLogClose(); } catch(e){} }
-  if(!list.length){ host.hidden = true; host.innerHTML = ''; return; }
+  list = list || [];
+  var now = Date.now();
+  var shown = [];
+  list.forEach(function(s){
+    if(!s || !s.id) return;
+    var id = String(s.id);
+    if(s.running){ delete bgShellStoppedAt[id]; shown.push(s); return; }
+    if(bgShellStoppedAt[id] === undefined) bgShellStoppedAt[id] = now;
+    if(id === bgShellLogId || (now - bgShellStoppedAt[id]) < 8000) shown.push(s);
+    else delete bgShellStoppedAt[id];
+  });
+  if(bgShellLogId && !shown.some(function(s){ return String(s.id) === String(bgShellLogId); })) { try { bgShellLogClose(); } catch(e){} }
+  if(!shown.length){ host.hidden = true; host.innerHTML = ''; return; }
   host.hidden = false;
-  host.innerHTML = list.map(function(s){
+  host.innerHTML = shown.map(function(s){
     var id = escapeHtml(String(s.id || ''));
-    return '<span class="bg-shell" data-id="' + id + '" title="' + escapeHtml(String(s.cmd || '') + ' — ' + t('shells.clickLog')) + '" onclick="bgShellOpenLog(\'' + id + '\')">'
+    var run = !!s.running;
+    return '<span class="bg-shell ' + (run ? 'run' : 'done') + '" data-id="' + id + '" title="' + escapeHtml(String(s.cmd || '') + ' — ' + t('shells.clickLog')) + '" onclick="bgShellOpenLog(\'' + id + '\')">'
       + '<i class="bg-dot"></i><span class="bg-cmd">' + escapeHtml(bgShellShort(s.cmd)) + '</span>'
-      + '<button type="button" class="bg-stop" onclick="event.stopPropagation();bgShellStop(\'' + id + '\')">' + escapeHtml(t('shells.stop')) + '</button></span>';
+      + (run
+          ? '<button type="button" class="bg-stop" onclick="event.stopPropagation();bgShellStop(\'' + id + '\')">' + escapeHtml(t('shells.stop')) + '</button>'
+          : '<button type="button" class="bg-stop bg-dismiss" title="' + escapeHtml(t('shells.close')) + '" onclick="event.stopPropagation();bgShellDismiss(this)">✕</button>')
+      + '</span>';
   }).join('');
+}
+function bgShellDismiss(btn){
+  var chip = btn && btn.closest ? btn.closest('.bg-shell') : null;
+  if(chip && chip.dataset && chip.dataset.id) delete bgShellStoppedAt[chip.dataset.id];
+  if(chip) chip.remove();
+  var host = document.getElementById('bgShells');
+  if(host && !host.children.length){ host.hidden = true; host.innerHTML = ''; }
 }
 async function bgShellsRefresh(){
   try { var d = await (await fetch('/api/shells', {cache:'no-store'})).json(); bgShellsRender(d.shells || []); } catch(e){}
@@ -2472,6 +2495,7 @@ async function bgShellOpenLog(id){
     try {
       var d = await (await fetch('/api/shells/logs?id=' + encodeURIComponent(bgShellLogId) + '&lines=200', {cache:'no-store'})).json();
       bgShellLogPaint(bgShellLogId, d);
+      if(d && d.ok && !d.running && bgShellLogTimer){ clearInterval(bgShellLogTimer); bgShellLogTimer = 0; }
     } catch(e){}
   }, 2000);
 }

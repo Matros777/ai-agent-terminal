@@ -1524,13 +1524,15 @@ body::before {
 /* === ФОНОВЫЕ ОБОЛОЧКИ (background shell): маленькая прямоугольная вкладка над полем ввода, с кнопкой «Стоп» === */
 .composer .bg-shells {
   position: absolute;
-  left: 22px;
-  right: 22px;
+  left: auto;
+  right: 76px;               /* вправо, к кнопкам: левее кнопки автоскролла (она right:33px, 34px), не вплотную к краю */
   bottom: 100%;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
+  max-width: calc(100% - 100px);
   z-index: 40;
   pointer-events: none;
 }
@@ -1576,13 +1578,41 @@ body::before {
   font-family: inherit;
 }
 .composer .bg-shell .bg-stop:hover { border-color: #c46b71; color: #fff; }
+/* работает — рамка + пульсирующая подсветка в цвет темы; остановилась — без подсветки, тусклая */
+.composer .bg-shell.run {
+  border-color: rgba(var(--acc-rgb, 205,187,164), .55);
+  box-shadow: 0 0 0 1px rgba(var(--acc-rgb, 205,187,164), .22), 0 0 12px rgba(var(--acc-rgb, 205,187,164), .28);
+  animation: bgShellGlow 1.8s ease-in-out infinite;
+}
+.composer .bg-shell.run .bg-dot { animation: bgShellDot 1.2s ease-in-out infinite; }
+.composer .bg-shell.done {
+  opacity: .78;
+  border-color: rgba(255,255,255,.08);
+  box-shadow: none;
+  animation: none;
+}
+.composer .bg-shell.done .bg-dot {
+  background: #5b6068;
+  box-shadow: none;
+  animation: none;
+}
+.composer .bg-shell.done .bg-stop.bg-dismiss { padding: 5px 7px; }
+@keyframes bgShellGlow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(var(--acc-rgb, 205,187,164), .20), 0 0 8px rgba(var(--acc-rgb, 205,187,164), .18); }
+  50%      { box-shadow: 0 0 0 1px rgba(var(--acc-rgb, 205,187,164), .45), 0 0 16px rgba(var(--acc-rgb, 205,187,164), .45); }
+}
+@keyframes bgShellDot {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .45; }
+}
 .composer .bg-shell { cursor: pointer; }
 .composer .bg-shell-log {
   position: absolute;
-  left: 22px;
-  right: 22px;
+  left: auto;
+  right: 76px;
   bottom: 100%;
   margin-bottom: 42px;
+  width: min(680px, calc(100vw - 110px));
   max-width: 680px;
   background: #0d0e10;
   border: 1px solid rgba(255,255,255,.12);
@@ -1608,11 +1638,14 @@ body::before {
   font-size: 11px; line-height: 1.45; color: #c9ccd1;
   white-space: pre-wrap; word-break: break-word;
 }
-@media (max-width: 560px) {
-  .composer .bg-shell-log { left: 10px; right: 10px; margin-bottom: 42px; }
+@media (max-width: 860px) {
+  /* кнопка автоскролла на узких экранах right:20px, 32px -> вкладку ставим левее неё */
+  .composer .bg-shells { right: 60px; max-width: calc(100% - 80px); }
+  .composer .bg-shell-log { right: 60px; width: min(680px, calc(100vw - 80px)); }
 }
 @media (max-width: 560px) {
-  .composer .bg-shells { left: 10px; right: 10px; }
+  .composer .bg-shell-log { left: 10px; right: 10px; width: auto; margin-bottom: 42px; }
+  .composer .bg-shells { left: 10px; right: 58px; max-width: none; }
   .composer .bg-shell .bg-cmd { max-width: 150px; }
 }
 
