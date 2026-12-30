@@ -2418,41 +2418,19 @@ function bgShellShort(cmd){
   cmd = String(cmd || '').replace(/\s+/g, ' ').trim();
   return cmd.length > 44 ? (cmd.slice(0, 43) + '…') : cmd;
 }
-var bgShellStoppedAt = {};
 function bgShellsRender(list){
   var host = document.getElementById('bgShells');
   if(!host) return;
-  list = list || [];
-  var now = Date.now();
-  var shown = [];
-  list.forEach(function(s){
-    if(!s || !s.id) return;
-    var id = String(s.id);
-    if(s.running){ delete bgShellStoppedAt[id]; shown.push(s); return; }
-    if(bgShellStoppedAt[id] === undefined) bgShellStoppedAt[id] = now;
-    if(id === bgShellLogId || (now - bgShellStoppedAt[id]) < 8000) shown.push(s);
-    else delete bgShellStoppedAt[id];
-  });
-  if(bgShellLogId && !shown.some(function(s){ return String(s.id) === String(bgShellLogId); })) { try { bgShellLogClose(); } catch(e){} }
-  if(!shown.length){ host.hidden = true; host.innerHTML = ''; return; }
+  list = (list || []).filter(function(s){ return s && s.running; });
+  if(bgShellLogId && !list.some(function(s){ return String(s.id) === String(bgShellLogId); })) { try { bgShellLogClose(); } catch(e){} }
+  if(!list.length){ host.hidden = true; host.innerHTML = ''; return; }
   host.hidden = false;
-  host.innerHTML = shown.map(function(s){
+  host.innerHTML = list.map(function(s){
     var id = escapeHtml(String(s.id || ''));
-    var run = !!s.running;
-    return '<span class="bg-shell ' + (run ? 'run' : 'done') + '" data-id="' + id + '" title="' + escapeHtml(String(s.cmd || '') + ' — ' + t('shells.clickLog')) + '" onclick="bgShellOpenLog(\'' + id + '\')">'
+    return '<span class="bg-shell run" data-id="' + id + '" title="' + escapeHtml(String(s.cmd || '') + ' — ' + t('shells.clickLog')) + '" onclick="bgShellOpenLog(\'' + id + '\')">'
       + '<i class="bg-dot"></i><span class="bg-cmd">' + escapeHtml(bgShellShort(s.cmd)) + '</span>'
-      + (run
-          ? '<button type="button" class="bg-stop" onclick="event.stopPropagation();bgShellStop(\'' + id + '\')">' + escapeHtml(t('shells.stop')) + '</button>'
-          : '<button type="button" class="bg-stop bg-dismiss" title="' + escapeHtml(t('shells.close')) + '" onclick="event.stopPropagation();bgShellDismiss(this)">✕</button>')
-      + '</span>';
+      + '<button type="button" class="bg-stop" onclick="event.stopPropagation();bgShellStop(\'' + id + '\')">' + escapeHtml(t('shells.stop')) + '</button></span>';
   }).join('');
-}
-function bgShellDismiss(btn){
-  var chip = btn && btn.closest ? btn.closest('.bg-shell') : null;
-  if(chip && chip.dataset && chip.dataset.id) delete bgShellStoppedAt[chip.dataset.id];
-  if(chip) chip.remove();
-  var host = document.getElementById('bgShells');
-  if(host && !host.children.length){ host.hidden = true; host.innerHTML = ''; }
 }
 async function bgShellsRefresh(){
   try { var d = await (await fetch('/api/shells', {cache:'no-store'})).json(); bgShellsRender(d.shells || []); } catch(e){}

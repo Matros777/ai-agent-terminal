@@ -1105,8 +1105,7 @@ def bg_shell_snapshot(only_running: bool = False) -> list:
                "started": s.get("started"), "persistent": bool(s.get("persistent")),
                "running": bool(running), "exit": rc, "log": s.get("log")}
         if only_running and not running:
-            if (now - float(s.get("_dead_at") or now)) >= BG_DEAD_SHOW_SEC:
-                continue
+            continue        # UI/API видят только работающие оболочки — после «Стоп» вкладка исчезает сразу
         out.append(rec)
     out.sort(key=lambda x: x.get("started") or 0)
     return out
