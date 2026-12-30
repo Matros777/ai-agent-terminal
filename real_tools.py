@@ -1108,6 +1108,8 @@ def bg_shell_snapshot(only_running: bool = False) -> list:
             continue        # UI/API видят только работающие оболочки — после «Стоп» вкладка исчезает сразу
         out.append(rec)
     out.sort(key=lambda x: x.get("started") or 0)
+    if only_running and len(out) > 1:
+        out = [out[-1]]    # вкладка оболочки в чате — всегда одна (самая новая, если вдруг осталось несколько)
     return out
 
 
@@ -1189,24 +1191,29 @@ def bg_shell_logs(sid: str, lines: int = 0) -> dict:
     return {"ok": True, "id": sid, "cmd": s.get("cmd") or "", "running": bool(running), "exit": rc, "text": text}
 
 
+def _bg_is_running(s) -> bool:
+    """Жива ли фоновая оболочка (proc.poll или _pid_alive для подхваченных из state.json)."""
+    try:
+        proc = s.get("proc")
+        if proc is not None:
+            return proc.poll() is None
+        return _pid_alive(int(s.get("pid") or 0))
+    except Exception:
+        return False
+
+
 def _bg_shell_start(cmd: str, persistent: bool = False) -> str:
     """Запустить команду в фоне (отдельная сессия, вывод в лог-файл) и вернуть id/pid/лог сразу."""
     with _bg_lock():
-        alive = 0
+        cur_ids = []
         for s in _BG_SHELLS.values():
             try:
-                if s.get("proc") is not None and s["proc"].poll() is None:
-                    alive += 1
+                if _bg_is_running(s):
+                    cur_ids.append(s["id"])
             except Exception:
                 pass
+        alive = len(cur_ids)
         if alive >= BG_SHELL_MAX:
-            cur_ids = []
-            for s in _BG_SHELLS.values():
-                try:
-                    if s.get("proc") is not None and s["proc"].poll() is None:
-                        cur_ids.append(s["id"])
-                except Exception:
-                    pass
             return ("ОШИБКА: можно запустить только ОДНУ фоновую оболочку, а сейчас уже работает: %s. "
                     "Останови её: shell({\"id\": \"%s\", \"action\": \"kill\"}) — или посмотри: "
                     "shell({\"id\": \"%s\", \"action\": \"logs\"}) — и запусти новую." % (
