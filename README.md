@@ -218,16 +218,17 @@ sudo apt install -y /tmp/chrome.deb
 
 ## Quick start (Docker)
 
-**Prebuilt image (Docker Hub):** <https://hub.docker.com/r/matros77/ai-agent-terminal> — `docker pull matros77/ai-agent-terminal`
+**Prebuilt image (Docker Hub):** <https://hub.docker.com/r/matros77/ai-agent-terminal> — works with plain Docker, **no Docker Compose and no build required**:
 
 ```bash
 docker pull matros77/ai-agent-terminal
-docker run -d --name ai-agent-terminal -p 8020:8020 \
+docker run -d --name ai-agent-terminal --restart unless-stopped -p 8020:8020 \
   -v aat-data:/app/data -v aat-workspace:/app/workspace -v aat-generated:/app/generated \
-  --env-file .env matros77/ai-agent-terminal:latest
+  matros77/ai-agent-terminal:latest
 ```
 
-`.env` — copy from `.env.example` first. Release tags (`vX.Y.Z`) are immutable; `latest` follows the newest release.
+Open `http://localhost:8020` and add a model key in Settings → Providers. `--env-file .env` is optional (e.g. `TZ`).
+Release tags (`vX.Y.Z`) are immutable; `latest` follows the newest release. Data lives in the named volumes (`aat-data`, `aat-workspace`, `aat-generated`) and survives container re-creation.
 
 The easiest way — one command, everything included (Python 3.12, Node.js 22, Chromium, SVG renderer, ImageMagick):
 
