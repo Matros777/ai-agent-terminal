@@ -8,7 +8,9 @@
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/Matros777/ai-agent-terminal)](https://github.com/Matros777/ai-agent-terminal/releases)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
+[![Docker Hub](https://img.shields.io/badge/docker%20hub-matros77%2Fai--agent--terminal-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/matros77/ai-agent-terminal)
+[![Docker pulls](https://img.shields.io/docker/pulls/matros77/ai-agent-terminal)](https://hub.docker.com/r/matros77/ai-agent-terminal)
+[![Docker Compose](https://img.shields.io/badge/docker%20compose-ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
 
 > ⭐ **If this project is useful to you, star the repo** — it helps other people find it. [Star on GitHub](https://github.com/Matros777/ai-agent-terminal/stargazers)
 
