@@ -218,6 +218,17 @@ sudo apt install -y /tmp/chrome.deb
 
 ## Quick start (Docker)
 
+**Prebuilt image (Docker Hub):** <https://hub.docker.com/r/matros77/ai-agent-terminal> — `docker pull matros77/ai-agent-terminal`
+
+```bash
+docker pull matros77/ai-agent-terminal
+docker run -d --name ai-agent-terminal -p 8020:8020 \
+  -v aat-data:/app/data -v aat-workspace:/app/workspace -v aat-generated:/app/generated \
+  --env-file .env matros77/ai-agent-terminal:latest
+```
+
+`.env` — copy from `.env.example` first. Release tags (`vX.Y.Z`) are immutable; `latest` follows the newest release.
+
 The easiest way — one command, everything included (Python 3.12, Node.js 22, Chromium, SVG renderer, ImageMagick):
 
 ```bash
