@@ -15,7 +15,8 @@ DEFAULTS = {
     "system_prompt": "",
     "auth_email": "",
     "resend_api_key": "",
-    "steps_limit": 30,
+    "steps_limit": 250,   # макс. шагов инструментов за одну задачу (30..500); дефолт 250 — средние задачи не упираются в лимит
+    "steps_limit_migrated": False,   # внутр. флаг: однократная миграция старого дефолта 30 -> 250
     "max_tokens": 0,     # 0 = по умолчанию провайдера
     "timeout": 180,
     "tools_disabled": [],
@@ -151,6 +152,12 @@ def load() -> dict:
                 # однократная миграция старых дефолтов индикатора (dstalk, rubikgd2) -> новый дефолт cube2gd
                 if out.get("chat_indicator") in ("dstalk", "rubikgd2") and not data.get("chat_indicator_migrated"):
                     out["chat_indicator"] = DEFAULTS["chat_indicator"]
+                # однократная миграция старого дефолта лимита шагов 30 -> 250 (если пользователь не менял вручную)
+                try:
+                    if int(out.get("steps_limit") or 0) == 30 and not data.get("steps_limit_migrated"):
+                        out["steps_limit"] = DEFAULTS["steps_limit"]
+                except Exception:
+                    pass
         except Exception:
             pass
     return out
@@ -169,6 +176,7 @@ def save(patch: dict) -> dict:
     if "steps_limit" in patch:
         try:
             cur["steps_limit"] = max(30, min(500, int(patch["steps_limit"])))
+            cur["steps_limit_migrated"] = True   # значение выбрано явно — миграцию дефолта больше не применяем
         except Exception:
             pass
     if "chat_indicator" in patch:
