@@ -16,7 +16,7 @@ DEFAULTS = {
     "auth_email": "",
     "resend_api_key": "",
     "steps_limit": 250,   # макс. шагов инструментов за одну задачу (30..500); дефолт 250 — средние задачи не упираются в лимит
-    "steps_limit_migrated": False,   # внутр. флаг: однократная миграция старого дефолта 30 -> 250
+    "steps_limit_migrated": False,   # внутр. флаг: однократная миграция старых дефолтов (10 / 30) -> 250
     "max_tokens": 0,     # 0 = по умолчанию провайдера
     "timeout": 180,
     "tools_disabled": [],
@@ -152,9 +152,10 @@ def load() -> dict:
                 # однократная миграция старых дефолтов индикатора (dstalk, rubikgd2) -> новый дефолт cube2gd
                 if out.get("chat_indicator") in ("dstalk", "rubikgd2") and not data.get("chat_indicator_migrated"):
                     out["chat_indicator"] = DEFAULTS["chat_indicator"]
-                # однократная миграция старого дефолта лимита шагов 30 -> 250 (если пользователь не менял вручную)
+                # однократная миграция старых дефолтов лимита шагов -> 250, если пользователь не менял вручную:
+                # 10 — дефолт v0.1.0–0.1.93, 30 — дефолт v0.1.94–0.1.171
                 try:
-                    if int(out.get("steps_limit") or 0) == 30 and not data.get("steps_limit_migrated"):
+                    if int(out.get("steps_limit") or 0) in (10, 30) and not data.get("steps_limit_migrated"):
                         out["steps_limit"] = DEFAULTS["steps_limit"]
                 except Exception:
                     pass
