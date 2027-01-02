@@ -8,12 +8,14 @@
 и в системном промпте отдельным блоком «MCP-ИНСТРУМЕНТЫ».
 """
 
+import atexit
 import base64
 import json
 import os
 import queue
 import re
 import shlex
+import signal
 import subprocess
 import threading
 import time
@@ -297,6 +299,7 @@ class StdioSession:
     def __init__(self, srv: dict):
         self.srv = srv
         self.proc = None
+        self.pgid = None            # id группы процессов (start_new_session): убиваем всю группу, а не только sudo/npx
         self.q = queue.Queue()
         self.err = []
         self.lock = threading.Lock()
@@ -313,10 +316,21 @@ class StdioSession:
             raise RuntimeError("не задана команда")
         argv = [cmd] + [str(a) for a in (self.srv.get("args") or [])]
         argv, env = _sandbox_argv_env(argv, _mcp_extra_env(argv, self.srv.get("env")))
-        self.proc = subprocess.Popen(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            cwd=str(WORKSPACE_DIR), env=env, bufsize=0,
-        )
+        try:
+            self.proc = subprocess.Popen(
+                argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                cwd=str(WORKSPACE_DIR), env=env, bufsize=0,
+                start_new_session=True,   # своя группа процессов: потомки (sudo → npx → node) убиваются вместе с ней
+            )
+        except Exception:
+            self.proc = subprocess.Popen(
+                argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                cwd=str(WORKSPACE_DIR), env=env, bufsize=0,
+            )
+        try:
+            self.pgid = os.getpgid(self.proc.pid)
+        except Exception:
+            self.pgid = None
         threading.Thread(target=self._reader, daemon=True).start()
         threading.Thread(target=self._err_reader, daemon=True).start()
         self.request("initialize", {
@@ -400,16 +414,65 @@ class StdioSession:
             with self._waiters_lock:
                 self._waiters.pop(rid, None)
 
-    def close(self):
+    def _kill_group(self, sig):
+        """Сигнал всей группе процессов MCP-сервера.
+
+        При изоляции команда запускается как `sudo -n -H -u sandbox -- npx ...`, и self.proc — это sudo.
+        terminate() убивал только sudo, а дочерние node (playwright-mcp) оставались сиротами и висели
+        часами, съедая память. Группа создаётся через start_new_session=True, поэтому убиваем её целиком.
+        """
+        if not self.pgid:
+            return False
         try:
-            if self.proc and self.proc.poll() is None:
-                self.proc.terminate()
-                try:
-                    self.proc.wait(timeout=2)
-                except Exception:
-                    self.proc.kill()
+            os.killpg(self.pgid, sig)
+            return True
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            pass
         except Exception:
             pass
+        # процессы группы принадлежат другому пользователю (sandbox) — добиваем через sudo
+        try:
+            flag = "-KILL" if sig == getattr(signal, "SIGKILL", None) else "-TERM"
+            subprocess.run(["sudo", "-n", "kill", flag, "--", "-%d" % self.pgid],
+                           capture_output=True, timeout=5)
+            return True
+        except Exception:
+            return False
+
+    def close(self):
+        try:
+            if self.proc is None:
+                return
+            if self.proc.poll() is None:
+                # вежливо: закрыть stdin (MCP stdio-серверы обычно завершаются сами) и SIGTERM
+                try:
+                    self.proc.stdin.close()
+                except Exception:
+                    pass
+                try:
+                    self.proc.terminate()
+                    self.proc.wait(timeout=2)
+                except Exception:
+                    pass
+                if self.proc.poll() is None:
+                    self._kill_group(signal.SIGTERM)
+                    deadline = time.time() + 2
+                    while time.time() < deadline and self.proc.poll() is None:
+                        time.sleep(0.05)
+                if self.proc.poll() is None:
+                    self._kill_group(getattr(signal, "SIGKILL", signal.SIGTERM))
+                    try:
+                        self.proc.kill()
+                    except Exception:
+                        pass
+            # даже если лидер группы уже вышел, его потомки могли остаться — добиваем группу
+            self._kill_group(getattr(signal, "SIGKILL", signal.SIGTERM))
+        except Exception:
+            pass
+        finally:
+            self.pgid = None
 
 
 # ----------------------------------------------------------------------------
@@ -517,6 +580,15 @@ def _drop_session(sid: str):
             sess.close()
         except Exception:
             pass
+
+
+def _close_all_sessions():
+    """Закрыть все MCP-процессы при выходе приложения (иначе они остаются сиротами)."""
+    for sid in list(_sessions.keys()):
+        _drop_session(sid)
+
+
+atexit.register(_close_all_sessions)
 
 
 def _get_session(srv: dict):
